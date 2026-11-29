@@ -35,9 +35,13 @@ window.mkShowBuild = function () {
     var d = document.createElement('div'); d.id = 'mkBuild';
     d.style.cssText = 'text-align:center;font-size:11.5px;color:var(--muted);padding:6px 12px 14px;direction:ltr';
     d.textContent = 'page ' + PAGE_BUILD + ' · server ' + (sb || '?');
-    if (sb && sb !== PAGE_BUILD) {
+    // The warning is for the people who maintain the system (admin / user management), not for a supervisor on a bus.
+    var perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+    var maint = perms.indexOf('*') !== -1 || perms.indexOf('manage') !== -1 || perms.indexOf('support') !== -1;
+    var iso = function (v) { return '\u2066' + v + '\u2069'; }; // keep the version numbers left-to-right inside the Arabic sentence
+    if (maint && sb && sb !== PAGE_BUILD) {
       var w = document.createElement('div'); w.style.cssText = 'margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:var(--warnbg);color:var(--warn);font-size:13px;direction:rtl;text-align:right;line-height:1.7';
-      w.textContent = sb < PAGE_BUILD ? 'نسخة الخادم (' + sb + ') أقدم من نسخة الصفحة (' + PAGE_BUILD + '): الصق آخر Code.gs وAuth.gs في Apps Script ثم Deploy ← Manage deployments ← New version، وسجّل الدخول من جديد.' : 'نسخة الصفحة (' + PAGE_BUILD + ') أقدم من الخادم (' + sb + '): حدّث الصفحة (Ctrl+Shift+R، وعلى الجوال أغلقها وافتحها).';
+      w.textContent = sb < PAGE_BUILD ? 'نسخة الخادم ' + iso(sb) + ' أقدم من نسخة الصفحة ' + iso(PAGE_BUILD) + ': الصق آخر ملفات الخادم (Code.gs و Auth.gs) في Apps Script، ثم انشر New version، وسجّل الدخول من جديد.' : 'نسخة الصفحة ' + iso(PAGE_BUILD) + ' أقدم من الخادم ' + iso(sb) + ': حدّث الصفحة (Ctrl+Shift+R، وعلى الجوال أغلقها وافتحها).';
       d.appendChild(w);
     }
     host.appendChild(d);
