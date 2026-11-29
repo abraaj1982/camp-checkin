@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-11-29.6';
+const BUILD = '2026-11-29.7';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -1165,16 +1165,19 @@ function checkStudentSheet_() {
     report.problems.push(String(err.message || err));
     return report;
   }
+  // «السطر N» is the row in the sheet (not the school class); name + number make the student easy to find
+  const who_ = function(st) { return st.manual ? st.id + ' (' + st.name + ')' : '«' + st.name + '» رقم ' + st.id + ' في السطر ' + st._row; };
   const seen = {}, perBus = {}, dups = [], noBus = [];
   result.students.forEach(function(st) {
     if (seen[st.id]) dups.push(st.id); seen[st.id] = true;
-    if (!st.bus && !st.manual) noBus.push('صف ' + st._row); // a student added at reception may come with his guardian (no bus)
+    if (!st.bus && !st.manual) noBus.push(who_(st)); // a student added at reception may come with his guardian (no bus)
     perBus[st.bus || '—'] = (perBus[st.bus || '—'] || 0) + 1;
   });
   if (dups.length) { report.ok = false; report.problems.push('أرقام طلاب مكررة: ' + dups.join(', ')); }
+  // Two students with the same words in the name (even in another order) are often two real people (cousins, namesakes): a NOTE to check, not a failure.
   const nameSeen = {}, sameName = [];
-  result.students.forEach(function(st) { const k = normNameKey_(st.name).split(' ').sort().join(' '); if (!k) return; if (nameSeen[k]) sameName.push(st.name + ' (' + nameSeen[k] + ' / ' + st.id + ')'); else nameSeen[k] = st.id; });
-  if (sameName.length) { report.ok = false; report.problems.push('أسماء طلاب مكررة: ' + sameName.slice(0, 15).join(', ') + (sameName.length > 15 ? ' …' : '')); }
+  result.students.forEach(function(st) { const k = normNameKey_(st.name).split(' ').sort().join(' '); if (!k) return; if (nameSeen[k]) { const o = nameSeen[k]; sameName.push('«' + o.name + '» (رقم ' + o.id + (o.bus ? '، باص ' + o.bus : '') + ') و«' + st.name + '» (رقم ' + st.id + (st.bus ? '، باص ' + st.bus : '') + ')'); } else nameSeen[k] = st; });
+  if (sameName.length) report.notes.push('أسماء متشابهة (غالبًا طالبان مختلفان، تأكد من التسجيل): ' + sameName.slice(0, 15).join('، ') + (sameName.length > 15 ? ' …' : ''));
   if (noBus.length) { report.ok = false; report.problems.push('طلاب بلا باص: ' + noBus.join(', ')); }
   if (result.cols.cls === -1) report.notes.push('عمود Class غير موجود (اختياري)');
   if (result.cols.photo === -1) report.notes.push('عمود Photo URL غير موجود (لازم للتعرف على الوجه)');
@@ -1184,7 +1187,7 @@ function checkStudentSheet_() {
     const noTime = stages.filter(function(x) { return !x.startMs; });
     if (noTime.length) { report.ok = false; report.problems.push('مرحلة بلا تاريخ أو وقت صحيح (Date بصيغة 2026-12-30 و From / To بصيغة 14:00): ' + noTime.map(function(x) { return x.name; }).join('، ')); }
     const noGrade = result.students.filter(function(st) { return gradeOf_(st.cls) === null; });
-    if (noGrade.length) { report.ok = false; report.problems.push('طلاب صفّهم غير مفهوم (المراحل تعتمد على الصف): ' + noGrade.slice(0, 20).map(function(st) { return st.manual ? st.id : 'صف ' + st._row; }).join(', ') + (noGrade.length > 20 ? ' …' : '')); }
+    if (noGrade.length) { report.ok = false; report.problems.push('طلاب صفّهم غير مفهوم (المراحل تعتمد على الصف): ' + noGrade.slice(0, 20).map(function(st) { return who_(st) + (st.cls ? ' (الصف المكتوب: ' + st.cls + ')' : ' (خانة الصف فارغة)'); }).join('، ') + (noGrade.length > 20 ? ' …' : '')); }
     const trip = result.students.filter(function(st) { return st.trip; });
     if (result.cols.trip === -1) report.notes.push('عمود «رحلة» غير موجود: لا أحد مسجّل في الرحلة الخارجية');
     else report.notes.push('المسجّلون في الرحلة الخارجية: ' + trip.length);
