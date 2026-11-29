@@ -33,6 +33,40 @@
 .tm .pl{min-width:34px;text-align:center;font-weight:800;color:var(--muted)}
 .sec{font-weight:800;font-size:16px;margin:4px 2px 0}
 .back{align-self:flex-start}
+/* redesign: live card, tiles, wizard, prayer table, results */
+.livec{background:#372A25;color:#FBF3D7;border-radius:20px;padding:14px 16px;margin-bottom:12px}
+.livec .lh{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;color:#EBBA4E}
+.livec .dot{width:10px;height:10px;border-radius:50%;background:#A8D285;box-shadow:0 0 0 4px rgba(168,210,133,.25)}
+.livec .dot.off{background:#9a8a7e;box-shadow:none}
+.livec .li{border-top:1px solid rgba(251,243,215,.18);padding:10px 0 2px;margin-top:10px}
+.livec .li:first-of-type{border-top:0;margin-top:6px}
+.livec .li .tt{font-weight:800;font-size:17px}.livec .li .bd2{opacity:.85;font-size:14px;margin-top:2px}
+.livec .lb{display:flex;gap:6px;margin-top:8px}.livec .lb .chip{min-height:38px;background:transparent;color:#FBF3D7;border-color:rgba(251,243,215,.4);font-size:13px}
+.livec .none{opacity:.8;font-size:14px;margin-top:6px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tile{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:18px;padding:14px 12px;font:inherit;text-align:start;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:128px}
+.tile.main{background:var(--brand);color:var(--btnink);border-color:transparent}
+.tile svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile b{font-size:17px}.tile small{font-size:12.5px;opacity:.8;line-height:1.5;font-weight:500}
+.steps{display:flex;gap:6px;margin-bottom:10px}.steps span{flex:1;text-align:center;border-radius:999px;padding:6px 4px;font-size:13px;font-weight:800;background:var(--card);border:1.5px solid var(--line);color:var(--muted)}
+.steps span.on{background:var(--brand);color:var(--btnink);border-color:transparent}.steps span.done{color:var(--ink)}
+.kcard{display:flex;gap:10px;align-items:center;width:100%;border:1.5px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:10px 12px;margin-top:8px;font:inherit;text-align:start;cursor:pointer}
+.kcard.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.kcard .sw{width:34px;height:34px;border-radius:10px;flex:none;border:1px solid rgba(0,0,0,.15)}
+.kcard b{display:block;font-size:16px}.kcard small{color:var(--muted);font-size:12.5px;font-weight:500}
+.sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 6px;display:flex;gap:8px;margin-top:12px}
+.sticky .btn{flex:1}
+.ptab{width:100%;border-collapse:separate;border-spacing:0 6px}
+.ptab th{font-size:12.5px;color:var(--muted);font-weight:800;padding:0 2px 2px}
+.ptab td.dn{font-weight:800;font-size:12px;line-height:1.3;width:58px;padding-inline-end:4px}.ptab th{font-size:11.5px !important}.ptab td{padding:0 1.5px}
+.ptab input{width:100%;min-width:0;min-height:44px;text-align:center;font-weight:800;font-size:14px;padding:0 !important;border-radius:10px;direction:ltr;font-variant-numeric:tabular-nums}
+.ptab input.bad{border-color:#B3261E}
+.rcard{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:11px 13px;margin-top:8px}
+.rcard .rh{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rcard .rh b{font-size:16px}.rcard .pl2{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:14px}
+.rcard .prog{color:var(--muted);font-size:12.5px;margin-top:6px}
+.sumbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-weight:800}
+.prov{background:var(--card);border:1.5px dashed var(--gold);border-radius:12px;padding:8px 10px;font-size:13px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -69,46 +103,62 @@ const KIND_COLOR = { announce: '#EBBA4E', event: '#A3A867', urgent: '#B3261E', w
 const KINDS = ['announce', 'event', 'urgent', 'wisdom', 'kudos', 'quote', 'call', 'greeting'];
 const PR = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const T = {
- ar: { dir: 'rtl', title: 'اللجنة الإعلامية', sub: 'برنامج اليوم والإعلانات والنتائج', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
-  day: 'اليوم', dayProgram: n => '📋 برنامج اليوم (' + n + ' فقرة)', noProgram: 'لم يُرفق برنامج المخيم بعد. أرفق ملف الإكسل من «المزيد».', reviewed: (by, at) => '✓ راجعه ' + by + (at ? ' · ' + at : ''), notReviewed: 'لم يُراجَع بعد',
+ ar: { dir: 'rtl', title: 'اللجنة الإعلامية', sub: 'ما يظهر على الشاشة الكبيرة', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
+  day: 'اليوم', dayProgram: n => 'برنامج اليوم (' + n + ' فقرة)', noProgram: 'لم يُرفق برنامج المخيم بعد. أرفق ملف الإكسل من «الإعدادات».', reviewed: (by, at) => '✓ راجعه ' + by + (at ? ' · ' + at : ''), notReviewed: 'لم يُراجَع بعد',
   markReviewed: '✓ راجعتُ برنامج هذا اليوم', unmark: 'إلغاء المراجعة', reviewNote: 'راجع الأوقات والأماكن. البرنامج يظهر على الشاشة تلقائيًا؛ المراجعة علامة للفريق فقط.',
   afterOff: 'بعد إطفاء الشاشة', staffOnly: 'للمشرفين، لا يظهر على الشاشة', nowB: 'الآن',
-  aAnn: 'إعلان', aRes: 'نتيجة فعالية', aPr: 'أوقات الصلاة', aMore: 'المزيد', back: '→ رجوع',
+  aAnn: 'إعلان جديد', aAnnD: 'اكتب ما يظهر على الشاشة الآن', aRes: 'نتائج الفعاليات', aResD: 'أدخل نقاط الفرق، والمراكز تُحسب وحدها', aPr: 'أوقات الصلاة', aPrD: 'الأوقات التي يعدّ لها العدّاد على الشاشة', aMore: 'الإعدادات', aMoreD: 'ملف البرنامج، أسماء الفرق، فتح الشاشة', back: '→ رجوع',
+  liveT: 'على الشاشة الكبيرة الآن', stopBtn: 'إيقاف', nothingLive: 'لا شيء ظاهر الآن. الشاشة تعرض البرنامج فقط.',
+  stp1: '١ النوع', stp2: '٢ النص', stp3: '٣ التوقيت', next: 'التالي ←', prev: '→ السابق', pickKind: 'ماذا تريد أن تعرض؟', startTpl: 'ابدأ بنص جاهز', needTitle: 'اكتب العنوان أولًا.',
+  kdAnnounce: 'تنبيه عام يظهر ضمن الشاشة', kdEvent: 'فعالية قادمة مع موعدها', kdUrgent: 'يملأ الشاشة ويقطع كل شيء حتى توقفه', kdWisdom: 'حكمة أو آية أو بيت شعر', kdKudos: 'شكر لطالب أو مشرف على موقف طيب', kdQuote: 'كلمة قيلت عن المخيم', kdCall: 'نداء لطالب برقمه فقط', kdGreeting: 'ترحيب بالضيوف أو الفئات',
+  when2: 'متى؟', whenNote: 'اختر موعد الفعالية ليظهر مع العدّ التنازلي.', whoSees: 'لمن يظهر؟', pubNow: 'نشر على الشاشة الآن', draftHint: 'أو احفظه مسودة لتنشره لاحقًا.',
+  prTitle: 'أوقات الصلاة لأيام المخيم', prHelp: 'اكتب الوقت بنظام ٢٤ ساعة، مثل 05:18 أو 17:02. الفارغ لا يظهر على الشاشة.', prCopy: 'انسخ أوقات اليوم الأول لبقية الأيام', prSaveAll: 'حفظ أوقات الصلاة', prBadT: 'تأكد من الأوقات المعلّمة بالأحمر: الصيغة ٠٥:١٨.', prSavedOk: n => 'حُفظت أوقات ' + n + ' أيام.', prNone: 'لم تُكتب أي أوقات.',
+  rToday: 'نتائج اليوم', rNew: '+ نتيجة فعالية جديدة', rEnter: (n, m) => 'دخل ' + n + ' من ' + m + ' فرق', rProv: 'الترتيب مؤقت حتى تكتمل الفرق.', rAddTeam: 'أضف فريقًا', rFix: 'تصحيح', rNeedTeams: 'أضف الفرق أولًا', rNeedTeamsD: 'أسماء الفرق تُكتب مرة واحدة في الإعدادات.', rGoSet: 'فتح الإعدادات', rNoRes: 'لا نتائج بعد.', rOpenNote: 'فتحنا نتيجة محفوظة: أضف الفرق الناقصة أو صحّح النقاط، والحفظ يستبدلها.', rFill: 'الفرق الفارغة تُترك ولا تُحسب. أضفها لاحقًا حين يلعب فريق آخر.',
+  prRate: 'يوم', setTitle: 'الإعدادات',
+
   live: 'على الشاشة الآن', drafts: 'مسودات بانتظار النشر', noLive: 'لا شيء منشور الآن.', resTitle: 'النتائج',
-  kind: 'النوع', announce: 'إعلان', event: 'فعالية قادمة', urgent: '🚨 عاجل (يملأ الشاشة)', wisdom: 'حكمة', kudos: 'شكر وموقف طيب', quote: 'قالوا عن المخيم', call: 'استدعاء', greeting: 'ترحيب', finale: 'الحفل الختامي', other: 'أخرى',
+  kind: 'النوع', announce: 'إعلان', event: 'فعالية قادمة', urgent: 'عاجل', wisdom: 'حكمة', kudos: 'شكر وموقف طيب', quote: 'قالوا عن المخيم', call: 'استدعاء', greeting: 'ترحيب', finale: 'الحفل الختامي', other: 'أخرى',
   templates: 'قوالب جاهزة', title_: 'العنوان', body: 'التفاصيل (اختياري)', when: 'موعد الفعالية', audience: 'يظهر لـ', public: 'الشاشة والجميع', staff: 'فريق العمل فقط', pinned: 'تثبيت في الأعلى',
   preview: 'هكذا يظهر على الشاشة', saveDraft: 'حفظ مسودة', publishNow: 'نشر الآن', update: 'حفظ التعديل', edit: 'تعديل', publish: 'نشر', stop: 'إيقاف من الشاشة', remove: 'حذف',
   urgentNote: 'يملأ الشاشة الكبيرة ويقطع كل شيء حتى توقفه.', callNote: 'اكتب رقم الطالب فقط، بدون اسمه.', confirmPub: 'راجعتَ النص؟ سيظهر على الشاشة الآن.', confirmStop: 'إيقافه من الشاشة؟',
-  comp: 'اسم الفعالية أو المسابقة', teams: 'الفرق', noTeams: 'لم تُضف الفرق بعد. أضفها مرة واحدة من «المزيد».', pointsOf: 'النقاط', placeAuto: 'المراكز تُحسب من النقاط تلقائيًا.',
+  comp: 'اسم الفعالية أو المسابقة', teams: 'الفرق', noTeams: 'لم تُضف الفرق بعد. أضفها مرة واحدة من «الإعدادات».', pointsOf: 'النقاط', placeAuto: 'المراكز تُحسب من النقاط تلقائيًا.',
   replace: 'لهذه الفعالية نتيجة سابقة: الحفظ يستبدلها (تصحيح).', saveRes: 'حفظ مسودة', pubRes: 'حفظ ونشر', needVerify: 'النشر يحتاج صلاحية «التحقق من النتائج»؛ تبقى مسودة حتى ينشرها المسؤول.', publishComp: 'نشر النتيجة',
   prDate: 'التاريخ', fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء', prNote: 'انقلها من موقع التوقيت بالدقيقة. الفارغ لا يظهر.', prSave: 'حفظ أوقات هذا اليوم', prSaved: 'الأيام المحفوظة',
-  moreTeams: 'الفرق', teamsNote: 'اسم فريق في كل سطر. الفريق الذي اسمه لون (الأحمر، الأزرق…) يُرسم بلونه على الشاشة.', saveTeams: 'حفظ الفرق', openScreen: '🖥️ فتح الشاشة الكبيرة',
-  pgTitle: '📎 برنامج المخيم (ملف الإكسل)', pgNote: 'أرفق ملف البرنامج (ورقة «البرنامج»). تظهر معاينة، ثم «اعتماد» فتعمل الشاشة به خلال دقيقة. الرفع الجديد يحل محل القديم ويُحفظ القديم في الأرشيف.', pgPick: '📎 اختيار ملف .xlsx',
+  moreTeams: 'الفرق', teamsNote: 'اسم فريق في كل سطر. الفريق الذي اسمه لون (الأحمر، الأزرق…) يُرسم بلونه على الشاشة.', saveTeams: 'حفظ الفرق', openScreen: 'فتح الشاشة الكبيرة',
+  pgTitle: 'برنامج المخيم (ملف الإكسل)', pgNote: 'أرفق ملف البرنامج (ورقة «البرنامج»). تظهر معاينة، ثم «اعتماد» فتعمل الشاشة به خلال دقيقة. الرفع الجديد يحل محل القديم ويُحفظ القديم في الأرشيف.', pgPick: 'اختيار ملف .xlsx',
   pgOk: (d, n, g) => '✓ ' + d + ' أيام · ' + n + ' نشاطًا' + (g ? ' · ' + g + ' فئات' : ''), pgNoTo: n => '⚠ ' + n + ' أسطر بلا وقت نهاية (تُحسب حتى النشاط التالي)', pgBad: r => '✖ أسطر لا يُفهم تاريخها أو وقتها: ' + r,
   pgNoSheet: 'لم أجد في الملف عمودَي «التاريخ» و«الفعالية».', pgSave: 'اعتماد البرنامج', pgDone: n => 'اعتُمد البرنامج: ' + n + ' نشاطًا. الشاشة تعمل به الآن.', pgCur: n => 'البرنامج الحالي: ' + n + ' نشاطًا.', pgReading: 'جارٍ قراءة الملف…',
   saved: 'حُفظ.', published: 'نُشر على الشاشة.', stopped: 'أُوقف من الشاشة.', error: 'تعذّر الاتصال. حاول مرة أخرى.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.', draft: 'مسودة', pubd: 'منشور', loading: 'جارٍ التحميل…',
-  tplWater: '💧 ماء', tplDelay: '⏰ تأخير', tplCold: '🧥 برد', tplLost: '🧳 مفقودات', tplWisdom: '📖 حكمة الموسم', tplCall: '🔔 استدعاء', tplGather: '🚨 تجمّع',
+  tplWater: 'ماء', tplDelay: 'تأخير', tplCold: 'برد', tplLost: 'مفقودات', tplWisdom: 'حكمة الموسم', tplCall: 'استدعاء', tplGather: 'تجمّع',
   tWater: 'تذكير: لا تنسوا زجاجة الماء', tDelay: 'تأخير الفقرة القادمة ١٥ دقيقة', tCold: 'الجو بارد: ارتدوا ملابس ثقيلة', tLost: 'مفقودات: ', tLostB: 'للاستلام: السكرتارية',
   tWisdom: 'ضع أمر أخيك على أحسنه حتى يأتيك ما يغلبك منه', tWisdomB: 'أمير المؤمنين علي (ع)', tCall: 'يُرجى من الطالب رقم … مراجعة السكرتارية', tGather: 'تجمّع الجميع عند الساحة الآن' },
  en: { dir: 'ltr', title: 'Media committee', sub: 'Day program, announcements and results', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
-  day: 'Day', dayProgram: n => '📋 Day program (' + n + ' items)', noProgram: 'No camp program yet. Attach the Excel file from «More».', reviewed: (by, at) => '✓ Checked by ' + by + (at ? ' · ' + at : ''), notReviewed: 'Not checked yet',
+  day: 'Day', dayProgram: n => 'Day program (' + n + ' items)', noProgram: 'No camp program yet. Attach the Excel file from «More».', reviewed: (by, at) => '✓ Checked by ' + by + (at ? ' · ' + at : ''), notReviewed: 'Not checked yet',
   markReviewed: '✓ I checked this day', unmark: 'Undo', reviewNote: 'Check times and places. The program reaches the screen by itself; the mark is for the team only.',
   afterOff: 'After the screen is off', staffOnly: 'For supervisors, not on the screen', nowB: 'Now',
-  aAnn: 'Announcement', aRes: 'Result', aPr: 'Prayer times', aMore: 'More', back: '← Back',
+  aAnn: 'New announcement', aAnnD: 'Write what appears on the screen', aRes: 'Activity results', aResD: 'Enter team points; places are computed', aPr: 'Prayer times', aPrD: 'Times the on-screen countdown uses', aMore: 'Settings', aMoreD: 'Program file, team names, open screen', back: '← Back',
+  liveT: 'On the big screen now', stopBtn: 'Stop', nothingLive: 'Nothing shown now. The screen shows the program only.',
+  stp1: '1 Type', stp2: '2 Text', stp3: '3 Timing', next: 'Next →', prev: '← Back', pickKind: 'What do you want to show?', startTpl: 'Start from a ready text', needTitle: 'Write the title first.',
+  kdAnnounce: 'General notice on the screen', kdEvent: 'Upcoming event with its time', kdUrgent: 'Fills the screen until you stop it', kdWisdom: 'A saying, verse or poem', kdKudos: 'Thank a student or supervisor', kdQuote: 'Something said about the camp', kdCall: 'Call a student by number only', kdGreeting: 'Welcome guests or groups',
+  when2: 'When?', whenNote: 'Pick the event time so it shows with a countdown.', whoSees: 'Who sees it?', pubNow: 'Publish on the screen now', draftHint: 'Or save a draft and publish later.',
+  prTitle: 'Prayer times for the camp days', prHelp: 'Type 24-hour time, like 05:18 or 17:02. Empty = hidden.', prCopy: 'Copy day 1 times to the other days', prSaveAll: 'Save prayer times', prBadT: 'Check the red times: format 05:18.', prSavedOk: n => 'Saved ' + n + ' days.', prNone: 'No times entered.',
+  rToday: 'Results', rNew: '+ New activity result', rEnter: (n, m) => n + ' of ' + m + ' teams entered', rProv: 'Places are provisional until all teams are in.', rAddTeam: 'Add a team', rFix: 'Correct', rNeedTeams: 'Add the teams first', rNeedTeamsD: 'Team names are written once in Settings.', rGoSet: 'Open settings', rNoRes: 'No results yet.', rOpenNote: 'Saved result opened: add missing teams or fix points; saving replaces it.', rFill: 'Empty teams are skipped. Add them later when another team plays.',
+  prRate: 'Day', setTitle: 'Settings',
+
   live: 'On the screen now', drafts: 'Drafts waiting', noLive: 'Nothing published now.', resTitle: 'Results',
-  kind: 'Type', announce: 'Announcement', event: 'Upcoming event', urgent: '🚨 Urgent (full screen)', wisdom: 'Wisdom', kudos: 'Thanks / kind act', quote: 'They said', call: 'Call a student', greeting: 'Welcome', finale: 'Closing ceremony', other: 'Other',
+  kind: 'Type', announce: 'Announcement', event: 'Upcoming event', urgent: 'Urgent', wisdom: 'Wisdom', kudos: 'Thanks / kind act', quote: 'They said', call: 'Call a student', greeting: 'Welcome', finale: 'Closing ceremony', other: 'Other',
   templates: 'Templates', title_: 'Title', body: 'Details (optional)', when: 'Event time', audience: 'Shown to', public: 'Screen and everyone', staff: 'Staff only', pinned: 'Pin to top',
   preview: 'How it looks on the screen', saveDraft: 'Save draft', publishNow: 'Publish now', update: 'Save changes', edit: 'Edit', publish: 'Publish', stop: 'Take off the screen', remove: 'Delete',
   urgentNote: 'Fills the big screen and interrupts everything until you stop it.', callNote: 'Student number only, no name.', confirmPub: 'Checked the text? It goes on the screen now.', confirmStop: 'Take it off the screen?',
   comp: 'Activity / competition', teams: 'Teams', noTeams: 'No teams yet. Add them once from «More».', pointsOf: 'Points', placeAuto: 'Places come from the points.',
   replace: 'This activity already has a result: saving replaces it (a correction).', saveRes: 'Save draft', pubRes: 'Save and publish', needVerify: 'Publishing needs the “verify results” permission; it stays a draft until approved.', publishComp: 'Publish result',
   prDate: 'Date', fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha', prNote: 'Copy them from the prayer-time site, to the minute. Empty = hidden.', prSave: 'Save this day', prSaved: 'Saved days',
-  moreTeams: 'Teams', teamsNote: 'One team per line. A team named after a colour is drawn in that colour.', saveTeams: 'Save teams', openScreen: '🖥️ Open the big screen',
-  pgTitle: '📎 Camp program (Excel file)', pgNote: 'Attach the program file (sheet «البرنامج»). A preview appears; then «Approve» and the screen uses it within a minute. A new file replaces the old one; the old one is archived.', pgPick: '📎 Choose a .xlsx file',
+  moreTeams: 'Teams', teamsNote: 'One team per line. A team named after a colour is drawn in that colour.', saveTeams: 'Save teams', openScreen: 'Open the big screen',
+  pgTitle: 'Camp program (Excel file)', pgNote: 'Attach the program file (sheet «البرنامج»). A preview appears; then «Approve» and the screen uses it within a minute. A new file replaces the old one; the old one is archived.', pgPick: 'Choose a .xlsx file',
   pgOk: (d, n, g) => '✓ ' + d + ' days · ' + n + ' activities' + (g ? ' · ' + g + ' groups' : ''), pgNoTo: n => '⚠ ' + n + ' rows without an end time (they run until the next activity)', pgBad: r => '✖ Rows whose date or time cannot be read: ' + r,
   pgNoSheet: 'The file has no «التاريخ» and «الفعالية» columns.', pgSave: 'Approve the program', pgDone: n => 'Program approved: ' + n + ' activities. The screen uses it now.', pgCur: n => 'Current program: ' + n + ' activities.', pgReading: 'Reading the file…',
   saved: 'Saved.', published: 'Published on the screen.', stopped: 'Taken off the screen.', error: 'Connection problem. Try again.', sessionEnd: 'Session expired. Please log in again.', draft: 'Draft', pubd: 'Published', loading: 'Loading…',
-  tplWater: '💧 Water', tplDelay: '⏰ Delay', tplCold: '🧥 Cold', tplLost: '🧳 Lost item', tplWisdom: '📖 Season quote', tplCall: '🔔 Call', tplGather: '🚨 Gather',
+  tplWater: 'Water', tplDelay: 'Delay', tplCold: 'Cold', tplLost: 'Lost item', tplWisdom: 'Season quote', tplCall: 'Call', tplGather: 'Gather',
   tWater: 'Reminder: bring your water bottle', tDelay: 'The next activity is delayed 15 minutes', tCold: 'It is cold: wear warm clothes', tLost: 'Lost item: ', tLostB: 'Collect it from the secretariat',
   tWisdom: 'ضع أمر أخيك على أحسنه حتى يأتيك ما يغلبك منه', tWisdomB: 'أمير المؤمنين علي (ع)', tCall: 'Student number … please come to the secretariat', tGather: 'Everyone gather at the square now' }
 };
@@ -119,7 +169,7 @@ const ymdL = d => d.getFullYear() + '-' + P2(d.getMonth() + 1) + '-' + P2(d.getD
 const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : P2(d.getHours()) + ':' + P2(d.getMinutes()); };
 const blank = () => ({ id: '', title: '', body: '', kind: 'announce', startsAt: '', audience: 'public', pinned: false });
 const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), view: 'home', loaded: false, day: '', program: [], reviewed: {}, anns: [], results: [], teams: [],
-  form: blank(), rf: { competition: '', pts: {} }, pr: { date: '', t: {} }, prayers: {}, teamsText: null, msg: null, busy: false };
+  form: blank(), step: 1, rf: { competition: '', pts: {} }, pr: {}, prayers: {}, teamsText: null, msg: null, busy: false };
 const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
 const errText = r => (r && r.code === 'NEEDS_VERIFY' ? L().needVerify : (r && r.error) || L().error);
 async function call(body, okMsg) { try { const r = await api(body); say(r.success ? 'ok' : 'bad', r.success ? (okMsg || L().saved) : errText(r)); return r; } catch (e) { if (e.message !== 'auth') say('bad', L().error); return { success: false }; } }
@@ -202,7 +252,7 @@ function dayCard() {
   const blocks = blocksOf(st.day).map(b => {
     const moving = b.items.every(x => x.type === 'حركة'), off = b.from >= SCREEN_OFF, now = isToday && b.from <= nowT && (!b.to || nowT < b.to);
     const titles = Array.from(new Set(b.items.map(x => x.title)));
-    const sub = b.items.length > 1 ? b.items.map(x => esc((x.group || '').replace(/[()]/g, '')) + (x.place ? ' · ' + esc(x.place) : '')).join(' — ') : (b.items[0].place ? '📍 ' + esc(b.items[0].place) : '');
+    const sub = b.items.length > 1 ? b.items.map(x => esc((x.group || '').replace(/[()]/g, '')) + (x.place ? ' · ' + esc(x.place) : '')).join(' — ') : (b.items[0].place ? esc(b.items[0].place) : '');
     const tag = moving ? l.staffOnly : off ? l.afterOff : '';
     return `<div class="blk ${moving || off ? 'off' : ''} ${now ? 'now' : ''}"><div class="bt"><b>${esc(b.from)}${b.to ? ' – ' + esc(b.to) : ''}</b><span style="font-weight:700">${esc(titles.join(' · '))}${now ? ` <span class="pill ok">${l.nowB}</span>` : ''}</span></div>${sub || tag ? `<div class="bs">${sub}${tag ? (sub ? ' · ' : '') + esc(tag) : ''}</div>` : ''}</div>`;
   }).join('');
@@ -213,8 +263,8 @@ function dayCard() {
 const kindChip = k => `<span class="kd" style="background:${KIND_COLOR[k] || '#ccc'}"></span>`;
 function annItem(a) {
   const l = L(), pub = a.status === 'published';
-  return `<div class="ai"><div class="bd"><div class="tt">${kindChip(a.kind)}${a.pinned ? '📌 ' : ''}${esc(a.title)}</div>${a.body ? `<div style="font-size:14px">${esc(a.body)}</div>` : ''}
-    <div class="mt">${esc(l[a.kind] || a.kind)}${a.audience === 'staff' ? ' · ' + esc(l.staff) : ''}${a.startsAt ? ' · 🕒 ' + esc(new Date(a.startsAt).toLocaleString(st.lang === 'ar' ? 'ar-u-nu-latn' : 'en', { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : ''}${pub && a.publishedAt ? ' · ' + esc(hm(a.publishedAt)) : ''}</div>
+  return `<div class="ai"><div class="bd"><div class="tt">${kindChip(a.kind)}${a.pinned ? '• ' : ''}${esc(a.title)}</div>${a.body ? `<div style="font-size:14px">${esc(a.body)}</div>` : ''}
+    <div class="mt">${esc(l[a.kind] || a.kind)}${a.audience === 'staff' ? ' · ' + esc(l.staff) : ''}${a.startsAt ? ' · ' + esc(new Date(a.startsAt).toLocaleString(st.lang === 'ar' ? 'ar-u-nu-latn' : 'en', { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : ''}${pub && a.publishedAt ? ' · ' + esc(hm(a.publishedAt)) : ''}</div>
     <div class="bb">${pub ? `<button class="chip" data-annst="${esc(a.id)}:archived">${l.stop}</button>` : `<button class="chip on" data-annst="${esc(a.id)}:published">${l.publish}</button>`}<button class="chip" data-edit="${esc(a.id)}">${l.edit}</button>${pub ? '' : `<button class="chip" data-annst="${esc(a.id)}:archived">${l.remove}</button>`}</div></div></div>`;
 }
 function resGroups() {
@@ -223,35 +273,45 @@ function resGroups() {
   return order.map(c => ({ competition: c, rows: groups[c].slice().sort((a, b) => (a.place || 999) - (b.place || 999)) }));
 }
 function resultsCard() {
-  const l = L(), gs = resGroups().slice(0, 8);
+  const l = L(), gs = resGroups().slice(0, 12), M = st.teams.length;
   if (!gs.length) return '';
-  return `<div class="sec">🏆 ${l.resTitle}</div>${gs.map(g => { const drafts = g.rows.filter(r => r.status === 'draft').map(r => r.id);
-    return `<div class="ai"><div class="bd"><div class="tt">${esc(g.competition)} <span class="pill ${drafts.length ? 'warn' : 'ok'}">${drafts.length ? l.draft : l.pubd}</span></div>
-      <div style="font-size:14px">${g.rows.map(r => `${r.place ? '#' + r.place + ' ' : ''}${esc(r.team)} (${r.points === null ? '—' : r.points})`).join(' · ')}</div>
-      ${drafts.length ? (can('verify') ? `<div class="bb"><button class="chip on" data-respub="${esc(drafts.join(','))}">${l.publishComp}</button></div>` : `<div class="mt">${l.needVerify}</div>`) : ''}</div></div>`; }).join('')}`;
+  return `<div class="sec">${l.rToday}</div>${gs.map(g => { const drafts = g.rows.filter(r => r.status === 'draft').map(r => r.id), n = g.rows.filter(r => r.points !== null && r.points !== undefined && r.points !== '').length;
+    return `<div class="rcard"><div class="rh"><b>${esc(g.competition)}</b><span class="pill ${drafts.length ? 'warn' : 'ok'}">${drafts.length ? l.draft : l.pubd}</span></div>
+      <div class="pl2">${g.rows.map(r => `<span>${r.place ? '#' + r.place + ' ' : ''}${esc(r.team)} (${r.points === null ? '—' : r.points})</span>`).join('')}</div>
+      ${M ? `<div class="prog">${esc(l.rEnter(n, M))}${n < M ? ' · ' + l.rProv : ''}</div>` : ''}
+      <div class="lb2" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="chip" data-resedit="${esc(g.competition)}">${n < M ? l.rAddTeam : l.rFix}</button>${drafts.length ? (can('verify') ? `<button class="chip on" data-respub="${esc(drafts.join(','))}">${l.publishComp}</button>` : `<span class="mt">${l.needVerify}</span>`) : ''}</div></div>`; }).join('')}`;
 }
+function liveCard() {
+  const l = L(), live = st.anns.filter(a => a.status === 'published');
+  return `<section class="livec"><div class="lh"><span class="dot ${live.length ? '' : 'off'}"></span>${l.liveT}</div>
+    ${live.length ? live.map(a => `<div class="li"><div class="tt">${kindChip(a.kind)}${esc(a.title)}</div>${a.body ? `<div class="bd2">${esc(a.body)}</div>` : ''}<div class="lb"><button class="chip" data-annst="${esc(a.id)}:archived">${l.stopBtn}</button><button class="chip" data-edit="${esc(a.id)}">${l.edit}</button></div></div>`).join('') : `<div class="none">${l.nothingLive}</div>`}</section>`;
+}
+const ICONS = {ann: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>', res: '<svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>', pr: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>', more: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>'};
 function homeView() {
-  const l = L(), live = st.anns.filter(a => a.status === 'published'), drafts = st.anns.filter(a => a.status === 'draft');
-  const acts = [can('announce') ? ['ann', '📣', l.aAnn, ''] : null, can('results') || can('verify') ? ['res', '🏆', l.aRes, ''] : null, can('announce') ? ['pr', '🕌', l.aPr, 'lt'] : null, can('announce') ? ['more', '⚙️', l.aMore, 'lt'] : null].filter(Boolean);
-  return `<div class="acts">${acts.map(a => `<button class="act ${a[3]}" data-view="${a[0]}"><span>${a[1]}</span>${a[2]}</button>`).join('')}</div>${can('announce') ? dayCard() : ''}
-    ${can('announce') ? `<div class="sec">📺 ${l.live}</div>${live.length ? live.map(annItem).join('') : `<div class="muted" style="padding:4px 2px">${l.noLive}</div>`}
-    ${drafts.length ? `<div class="sec">📝 ${l.drafts}</div>${drafts.map(annItem).join('')}` : ''}` : ''}${resultsCard()}`;
+  const l = L(), drafts = st.anns.filter(a => a.status === 'draft');
+  const acts = [can('announce') ? ['ann', l.aAnn, l.aAnnD, 'main'] : null, can('results') || can('verify') ? ['res', l.aRes, l.aResD, ''] : null, can('announce') ? ['pr', l.aPr, l.aPrD, ''] : null, can('announce') ? ['more', l.aMore, l.aMoreD, ''] : null].filter(Boolean);
+  return `${can('announce') ? liveCard() : ''}<div class="tiles">${acts.map(a => `<button class="tile ${a[3]}" data-view="${a[0]}">${ICONS[a[0]]}<b>${a[1]}</b><small>${a[2]}</small></button>`).join('')}</div>
+    ${can('announce') ? dayCard() : ''}
+    ${drafts.length && can('announce') ? `<div class="sec">${l.drafts}</div>${drafts.map(annItem).join('')}` : ''}${resultsCard()}`;
 }
 
 /* ---------- announcement ---------- */
 function annView() {
-  const l = L(), f = st.form;
-  return `<button class="chip back" data-view="home">${l.back}</button><section class="card">
-    <div class="lbl">${l.templates}</div><div class="tpl">${TEMPLATES.map((t, i) => `<button class="chip" data-tpl="${i}">${esc(l[t[0]])}</button>`).join('')}</div>
-    <div class="lbl" style="margin-top:14px">${l.kind}</div><div class="kinds">${KINDS.map(k => `<button class="chip ${f.kind === k ? 'on' : ''}" data-kind="${k}">${kindChip(k)}${esc(l[k])}</button>`).join('')}</div>
+  const l = L(), f = st.form, n = st.step, kd = { announce: 'kdAnnounce', event: 'kdEvent', urgent: 'kdUrgent', wisdom: 'kdWisdom', kudos: 'kdKudos', quote: 'kdQuote', call: 'kdCall', greeting: 'kdGreeting' };
+  const bar = `<div class="steps">${[1, 2, 3].map(i => `<span class="${i === n ? 'on' : i < n ? 'done' : ''}">${l['stp' + i]}</span>`).join('')}</div>`;
+  let body = '';
+  if (n === 1) body = `<div class="lbl">${l.pickKind}</div>${KINDS.map(k => `<button class="kcard ${f.kind === k ? 'on' : ''}" data-kind="${k}"><span class="sw" style="background:${KIND_COLOR[k]}"></span><span><b>${esc(l[k])}</b><small>${l[kd[k]]}</small></span></button>`).join('')}`;
+  else if (n === 2) body = `${f.id ? '' : `<div class="lbl">${l.startTpl}</div><div class="tpl">${TEMPLATES.map((t, i) => `<button class="chip" data-tpl="${i}">${esc(l[t[0]])}</button>`).join('')}</div>`}
     ${f.kind === 'urgent' ? `<div class="banner warn">${l.urgentNote}</div>` : f.kind === 'call' ? `<div class="banner warn">${l.callNote}</div>` : ''}
     <label class="lbl" for="ft" style="margin-top:14px">${l.title_}</label><input id="ft" type="text" maxlength="100" value="${esc(f.title)}">
-    <label class="lbl" for="fb" style="margin-top:10px">${l.body}</label><textarea id="fb" maxlength="600" style="min-height:80px">${esc(f.body)}</textarea>
-    ${f.kind === 'event' ? `<label class="lbl" for="fw" style="margin-top:10px">${l.when}</label><input id="fw" type="datetime-local" value="${esc(f.startsAt)}">` : ''}
-    <div class="two" style="margin-top:10px;align-items:end"><div><label class="lbl" for="fa">${l.audience}</label><select id="fa"><option value="public" ${f.audience === 'public' ? 'selected' : ''}>${l.public}</option><option value="staff" ${f.audience === 'staff' ? 'selected' : ''}>${l.staff}</option></select></div>
-      <label class="chk" style="min-height:56px"><input id="fp" type="checkbox" ${f.pinned ? 'checked' : ''}> ${l.pinned}</label></div>
-    <div class="lbl" style="margin-top:14px">${l.preview}</div><div id="pv">${previewBox()}</div>
-    <div class="two" style="margin-top:12px">${f.id ? `<button class="btn full" data-saveann="draft">${l.update}</button>` : `<button class="btn alt full" data-saveann="draft">${l.saveDraft}</button><button class="btn full" data-saveann="publish">${l.publishNow}</button>`}</div></section>`;
+    <label class="lbl" for="fb" style="margin-top:10px">${l.body}</label><textarea id="fb" maxlength="600" style="min-height:80px">${esc(f.body)}</textarea>`;
+  else body = `${f.kind === 'event' ? `<label class="lbl" for="fw">${l.when2}</label><input id="fw" type="datetime-local" value="${esc(f.startsAt)}"><div class="muted" style="font-size:12.5px;margin-top:4px">${l.whenNote}</div>` : ''}
+    <label class="lbl" for="fa" style="margin-top:12px">${l.whoSees}</label><select id="fa"><option value="public" ${f.audience === 'public' ? 'selected' : ''}>${l.public}</option><option value="staff" ${f.audience === 'staff' ? 'selected' : ''}>${l.staff}</option></select>
+    <label class="chk" style="min-height:52px;margin-top:8px"><input id="fp" type="checkbox" ${f.pinned ? 'checked' : ''}> ${l.pinned}</label>
+    <div class="muted" style="font-size:12.5px;margin-top:8px">${l.draftHint}</div>`;
+  const nav = n < 3 ? `<div class="sticky">${n > 1 ? `<button class="btn alt" data-step="${n - 1}">${l.prev}</button>` : ''}<button class="btn" data-step="${n + 1}">${l.next}</button></div>`
+    : `<div class="sticky"><button class="btn alt" data-step="2">${l.prev}</button>${f.id ? `<button class="btn" data-saveann="draft">${l.update}</button>` : `<button class="btn alt" data-saveann="draft">${l.saveDraft}</button>${can('verify') || can('announce') ? `<button class="btn" data-saveann="publish">${l.publishNow}</button>` : ''}`}</div>`;
+  return `<button class="chip back" data-view="home">${l.back}</button>${bar}<div class="lbl">${l.preview}</div><div id="pv">${previewBox()}</div><section class="card" style="margin-top:12px">${body}</section>${nav}`;
 }
 function previewBox() { const l = L(), f = st.form; return `<div class="pv ${f.kind === 'urgent' ? 'urgent' : ''}"><span class="k" style="background:${KIND_COLOR[f.kind] || '#EBBA4E'};${f.kind === 'call' ? 'color:#FBF3D7;border:1px solid #FBF3D7' : ''}">${esc(l[f.kind] || '')}</span><div class="t">${esc(f.title || '…')}</div>${f.body ? `<div class="b">${esc(f.body)}</div>` : ''}</div>`; }
 async function saveAnn(mode) {
@@ -260,14 +320,14 @@ async function saveAnn(mode) {
   const r = await call({ action: 'annSave', id: f.id || undefined, title: f.title, body: f.body, kind: f.kind, startsAt: f.kind === 'event' && f.startsAt ? new Date(f.startsAt).toISOString() : '', audience: f.audience, pinned: f.pinned, clientId: f.id ? undefined : uid() });
   if (!r.success) return render();
   if (mode === 'publish') { const p = await call({ action: 'annStatus', id: r.id, status: 'published' }, l.published); if (!p.success) return render(); }
-  st.form = blank(); st.view = 'home'; await load(); window.scrollTo(0, 0);
+  st.form = blank(); st.step = 1; st.view = 'home'; await load(); window.scrollTo(0, 0);
 }
 async function annStatus(id, status) {
   const l = L(); if (status === 'published' && !confirm(l.confirmPub)) return; if (status === 'archived' && !confirm(l.confirmStop)) return;
   await call({ action: 'annStatus', id: id, status: status }, status === 'published' ? l.published : status === 'archived' ? l.stopped : l.saved); await load();
 }
 const toLocal = iso => { const d = new Date(iso); return isNaN(d) ? '' : ymdL(d) + 'T' + P2(d.getHours()) + ':' + P2(d.getMinutes()); };
-function editAnn(id) { const a = st.anns.find(x => x.id === id); if (!a) return; st.form = { id: a.id, title: a.title, body: a.body, kind: KINDS.indexOf(a.kind) !== -1 ? a.kind : 'announce', startsAt: a.startsAt ? toLocal(a.startsAt) : '', audience: a.audience, pinned: a.pinned }; st.view = 'ann'; st.msg = null; render(); window.scrollTo(0, 0); }
+function editAnn(id) { const a = st.anns.find(x => x.id === id); if (!a) return; st.form = { id: a.id, title: a.title, body: a.body, kind: KINDS.indexOf(a.kind) !== -1 ? a.kind : 'announce', startsAt: a.startsAt ? toLocal(a.startsAt) : '', audience: a.audience, pinned: a.pinned }; st.view = 'ann'; st.step = 2; st.msg = null; render(); window.scrollTo(0, 0); }
 
 /* ---------- results: one activity, the points of every team, places computed ---------- */
 function placesOf(pts) {
@@ -275,15 +335,17 @@ function placesOf(pts) {
   rows.forEach((r, i) => { r.place = i && rows[i - 1].points === r.points ? rows[i - 1].place : i + 1; }); const out = {}; rows.forEach(r => { out[r.team] = r.place; }); return out;
 }
 function resView() {
-  const l = L(), f = st.rf, comps = Array.from(new Set(st.results.map(r => r.competition))), exists = f.competition.trim() && st.results.some(r => r.competition === f.competition.trim() && r.status !== 'archived'), places = placesOf(f.pts);
+  const l = L(), f = st.rf, places = placesOf(f.pts), comps = Array.from(new Set(st.results.map(r => r.competition)));
+  if (!st.teams.length) return `<button class="chip back" data-view="home">${l.back}</button><section class="card"><h2 class="h2">${l.rNeedTeams}</h2><div class="muted" style="margin:6px 0 12px">${l.rNeedTeamsD}</div><button class="btn full" data-view="more">${l.rGoSet}</button></section>`;
+  const exists = f.competition.trim() && st.results.some(r => r.competition === f.competition.trim() && r.status !== 'archived'), n = st.teams.filter(t => f.pts[t] !== '' && f.pts[t] !== undefined).length;
   return `<button class="chip back" data-view="home">${l.back}</button><section class="card">
     <label class="lbl" for="rc">${l.comp}</label><input id="rc" type="text" maxlength="60" list="compList" value="${esc(f.competition)}"><datalist id="compList">${comps.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-    <div id="repNote">${exists ? `<div class="banner warn">${l.replace}</div>` : ''}</div>
+    <div id="repNote">${exists ? `<div class="banner warn">${l.rOpenNote}</div>` : ''}</div>
     <div class="lbl" style="margin-top:14px">${l.teams} · ${l.pointsOf}</div>
-    ${st.teams.length ? st.teams.map((t, i) => `<div class="tm"><span class="pl" id="pl${i}">${places[t] ? '#' + places[t] : ''}</span><span class="nm">${esc(t)}</span><button class="step" data-pt="${i}:-1">−</button><input id="pt${i}" data-team="${i}" type="text" inputmode="numeric" value="${esc(f.pts[t] === undefined ? '' : f.pts[t])}"><button class="step" data-pt="${i}:1">+</button></div>`).join('')
-      : `<div class="banner warn">${l.noTeams}</div>`}
-    <div class="muted" style="font-size:12.5px;margin-top:8px">${l.placeAuto}</div>
-    ${st.teams.length ? `<div class="two" style="margin-top:12px"><button class="btn alt full" data-saveres="0">${l.saveRes}</button>${can('verify') ? `<button class="btn full" data-saveres="1">${l.pubRes}</button>` : ''}</div>${can('verify') ? '' : `<div class="muted" style="font-size:12.5px;margin-top:6px">${l.needVerify}</div>`}` : ''}</section>`;
+    ${st.teams.map((t, i) => `<div class="tm"><span class="pl" id="pl${i}">${places[t] ? '#' + places[t] : ''}</span><span class="nm">${esc(t)}</span><button class="step" data-pt="${i}:-1">−</button><input id="pt${i}" data-team="${i}" type="text" inputmode="numeric" value="${esc(f.pts[t] === undefined ? '' : f.pts[t])}"><button class="step" data-pt="${i}:1">+</button></div>`).join('')}
+    <div class="sumbar"><span id="rcount">${esc(l.rEnter(n, st.teams.length))}</span></div>
+    <div class="muted" style="font-size:12.5px;margin-top:4px">${l.rFill} ${l.placeAuto}</div>
+    <div class="sticky"><button class="btn alt" data-saveres="0">${l.saveRes}</button>${can('verify') ? `<button class="btn" data-saveres="1">${l.pubRes}</button>` : ''}</div>${can('verify') ? '' : `<div class="muted" style="font-size:12.5px">${l.needVerify}</div>`}</section>`;
 }
 async function saveRes(publish) {
   const l = L(), f = st.rf, comp = f.competition.trim(), replace = st.results.some(r => r.competition === comp && r.status !== 'archived');
@@ -291,26 +353,43 @@ async function saveRes(publish) {
   const r = await call({ action: 'resSaveBatch', competition: comp, rows: st.teams.map(t => ({ team: t, points: f.pts[t] === undefined ? '' : f.pts[t] })), replace: replace, publish: publish, clientId: uid() }, publish ? l.published : l.saved);
   if (r.success) { st.rf = { competition: '', pts: {} }; st.view = 'home'; await load(); window.scrollTo(0, 0); } else render();
 }
+function resEdit(comp) {
+  const pts = {}; st.results.filter(r => r.competition === comp && r.status !== 'archived').forEach(r => { if (r.points !== null && r.points !== undefined && r.points !== '') pts[r.team] = String(r.points); });
+  st.rf = { competition: comp, pts: pts }; go('res');
+}
 async function resPublish(ids) { const l = L(); if (!confirm(l.confirmPub)) return; await call({ action: 'resStatus', ids: ids, status: 'published' }, l.published); await load(); }
 // Only the note changes (a full redraw here would swallow the tap that caused the blur).
-function paintReplace() { const c = st.rf.competition.trim(), n = $('repNote'); if (n) n.innerHTML = c && st.results.some(r => r.competition === c && r.status !== 'archived') ? `<div class="banner warn">${L().replace}</div>` : ''; }
-function paintPlaces() { const pl = placesOf(st.rf.pts); st.teams.forEach((t, i) => { const e = $('pl' + i); if (e) e.textContent = pl[t] ? '#' + pl[t] : ''; }); }
+function paintReplace() { const c = st.rf.competition.trim(), n = $('repNote'); if (n) n.innerHTML = c && st.results.some(r => r.competition === c && r.status !== 'archived') ? `<div class="banner warn">${L().rOpenNote}</div>` : ''; }
+function paintPlaces() { const rc = $('rcount'); if (rc) rc.textContent = L().rEnter(st.teams.filter(t => st.rf.pts[t] !== '' && st.rf.pts[t] !== undefined).length, st.teams.length); const pl = placesOf(st.rf.pts); st.teams.forEach((t, i) => { const e = $('pl' + i); if (e) e.textContent = pl[t] ? '#' + pl[t] : ''; }); }
 
 /* ---------- prayer times (the countdown on the screen counts to these) ---------- */
+const CAMP_DAYS = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'];
+const normT = v => { let x = String(v || '').trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d:]/g, ''); let m;
+  if ((m = /^(\d{1,2}):(\d{2})$/.exec(x))) return P2(+m[1]) + ':' + m[2];
+  if ((m = /^(\d{1,2})(\d{2})$/.exec(x))) return P2(+m[1]) + ':' + m[2];
+  return x; };
+const okT = v => v === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+function prInit() { const o = {}; CAMP_DAYS.forEach(d => { o[d] = Object.assign({}, st.prayers[d] || {}); }); return o; }
 function prView() {
-  const l = L(), p = st.pr, saved = Object.keys(st.prayers).sort();
-  if (!p.date) { p.date = st.day || ymdL(new Date()); p.t = Object.assign({}, st.prayers[p.date] || {}); }
-  return `<button class="chip back" data-view="home">${l.back}</button><section class="card">
-    <label class="lbl" for="pd">${l.prDate}</label><input id="pd" type="date" value="${esc(p.date)}">
-    <div class="muted" style="font-size:12.5px;margin:8px 0">${l.prNote}</div>
-    ${PR.map(n => `<div class="tm"><span class="nm">${l[n]}</span><input id="p-${n}" data-pr="${n}" type="time" value="${esc(p.t[n] || '')}" style="width:140px"></div>`).join('')}
-    <button class="btn full" style="margin-top:12px" data-savepr="1">${l.prSave}</button></section>
-    ${saved.length ? `<section class="card"><div class="lbl">${l.prSaved}</div>${saved.map(d => `<div class="row"><b>${esc(dayName(d))}</b><span class="muted" style="font-size:13px">${PR.filter(n => st.prayers[d][n]).map(n => l[n] + ' ' + st.prayers[d][n]).join(' · ')}</span></div>`).join('')}</section>` : ''}`;
+  const l = L(), p = st.pr;
+  if (!p || !p[CAMP_DAYS[0]]) st.pr = prInit();
+  return `<button class="chip back" data-view="home">${l.back}</button><section class="card"><h2 class="h2" style="margin-bottom:4px">${l.prTitle}</h2><div class="muted" style="font-size:13px;margin-bottom:8px">${l.prHelp}</div>
+    <table class="ptab"><thead><tr><th></th>${PR.map(n => `<th>${l[n]}</th>`).join('')}</tr></thead><tbody>
+    ${CAMP_DAYS.map(d => `<tr><td class="dn">${esc(dayName(d).split(' ').slice(0, 2).join(' '))}</td>${PR.map(n => `<td><input id="pp-${d}-${n}" data-pd="${d}" data-pn="${n}" type="text" inputmode="numeric" maxlength="5" placeholder="00:00" value="${esc(st.pr[d][n] || '')}"></td>`).join('')}</tr>`).join('')}</tbody></table>
+    <button class="chip" style="margin-top:8px" data-prcopy="1">${l.prCopy}</button>
+    <div class="sticky"><button class="btn" data-savepr="1">${l.prSaveAll}</button></div></section>`;
 }
 async function savePr() {
-  const r = await call({ action: 'prayerSave', date: st.pr.date, times: st.pr.t });
-  if (r.success) { try { const p = await api({ action: 'prayerList' }); if (p.success) st.prayers = p.prayers || {}; } catch (e) {} }
-  render();
+  const l = L(); let bad = false, n = 0;
+  CAMP_DAYS.forEach(d => PR.forEach(k => { st.pr[d][k] = normT(st.pr[d][k]); if (!okT(st.pr[d][k])) bad = true; }));
+  if (bad) { say('bad', l.prBadT); return render(); }
+  for (const d of CAMP_DAYS) {
+    if (!PR.some(k => st.pr[d][k])) continue;
+    const r = await call({ action: 'prayerSave', date: d, times: st.pr[d] }); if (!r.success) return render(); n++;
+  }
+  if (!n) { say('bad', l.prNone); return render(); }
+  try { const p = await api({ action: 'prayerList' }); if (p.success) st.prayers = p.prayers || {}; } catch (e) {}
+  say('ok', l.prSavedOk(n)); render(); window.scrollTo(0, 0);
 }
 
 /* ---------- more: the program file, the teams, open the screen ---------- */
@@ -327,7 +406,7 @@ function programCard() {
 }
 function moreView() {
   const l = L(); if (st.teamsText === null) st.teamsText = st.teams.join('\n');
-  return `<button class="chip back" data-view="home">${l.back}</button>${programCard()}
+  return `<button class="chip back" data-view="home">${l.back}</button><h2 class="h2" style="margin:2px 2px 8px">${l.setTitle}</h2>${programCard()}
     <section class="card"><h2 class="h2" style="margin-bottom:6px">${l.moreTeams}</h2><div class="muted" style="font-size:13px;margin-bottom:8px">${l.teamsNote}</div>
       <textarea id="teamsTx" rows="6">${esc(st.teamsText)}</textarea><button class="btn full" style="margin-top:10px" data-saveteams="1">${l.saveTeams}</button></section>
     <a class="btn alt full" href="display.html" target="_blank" rel="noopener" style="text-decoration:none">${l.openScreen}</a>`;
@@ -348,13 +427,13 @@ function render() {
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${body}`;
   if (keep && $(keep.id)) { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
 }
-function go(view) { st.view = view; st.msg = null; if (view === 'ann' && !st.form.id) st.form = blank(); if (view === 'more') st.teamsText = null; if (view === 'pr') st.pr = { date: '', t: {} }; render(); window.scrollTo(0, 0); }
+function go(view) { st.view = view; st.msg = null; if (view === 'ann') { st.form = blank(); st.step = 1; } if (view === 'more') st.teamsText = null; if (view === 'pr') st.pr = prInit(); render(); window.scrollTo(0, 0); }
 document.addEventListener('input', e => {
   const t = e.target, i = t.id, v = t.type === 'checkbox' ? t.checked : t.value;
   if (i === 'ft') { st.form.title = v; const p = $('pv'); if (p) p.innerHTML = previewBox(); }
   else if (i === 'fb') { st.form.body = v; const p = $('pv'); if (p) p.innerHTML = previewBox(); }
   else if (i === 'fw') st.form.startsAt = v; else if (i === 'fp') st.form.pinned = v;
-  else if (t.dataset.pr) st.pr.t[t.dataset.pr] = v;
+  else if (t.dataset.pd) st.pr[t.dataset.pd][t.dataset.pn] = v;
   else if (i === 'rc') st.rf.competition = v;
   else if (t.dataset.team !== undefined) { st.rf.pts[st.teams[+t.dataset.team]] = v.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''); paintPlaces(); }
   else if (i === 'teamsTx') st.teamsText = v;
@@ -363,25 +442,28 @@ document.addEventListener('change', e => {
   const i = e.target.id;
   if (i === 'pgFile' && e.target.files && e.target.files[0]) readProgramFile(e.target.files[0]);
   else if (i === 'daySel') { st.day = e.target.value; render(); }
-  else if (i === 'pd') { st.pr.date = e.target.value; st.pr.t = Object.assign({}, st.prayers[st.pr.date] || {}); render(); }
+  else if (e.target.dataset.pd) { const t = e.target, v = normT(t.value); st.pr[t.dataset.pd][t.dataset.pn] = v; t.value = v; t.classList.toggle('bad', !okT(v)); }
   else if (i === 'fa') st.form.audience = e.target.value;
   else if (i === 'rc') paintReplace();
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
-  if (st.busy && (d.saveann || d.saveres || d.savepr || d.saveteams || d.savepg || d.annst || d.respub || d.review)) return;
+  if (st.busy && (d.saveann || d.saveres || d.savepr || d.saveteams || d.savepg || d.annst || d.respub || d.review || d.resedit)) return;
   const run = async f => { st.busy = true; b.disabled = true; try { await f(); } finally { st.busy = false; b.disabled = false; } };
   if (d.view) go(d.view);
   else if (d.review) run(async () => { await call({ action: 'programReview', date: st.day, reviewed: d.review === '1' }); await load(); });
   else if (d.tpl) { const t = TEMPLATES[+d.tpl], l = L(); st.form.kind = t[1]; st.form.title = l[t[2]]; st.form.body = t[3] ? l[t[3]] : ''; render(); const f = $('ft'); if (f) f.focus(); }
-  else if (d.kind) { st.form.kind = d.kind; render(); }
+  else if (d.kind) { st.form.kind = d.kind; st.step = 2; render(); window.scrollTo(0, 0); }
   else if (d.saveann) run(() => saveAnn(d.saveann));
   else if (d.edit) editAnn(d.edit);
   else if (d.annst) { const p = d.annst.split(':'); run(() => annStatus(p[0], p[1])); }
   else if (d.pt) { const [i, s] = d.pt.split(':'), t = st.teams[+i], v = Math.max(0, (Number(st.rf.pts[t]) || 0) + Number(s)); st.rf.pts[t] = String(v); const inp = $('pt' + i); if (inp) inp.value = v; paintPlaces(); }
   else if (d.saveres) run(() => saveRes(d.saveres === '1'));
+  else if (d.resedit) resEdit(d.resedit);
   else if (d.respub) run(() => resPublish(d.respub.split(',')));
   else if (d.savepr) run(savePr);
+  else if (d.prcopy) { const f = st.pr[CAMP_DAYS[0]]; CAMP_DAYS.slice(1).forEach(x => { st.pr[x] = Object.assign({}, f); }); render(); }
+  else if (d.step) { if (d.step === '3' && !st.form.title.trim()) { say('bad', L().needTitle); st.step = 2; render(); return; } st.msg = null; st.step = +d.step; render(); window.scrollTo(0, 0); }
   else if (d.saveteams) run(saveTeams);
   else if (d.savepg) run(saveProgram);
 });
