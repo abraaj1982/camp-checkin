@@ -42,6 +42,13 @@ post({action:'createUser',token:T,username:'sup1',password:'p1-12345',fullName:'
 post({action:'createUser',token:T,username:'sup2',password:'p2-12345',fullName:'مشرف 2',role:'supervisor',assignedBus:'2'});
 post({action:'createUser',token:T,username:'lead',password:'p3-12345',fullName:'القائد',role:'camp_leader'});
 const t1=post({action:'login',username:'sup1',password:'p1-12345'}).token,t2=post({action:'login',username:'sup2',password:'p2-12345'}).token,tl=post({action:'login',username:'lead',password:'p3-12345'}).token;
+// ---- the admin (no bus of his own) picks the bus to look at; a plain supervisor with no bus still gets the error
+{let r0=post({action:'roster',token:T});assert(r0.success&&r0.needBus&&Array.isArray(r0.buses)&&r0.buses.length>=2&&r0.buses.every(b=>b.bus&&b.total>0),'admin without a bus: gets the list of buses to pick from');
+ r0=post({action:'roster',token:T,bus:r0.buses[0].bus});assert(r0.success&&!r0.needBus&&r0.students.length>0&&Array.isArray(r0.buses),'admin with a chosen bus: gets that bus roster (and the list for the picker)');
+ post({action:'createUser',token:T,username:'nobus',password:'nb-12345',fullName:'بلا باص',role:'supervisor',permissions:['checkin'],assignedBus:'',committees:[]});
+ const tnb=post({action:'login',username:'nobus',password:'nb-12345'}).token;r0=post({action:'roster',token:tnb});assert(!r0.success&&!r0.needBus,'a supervisor with no bus and without all-buses: still told to contact the secretariat');
+ post({action:'createUser',token:T,username:'gen2',password:'g2-12345',fullName:'عام بلا باص',role:'supervisor',permissions:['checkin','allbuses'],assignedBus:'',committees:[]});
+ const tg2=post({action:'login',username:'gen2',password:'g2-12345'}).token;r0=post({action:'roster',token:tg2});assert(r0.success&&r0.needBus,'a general supervisor with no bus also picks one');}
 // ---- build stamp: the server, the login and the access refresh report it, and it equals the page's PAGE_BUILD (ui.js): change both together
 {const fs=require('fs'),pb=(fs.readFileSync(require('path').join(__dirname,'..','ui.js'),'utf8').match(/var PAGE_BUILD = '([^']+)'/)||[])[1];
  const lg0=post({action:'login',username:'sup1',password:'p1-12345'});assert(!!pb&&lg0.build===pb,'the server build ('+lg0.build+') equals the page build ('+pb+')');

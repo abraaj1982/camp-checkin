@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-11-29.5';
+const BUILD = '2026-11-29.6';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -363,7 +363,11 @@ function buildRoster_(user, data) {
     const students = readStudents_().students;
     const all = hasPerm_(user, 'allbuses');
     const bus = all && data.bus ? String(data.bus) : String(user.AssignedBus).trim();
-    if (!bus) return { success: false, error: 'حسابك غير مرتبط بباص. يُرجى التواصل مع السكرتارية لتعيين باص لك' };
+    const busList = function() { const t = {}; students.forEach(function(s) { if (s.bus) t[s.bus] = (t[s.bus] || 0) + 1; }); return Object.keys(t).sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).map(function(b) { return { bus: b, total: t[b] }; }); };
+    if (!bus) { // the admin / a general supervisor without a bus of his own: he picks the bus to look at (and record for)
+      if (all) return { success: true, needBus: true, buses: busList() };
+      return { success: false, error: 'حسابك غير مرتبط بباص. يُرجى التواصل مع السكرتارية لتعيين باص لك' };
+    }
     const sc = scanStates_(), states = sc.states;
     const stages = readStages_(), nowMs = Date.now(), open = stages ? openStages_(stages, nowMs) : [];
     const list = students.filter(function(s) { return s.bus === bus; }).map(function(s) {
@@ -372,7 +376,7 @@ function buildRoster_(user, data) {
       return o;
     });
     const c = busCounts_(bus, students, states);
-    const out = { success: true, bus: bus, students: list, total: c.total, boarded: c.boarded, lastRound: null }; // (the round check is switched off: its tab is no longer read here, one Sheets call less)
+    const out = { success: true, bus: bus, students: list, total: c.total, boarded: c.boarded, lastRound: null }; if (all) out.buses = busList(); // (the round check is switched off: its tab is no longer read here, one Sheets call less)
     // What the supervisor is doing NOW, from the clock: the stages open at this moment (movement, who is accepted, his share) and the next one.
     if (stages) {
       out.stages = true;
