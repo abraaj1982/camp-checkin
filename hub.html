@@ -86,7 +86,7 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
     <button type="button" class="btn secondary" id="backBtn" style="margin-bottom:12px">→ رجوع إلى الشاشات</button>
 
     <div class="card" id="createCard" style="display:none">
-      <h2>➕ إضافة مستخدم جديد</h2>
+      <h2>إضافة مستخدم جديد</h2>
       <form id="createUserForm">
         <label class="field">اسم المستخدم (للدخول) <span class="req">*</span></label>
         <input type="text" id="newUsername" required autocapitalize="none" autocomplete="off" spellcheck="false">
@@ -133,14 +133,14 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
     </div>
 
     <div class="card" id="pwReqCard" hidden>
-      <h2>🔑 طلبات كلمة المرور <span id="pwReqN"></span></h2>
+      <h2>طلبات كلمة المرور <span id="pwReqN"></span></h2>
       <p style="color:var(--muted);font-size:13px;margin:4px 0 10px">اتصل بالرقم وتأكد أنه صاحب الحساب، ثم عيّن له كلمة مرور جديدة وأخبره بها شفهيًا. الطلب يُغلق وحده بعد التعيين.</p>
       <div id="pwReqList"></div>
     </div>
 
     <div class="card" id="usersListCard">
-      <h2>📋 المستخدمون</h2>
-      <div class="ulHead"><input type="search" id="userSearch" placeholder="🔎 ابحث بالاسم أو اسم الدخول"><button type="button" class="btn" id="newUserBtn">➕ مستخدم جديد</button></div>
+      <h2>المستخدمون</h2>
+      <div class="ulHead"><input type="search" id="userSearch" placeholder="ابحث بالاسم أو اسم الدخول"><button type="button" class="btn" id="newUserBtn">+ مستخدم جديد</button></div>
       <table>
         <thead>
           <tr>
@@ -160,7 +160,7 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
     </div>
 
     <div class="card">
-      <h2>🔎 فحص كشف الطلاب</h2>
+      <h2>فحص كشف الطلاب</h2>
       <div class="hint">يتأكد أن الأعمدة موجودة، ولا توجد أرقام طلاب مكررة أو طلاب بلا باص. استخدمه بعد أي تحديث لكشف الطلاب.</div>
       <button type="button" class="btn secondary" id="checkSheetBtn">فحص الآن</button>
       <div class="report" id="sheetReport"></div>
@@ -422,7 +422,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const data = await api(payload);
     if (data.success) {
-      setMsg(createMsg, '✅ تم إنشاء الحساب. سلّم المستخدم: اسم الدخول «' + payload.username + '» وكلمة المرور «' + payload.password + '». (لن تظهر كلمة المرور مرة أخرى)', 'ok');
+      setMsg(createMsg, 'تم إنشاء الحساب. سلّم المستخدم: اسم الدخول «' + payload.username + '» وكلمة المرور «' + payload.password + '». (لن تظهر كلمة المرور مرة أخرى)', 'ok');
       form.reset();
       applyPresetToNewForm();
       renderTicks(newCommittees, committeeItems(), []);
@@ -477,8 +477,8 @@ async function loadPwRequests() {
       const meta = document.createElement('div'); meta.style.cssText = 'color:var(--muted);font-size:13px';
       meta.textContent = new Date(q.at).toLocaleString('ar-u-nu-latn', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + (q.note ? ' · ' + q.note : '') + (u ? '' : ' · ⚠ لا يوجد مستخدم بهذا الاسم');
       info.appendChild(meta); row.appendChild(info);
-      const tel = document.createElement('a'); tel.className = 'rowBtn'; tel.href = 'tel:' + q.phone; tel.textContent = '📞 ' + q.phone; tel.dir = 'ltr'; row.appendChild(tel);
-      if (u) { const set = document.createElement('button'); set.className = 'rowBtn'; set.textContent = '🔑 تعيين كلمة جديدة'; set.addEventListener('click', () => openEditor(u, !can('manage'))); row.appendChild(set); }
+      const tel = document.createElement('a'); tel.className = 'rowBtn'; tel.href = 'tel:' + q.phone; tel.textContent = q.phone; tel.dir = 'ltr'; row.appendChild(tel);
+      if (u) { const set = document.createElement('button'); set.className = 'rowBtn'; set.textContent = 'تعيين كلمة جديدة'; set.addEventListener('click', () => openEditor(u, !can('manage'))); row.appendChild(set); }
       const done = document.createElement('button'); done.className = 'rowBtn'; done.textContent = '✓ إغلاق الطلب';
       done.addEventListener('click', async () => { done.disabled = true; try { await api({ action: 'pwHelpDone', id: q.id }); } catch (e) {} loadPwRequests(); });
       row.appendChild(done); list.appendChild(row);
@@ -506,6 +506,8 @@ async function loadUsersList() {
       const nm = document.createElement('b'); nm.textContent = u.fullName; const sm = document.createElement('span'); sm.className = 'psum';
       sm.textContent = u.username + ' · ' + permSummary(u) + (u.assignedBus ? ' — باص ' + u.assignedBus : '');
       tdWho.appendChild(nm); tdWho.appendChild(sm); tr.appendChild(tdWho);
+      // hovering the row (a computer) shows every permission, one per line, without opening the user
+      tr.title = u.fullName + ' (' + u.username + ')\n' + (roleLabels[u.role] || u.role) + (u.assignedBus ? ' · باص ' + u.assignedBus : '') + '\n' + (u.role === 'admin' ? 'كل الصلاحيات' : ((u.permissions || []).map(k => '• ' + (SCREEN_NAMES[k] || (catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k)).join('\n') || 'بلا صلاحيات'));
 
       const tdStatus = document.createElement('td'); tdStatus.className = 'stt';
       const badge = document.createElement('span');
@@ -515,7 +517,7 @@ async function loadUsersList() {
       tdStatus.appendChild(badge); tr.appendChild(tdStatus);
 
       const tdActions = document.createElement('td'); tdActions.className = 'act';
-      const manageBtn = document.createElement('button'); manageBtn.className = 'rowBtn'; manageBtn.style.margin = '0'; manageBtn.textContent = '⚙️ إدارة';
+      const manageBtn = document.createElement('button'); manageBtn.className = 'rowBtn'; manageBtn.style.margin = '0'; manageBtn.textContent = 'إدارة';
       manageBtn.addEventListener('click', () => openEditor(u, !can('manage')));
       tdActions.appendChild(manageBtn);
       tr.appendChild(tdActions);
@@ -565,8 +567,8 @@ async function openEditor(u, passwordOnly) {
   head.appendChild(t2); head.appendChild(close); box.appendChild(head);
 
   const qa = document.createElement('div'); qa.className = 'qa';
-  if (can('manage')) { const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'rowBtn' + (u.active ? ' danger' : ''); tg.style.margin = '0'; tg.textContent = u.active ? '⛔ تعطيل الحساب' : '✅ تفعيل الحساب'; tg.addEventListener('click', () => setActiveFor(u, !u.active)); qa.appendChild(tg); }
-  if (u.locked) { const ul = document.createElement('button'); ul.type = 'button'; ul.className = 'rowBtn danger'; ul.style.margin = '0'; ul.textContent = '🔓 فك القفل'; ul.addEventListener('click', () => unlockAccountFor(u.username)); qa.appendChild(ul); }
+  if (can('manage')) { const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'rowBtn' + (u.active ? ' danger' : ''); tg.style.margin = '0'; tg.textContent = u.active ? 'تعطيل الحساب' : 'تفعيل الحساب'; tg.addEventListener('click', () => setActiveFor(u, !u.active)); qa.appendChild(tg); }
+  if (u.locked) { const ul = document.createElement('button'); ul.type = 'button'; ul.className = 'rowBtn danger'; ul.style.margin = '0'; ul.textContent = 'فك القفل'; ul.addEventListener('click', () => unlockAccountFor(u.username)); qa.appendChild(ul); }
   if (qa.children.length) box.appendChild(qa);
   const status = document.createElement('div'); status.className = 'saved'; status.setAttribute('role', 'status');
   const flash = (text, bad) => { status.textContent = text; status.className = 'saved show' + (bad ? ' bad' : ''); };
@@ -591,7 +593,7 @@ async function openEditor(u, passwordOnly) {
 
   if (!passwordOnly) {
     const isAdmin = u.role === 'admin';
-    const adv = document.createElement('details'); adv.className = 'adv'; const sy = document.createElement('summary'); sy.textContent = '🛠 تعديل الصلاحيات يدويًا'; adv.appendChild(sy);
+    const adv = document.createElement('details'); adv.className = 'adv'; const sy = document.createElement('summary'); sy.textContent = 'تعديل الصلاحيات يدويًا'; adv.appendChild(sy);
     // ---- name
     const hn = document.createElement('h3'); hn.textContent = 'الاسم الكامل'; box.appendChild(hn);
     const nameIn = document.createElement('input'); nameIn.type = 'text'; nameIn.value = u.fullName || ''; nameIn.maxLength = 60;
@@ -699,7 +701,7 @@ async function unlockAccountFor(username) {
   setMsg(usersListMsg, '', '');
   try {
     const data = await api({ action: 'unlockAccount', targetUsername: username });
-    if (data.success) { setMsg(usersListMsg, '✅ تم فك قفل حساب "' + username + '".', 'ok'); loadUsersList(); }
+    if (data.success) { setMsg(usersListMsg, 'تم فك قفل حساب "' + username + '".', 'ok'); loadUsersList(); }
     else setMsg(usersListMsg, '❌ ' + (data.error || 'فشلت العملية'), 'error');
   } catch (err) {
     setMsg(usersListMsg, 'تعذّر الاتصال بالخادم: ' + err.message, 'error');
@@ -717,7 +719,7 @@ document.getElementById('checkSheetBtn').addEventListener('click', async () => {
     if (!data.success) { out.textContent = '❌ ' + (data.error || 'فشل الفحص'); return; }
     const r = data.report;
     const line = (text, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = text; out.appendChild(d); };
-    line(r.ok ? '✅ الكشف سليم' : '⚠️ توجد مشاكل تحتاج إصلاحاً', r.ok ? 'good' : 'bad');
+    line(r.ok ? 'الكشف سليم' : 'توجد مشاكل تحتاج إصلاحاً', r.ok ? 'good' : 'bad');
     r.problems.forEach(p => line('• ' + p, 'bad'));
     (r.notes || []).forEach(n => line('• ' + n));
     if (r.total !== undefined) {
