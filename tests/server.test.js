@@ -541,8 +541,32 @@ r=post({action:'busStatus',token:tmv,lat:23.5800,lng:58.4000,acc:10});assert(r.s
 {const row=book.BusLive.rows.find(x=>x[0]==='2');assert(row[1]==='boarding','status starts as boarding (no manual action)');row[5]=new Date(Date.now()-30e3);}
 r=post({action:'busStatus',token:tmv,lat:23.5800,lng:58.4005,acc:10});
 {const row=book.BusLive.rows.find(x=>x[0]==='2');assert(row[1]==='boarding','tiny movement (~5 m in 30 s) does not change status');row[5]=new Date(Date.now()-30e3);}
+const bl=()=>{const row=book.BusLive.rows.find(x=>x[0]==='2');const h=book.BusLive.rows[0];return {row,h,get:n=>row[h.indexOf(n)]};};
+{const x=bl();assert(x.get('OriginLat')===23.58,'the first good fix is kept as the place where the bus gathered');}
 r=post({action:'busStatus',token:tmv,lat:23.5850,lng:58.4000,acc:10});
-{const row=book.BusLive.rows.find(x=>x[0]==='2');assert(row[1]==='onway','real movement (~550 m in 30 s) sets onway automatically');}
+{const x=bl();assert(x.get('Status')==='boarding','one far fix (~550 m) is not a departure (a position jump)');x.row[5]=new Date(Date.now()-30e3);}
+r=post({action:'busStatus',token:tmv,lat:23.5950,lng:58.4000,acc:300});r=post({action:'busStatus',token:tmv,lat:23.5960,lng:58.4000,acc:300});
+{const x=bl();assert(x.get('Status')==='boarding','weak fixes (error radius 300 m) never decide anything');}
+r=post({action:'busStatus',token:tmv,lat:23.5860,lng:58.4000,acc:10});
+{const x=bl();assert(x.get('Status')==='boarding','a good fix right after a weak one is not enough');}
+r=post({action:'busStatus',token:tmv,lat:23.5865,lng:58.4000,acc:10});
+{const x=bl();assert(x.get('Status')==='departed'&&x.get('DepartAuto')===true&&!!x.get('DepartedAt'),'two good fixes more than 500 m from the gathering place = departed (seen by GPS, not confirmed)');assert(x.get('DepartMissing')===post({action:'busState',token:tmv}).missing.length,'the number still missing at that moment is kept');}
+r=post({action:'leaderSummary',token:tl});assert(r.alerts.some(a=>a.type==='auto_depart'&&a.bus==='2'),'leader is told: the bus left without the supervisor pressing the button');
+r=post({action:'busStatus',token:tmv,status:'departed'});assert(r.success&&r.trip.status==='departed'&&r.trip.auto===false,'the supervisor confirms with the button after GPS saw it: no longer automatic');
+r=post({action:'leaderSummary',token:tl});assert(!r.alerts.some(a=>a.type==='auto_depart'&&a.bus==='2'),'confirmed: the warning goes away');
+// looking at the trip state without a position creates no row (it would look like a lost signal)
+post({action:'createUser',token:T,username:'lk',password:'lk-12345',fullName:'مشاهد',role:'supervisor',permissions:['checkin'],assignedBus:'8',committees:[]});
+{const tlk=post({action:'login',username:'lk',password:'lk-12345'}).token,n0=book.BusLive.rows.length;r=post({action:'busStatus',token:tlk});assert(r.success&&r.trip&&r.trip.status==='boarding'&&book.BusLive.rows.length===n0,'only looking: no row is created, the state is returned');}
+// ---- the supervisor's button (bus 6) and the undo
+post({action:'createUser',token:T,username:'bt',password:'bt-12345',fullName:'زر الانطلاق',role:'supervisor',permissions:['checkin'],assignedBus:'6',committees:[]});
+const tbt=post({action:'login',username:'bt',password:'bt-12345'}).token;
+r=post({action:'busStatus',token:tbt,lat:23.5,lng:58.2,acc:10});{const row=book.BusLive.rows.find(x=>x[0]==='6'),h=book.BusLive.rows[0];assert(row[h.indexOf('Status')]==='boarding','bus 6: boarding at first');}
+r=post({action:'busStatus',token:tbt,status:'departed'});
+{const row=book.BusLive.rows.find(x=>x[0]==='6'),h=book.BusLive.rows[0];assert(r.success&&row[h.indexOf('Status')]==='departed'&&row[h.indexOf('DepartAuto')]===false&&!!row[h.indexOf('DepartedAt')]&&row[h.indexOf('DepartMissing')]===post({action:'busState',token:tbt}).missing.length,'the button: departed, time and the number still missing kept');
+ const t0=+new Date(row[h.indexOf('DepartedAt')]);r=post({action:'busStatus',token:tbt,status:'departed'});assert(+new Date(row[h.indexOf('DepartedAt')])===t0,'pressing twice keeps the first time');}
+r=post({action:'busStatus',token:tbt,status:'boarding'});{const row=book.BusLive.rows.find(x=>x[0]==='6'),h=book.BusLive.rows[0];assert(row[h.indexOf('Status')]==='boarding'&&row[h.indexOf('DepartedAt')]==='','undo: back to boarding');}
+r=post({action:'busStatus',token:tbt,status:'departed'});
+
 r=post({action:'scan',token:tgen,studentId:'2001',op:'undo'});assert(r.success,'general supervisor undoes a bus-2 student');
 r=post({action:'leaderSummary',token:tl});assert(r.alerts.some(a=>a.type==='missing'&&a.bus==='2'&&a.missing===1),'alert: bus is moving while a student is not checked in');
 // ---- speed caches: users cache is cleared by our own writes; leader summary cache is cleared by any write
@@ -574,6 +598,13 @@ r=post({action:'listUsers',token:T});assert(r.users.find(x=>x.username==='mv').p
 {const row=book.BusLive.rows.find(x=>x[0]==='2');row[5]=new Date(Date.now()-30e3);}
 r=post({action:'busStatus',token:tmv,lat:23.6010,lng:58.5000,acc:10});
 {const row=book.BusLive.rows.find(x=>x[0]==='2');const h=book.BusLive.rows[0];assert(row[h.indexOf('Status')]==='arrived','bus inside the camp area is marked arrived automatically');assert(Number(row[h.indexOf('Speed')])>0,'speed stored');}
+// ---- a trip that STARTS at the camp (the way home) must not "arrive" the moment it leaves
+post({action:'createUser',token:T,username:'hm',password:'hm-12345',fullName:'رحلة العودة',role:'supervisor',permissions:['checkin'],assignedBus:'7',committees:[]});
+const thm=post({action:'login',username:'hm',password:'hm-12345'}).token;
+r=post({action:'busStatus',token:thm,lat:23.6005,lng:58.5005,acc:10});
+{const row=book.BusLive.rows.find(x=>x[0]==='7'),h=book.BusLive.rows[0];assert(row[h.indexOf('Status')]==='boarding','bus gathering inside the camp area is not "arrived" (the trip starts here)');}
+r=post({action:'busStatus',token:thm,status:'departed'});r=post({action:'busStatus',token:thm,lat:23.6010,lng:58.5008,acc:10});
+{const row=book.BusLive.rows.find(x=>x[0]==='7'),h=book.BusLive.rows[0];assert(row[h.indexOf('Status')]==='departed','a trip that started at the camp stays departed while still near it');}
 r=post({action:'leaderAll',token:tl});
 assert(r.camp&&r.camp.lat===23.6,'leaderAll returns camp location');
 assert(r.extra&&r.extra.missingByBus['1']&&r.extra.missingByBus['1'].length>=1&&r.extra.missingByBus['1'][0].name,'leaderAll: names still missing per bus');

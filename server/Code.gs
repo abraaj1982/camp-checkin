@@ -670,6 +670,9 @@ function handleBusState_(data) {
 function busLiveSheet_() { return getSheetByName_('BusLive'); }
 
 const CAMP_RADIUS_M = 400;
+const BUS_DEPART_FROM_ORIGIN_M = 500; // safety net: the bus is this far from where it gathered (two good fixes in a row) = it left
+const BUS_GPS_MAX_ACC = 100;           // a position whose error radius is larger than this (m) is ignored for these decisions
+const BUS_NEAR_READY = 10;             // 'about to leave' (orange) when this many students or fewer are still missing
 function campLocation_() {
   const lat = Number(getSetting_('CampLat')), lng = Number(getSetting_('CampLng'));
   return (isFinite(lat) && isFinite(lng) && (lat !== 0 || lng !== 0) && getSetting_('CampLat') !== null) ? { lat: lat, lng: lng } : null;
@@ -701,6 +704,7 @@ function handleBusStatus_(data) {
     const hasGeo = isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && data.lat !== undefined && data.lat !== null;
     const students = readStudents_().students;
     const c = busCounts_(bus, students, scanStates_().states);
+    let trip = null;
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
@@ -709,40 +713,63 @@ function handleBusStatus_(data) {
       const h = vals[0];
       let row = -1;
       for (let r = 1; r < vals.length; r++) if (String(vals[r][h.indexOf('Bus')]) === bus) { row = r + 1; break; }
+      const at = function(n) { const k = h.indexOf(n); return row === -1 || k === -1 ? '' : vals[row - 1][k]; };
       const prev = row === -1 ? {} : {
-        Status: vals[row - 1][h.indexOf('Status')], Supervisor: vals[row - 1][h.indexOf('Supervisor')], UpdatedAt: vals[row - 1][h.indexOf('UpdatedAt')], Lat: vals[row - 1][h.indexOf('Lat')], Lng: vals[row - 1][h.indexOf('Lng')], Accuracy: vals[row - 1][h.indexOf('Accuracy')]
+        Status: at('Status'), Supervisor: at('Supervisor'), UpdatedAt: at('UpdatedAt'), Lat: at('Lat'), Lng: at('Lng'), Accuracy: at('Accuracy'),
+        DepartedAt: at('DepartedAt'), DepartMissing: at('DepartMissing'), DepartAuto: at('DepartAuto'), OriginLat: at('OriginLat'), OriginLng: at('OriginLng')
       };
-      // No manual "departed" button anymore: the bus is 'onway' automatically once its position moves (> ~7 km/h between two updates).
-      let autoStatus = '', speed = '';
+      // Speed is only shown to the leader; it no longer decides anything (a computer or a weak signal made the position jump and the bus "moved").
+      let speed = '';
       if (hasGeo && row !== -1 && prev.Lat !== '' && prev.Lng !== '') {
-        const pu = vals[row - 1][h.indexOf('UpdatedAt')];
-        const dt = (Date.now() - (pu instanceof Date ? pu.getTime() : new Date(pu).getTime())) / 1000;
-        if (dt >= 5 && dt <= 600) {
-          const v = distMeters_(Number(prev.Lat), Number(prev.Lng), lat, lng) / dt; // metres per second
-          speed = Math.round(v * 10) / 10;
-          if (v > 2) autoStatus = 'onway';
+        const pu = prev.UpdatedAt, dt = (Date.now() - (pu instanceof Date ? pu.getTime() : new Date(pu).getTime())) / 1000;
+        if (dt >= 5 && dt <= 600) speed = Math.round(distMeters_(Number(prev.Lat), Number(prev.Lng), lat, lng) / dt * 10) / 10;
+      }
+      const camp = campLocation_();
+      const acc = Number(data.acc), goodGeo = hasGeo && !(acc > BUS_GPS_MAX_ACC); // a weak fix (large error radius) never decides anything
+      let newStatus = String(prev.Status || 'boarding'), departedAt = prev.DepartedAt, departMissing = prev.DepartMissing, departAuto = prev.DepartAuto;
+      let originLat = prev.OriginLat, originLng = prev.OriginLng;
+      // 1) The supervisor's own button: the bus is moving (he counted the students and the bags). Also starts a NEW trip after an arrival.
+      if (status === 'departed') {
+        if (newStatus === 'boarding' || newStatus === 'arrived') {
+          departedAt = new Date(); departMissing = c.missing.length; departAuto = false; newStatus = 'departed';
+          if (prev.Status === 'arrived') { originLat = goodGeo ? lat : (prev.Lat || ''); originLng = goodGeo ? lng : (prev.Lng || ''); } // a new trip starts where the bus is now
+        } else { departAuto = false; } // already moving (seen by GPS): the supervisor confirms it
+      } else if (status === 'boarding') { // "undo": pressed by mistake
+        newStatus = 'boarding'; departedAt = ''; departMissing = ''; departAuto = ''; originLat = ''; originLng = '';
+      } else if (status) { newStatus = status; }
+      // 2) Safety net if he forgets the button: the bus is more than 500 m away from where it gathered, on two good fixes in a row.
+      if (goodGeo && newStatus === 'boarding') {
+        if (originLat === '' || originLat === undefined || !isFinite(Number(originLat))) { originLat = lat; originLng = lng; }
+        else {
+          const dNow = distMeters_(Number(originLat), Number(originLng), lat, lng);
+          const dPrev = prev.Lat === '' || prev.Lat === undefined || Number(prev.Accuracy) > BUS_GPS_MAX_ACC ? 0 : distMeters_(Number(originLat), Number(originLng), Number(prev.Lat), Number(prev.Lng));
+          if (dNow > BUS_DEPART_FROM_ORIGIN_M && dPrev > BUS_DEPART_FROM_ORIGIN_M) { newStatus = 'departed'; departedAt = new Date(); departMissing = c.missing.length; departAuto = true; }
         }
       }
-      // Arrived automatically when the bus is inside the camp area (camp location is set by the leader on the map).
-      const camp = campLocation_();
-      if (hasGeo && camp && distMeters_(camp.lat, camp.lng, lat, lng) <= CAMP_RADIUS_M) autoStatus = 'arrived';
-      if (!autoStatus && prev.Status === 'arrived') autoStatus = 'arrived'; // stays arrived
+      // 3) Arrived automatically when the bus is inside the camp area (camp location is set by the leader on the map).
+      //    Not for a trip that STARTED at the camp (the way home): it would "arrive" the moment it leaves.
+      const startedAtCamp = !!camp && originLat !== '' && originLat !== undefined && isFinite(Number(originLat)) && distMeters_(camp.lat, camp.lng, Number(originLat), Number(originLng)) <= CAMP_RADIUS_M;
+      if (hasGeo && camp && !startedAtCamp && distMeters_(camp.lat, camp.lng, lat, lng) <= CAMP_RADIUS_M) newStatus = 'arrived';
       const rec = {
-        Bus: bus, Status: status || autoStatus || prev.Status || 'boarding',
+        Bus: bus, Status: newStatus,
         Lat: hasGeo ? lat : (prev.Lat || ''), Lng: hasGeo ? lng : (prev.Lng || ''), Accuracy: hasGeo ? (Number(data.acc) || '') : (prev.Accuracy || ''),
-        UpdatedAt: new Date(), Supervisor: user.FullName, Boarded: c.boarded, Total: c.total, Speed: speed
+        UpdatedAt: new Date(), Supervisor: user.FullName, Boarded: c.boarded, Total: c.total, Speed: speed,
+        DepartedAt: departedAt === undefined ? '' : departedAt, DepartMissing: departMissing === undefined ? '' : departMissing, DepartAuto: departAuto === undefined ? '' : departAuto,
+        OriginLat: originLat === undefined ? '' : originLat, OriginLng: originLng === undefined ? '' : originLng
       };
       // A check-in WITHOUT a position (a computer, or a phone with location off) only refreshes the counts: it must not change the
       // supervisor's name or the "last seen" time, or it would hide a bus that is not really being tracked and overwrite a colleague's row.
-      if (!hasGeo && row !== -1) { rec.Supervisor = prev.Supervisor; rec.UpdatedAt = prev.UpdatedAt; rec.Speed = ''; }
+      if (!hasGeo && row !== -1 && !status) { rec.Supervisor = prev.Supervisor; rec.UpdatedAt = prev.UpdatedAt; rec.Speed = ''; }
+      trip = { status: newStatus, departedAt: departedAt instanceof Date ? departedAt.toISOString() : (departedAt ? String(departedAt) : ''), auto: departAuto === true, missing: departMissing === '' || departMissing === undefined ? null : Number(departMissing) };
       const out = h.map(function(n) { return rec.hasOwnProperty(n) ? rec[n] : ''; });
-      if (row === -1) appendSafe_(sheet, out); else sheet.getRange(row, 1, 1, out.length).setValues([out.map(cellSafe_)]);
-      if (status === 'departed') writeAudit_(user.Username, 'BUS_DEPARTED', bus, 'boarded=' + c.boarded + '/' + c.total);
+      // Just looking (no position, no button) at a bus that has no row yet: nothing to write (a row without a position would look like a lost signal).
+      if (!(row === -1 && !hasGeo && !status)) { if (row === -1) appendSafe_(sheet, out); else sheet.getRange(row, 1, 1, out.length).setValues([out.map(cellSafe_)]); }
+      if (status === 'departed') writeAudit_(user.Username, 'BUS_DEPARTED', bus, 'boarded=' + c.boarded + '/' + c.total + ' missing=' + c.missing.length);
       if (hasGeo) { try { CacheService.getScriptCache().remove('trackping_' + bus); } catch (e) { /* ignore */ } } // tracking is on: the leader's request is answered
     } finally {
       lock.releaseLock();
     }
-    return { success: true, boarded: c.boarded, total: c.total, missing: c.missing.length };
+    return { success: true, boarded: c.boarded, total: c.total, missing: c.missing.length, trip: trip };
   });
 }
 
@@ -777,7 +804,9 @@ function liveBuses_() {
     const upd = g('UpdatedAt') instanceof Date ? g('UpdatedAt') : new Date(g('UpdatedAt'));
     buses.push({ bus: String(g('Bus')), status: g('Status'), lat: g('Lat') === '' ? null : Number(g('Lat')), lng: g('Lng') === '' ? null : Number(g('Lng')),
       ageSec: Math.max(0, Math.round((now - upd.getTime()) / 1000)), supervisor: g('Supervisor'), boarded: Number(g('Boarded')) || 0, total: Number(g('Total')) || 0,
-      speed: h.indexOf('Speed') === -1 || g('Speed') === '' ? null : Number(g('Speed')) });
+      speed: h.indexOf('Speed') === -1 || g('Speed') === '' ? null : Number(g('Speed')),
+      departedAt: h.indexOf('DepartedAt') === -1 || !g('DepartedAt') ? '' : (g('DepartedAt') instanceof Date ? g('DepartedAt').toISOString() : String(g('DepartedAt'))),
+      departAuto: h.indexOf('DepartAuto') !== -1 && g('DepartAuto') === true, departMissing: h.indexOf('DepartMissing') === -1 || g('DepartMissing') === '' ? null : Number(g('DepartMissing')) });
   }
   return buses;
 }
@@ -975,13 +1004,15 @@ function buildAlerts_(perBus, students, lastByKey) {
     const b = String(lv[r][h.indexOf('Bus')]); if (!b) continue;
     const u = lv[r][h.indexOf('UpdatedAt')];
     const t = u instanceof Date ? u.getTime() : new Date(u).getTime();
-    live[b] = { status: String(lv[r][h.indexOf('Status')]), ageSec: Math.max(0, Math.round((now - t) / 1000)) };
+    const di = h.indexOf('DepartedAt'), dv = di === -1 ? '' : lv[r][di], ai = h.indexOf('DepartAuto');
+    live[b] = { status: String(lv[r][h.indexOf('Status')]), ageSec: Math.max(0, Math.round((now - t) / 1000)), departedMs: dv instanceof Date ? dv.getTime() : (dv ? new Date(dv).getTime() : 0), auto: ai !== -1 && lv[r][ai] === true };
   }
   perBus.forEach(function(p) {
     const l = live[p.bus];
     if (!l) { alerts.push({ type: 'no_report', level: 'info', bus: p.bus }); return; }
     if (l.status !== 'arrived' && l.ageSec > STALE_SEC) alerts.push({ type: 'stale', level: 'warn', bus: p.bus, ageSec: l.ageSec });
     if ((l.status === 'departed' || l.status === 'onway' || l.status === 'arrived') && p.missing > 0) alerts.push({ type: 'missing', level: 'bad', bus: p.bus, missing: p.missing });
+    if (l.status === 'departed' && l.auto && l.departedMs && now - l.departedMs < 30 * 60000) alerts.push({ type: 'auto_depart', level: 'warn', bus: p.bus }); // seen moving by GPS, the supervisor did not press the button
   });
   const shortBags = {};
   students.forEach(function(s) {
