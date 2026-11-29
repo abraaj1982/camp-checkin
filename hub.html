@@ -53,7 +53,6 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
 .tick input{width:20px;height:20px;flex:none;accent-color:var(--brand)}
 .tick.on{border-color:var(--brand);background:var(--soft)}
 .ticks.power .tick.on{border-color:#C98A1E;background:var(--warnbg)}
-.presets{display:flex;flex-wrap:wrap;gap:8px}
 .preset{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 14px;min-height:42px;font-size:13.5px;cursor:pointer;font-family:inherit}
 .preset:hover{border-color:var(--brand)}
 .editBox{border:2px solid var(--brand);border-radius:18px;padding:16px;margin-top:14px;background:var(--note)}
@@ -100,7 +99,7 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
         <label class="field">الاسم الكامل <span class="req">*</span></label>
         <input type="text" id="newFullName" required>
 
-        <label class="field">قالب الصلاحيات (يمكنك تعديل العلامات بعده)</label>
+        <label class="field">نوع الحساب (يعلّم الصلاحيات المناسبة، ويمكنك تعديل العلامات بعده)</label>
         <select id="newRole">
           <option value="supervisor">مشرف باص</option>
           <option value="camp_leader">قائد المخيم</option>
@@ -124,8 +123,6 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
           <div class="ticks" id="newScreens"></div>
           <h3>صلاحيات خاصة</h3>
           <div class="ticks power" id="newPowers"></div>
-          <h3>اللجان</h3>
-          <div class="ticks" id="newCommittees"></div>
         </div>
 
         <button type="submit" class="btn" id="createBtn">إنشاء الحساب</button>
@@ -387,7 +384,6 @@ const createBtn = document.getElementById('createBtn');
 const roleSelect = document.getElementById('newRole');
 const newScreens = document.getElementById('newScreens');
 const newPowers = document.getElementById('newPowers');
-const newCommittees = document.getElementById('newCommittees');
 
 function applyPresetToNewForm() {
   if (!catalog) return;
@@ -417,7 +413,7 @@ form.addEventListener('submit', async (e) => {
     role: roleSelect.value,
     assignedBus: document.getElementById('newAssignedBus').value.trim(),
     permissions: isAdminRole ? [] : ticked(newScreens).concat(ticked(newPowers)),
-    committees: ticked(newCommittees)
+    committees: []
   };
 
   try {
@@ -426,7 +422,6 @@ form.addEventListener('submit', async (e) => {
       setMsg(createMsg, 'تم إنشاء الحساب. سلّم المستخدم: اسم الدخول «' + payload.username + '» وكلمة المرور «' + payload.password + '». (لن تظهر كلمة المرور مرة أخرى)', 'ok');
       form.reset();
       applyPresetToNewForm();
-      renderTicks(newCommittees, committeeItems(), []);
     } else {
       setMsg(createMsg, '❌ ' + (data.error || 'فشل الإنشاء'), 'error');
     }
@@ -466,7 +461,7 @@ function permSummary(u) {
 document.getElementById('newUserBtn').addEventListener('click', async () => {
   const c = document.getElementById('createCard'); const show = c.style.display === 'none';
   c.style.display = show ? 'block' : 'none';
-  if (show) { try { await ensureCatalog(); applyPresetToNewForm(); renderTicks(newCommittees, committeeItems(), []); } catch (e) {} c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (show) { try { await ensureCatalog(); applyPresetToNewForm(); } catch (e) {} c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 });
 document.getElementById('userSearch').addEventListener('input', e => {
   const q = e.target.value.trim().toLowerCase();
@@ -629,7 +624,6 @@ async function openEditor(u, passwordOnly) {
 
     const screensDiv = document.createElement('div'); screensDiv.className = 'ticks';
     const powersDiv = document.createElement('div'); powersDiv.className = 'ticks power';
-    const comsDiv = document.createElement('div'); comsDiv.className = 'ticks';
     const busInput = document.createElement('input'); busInput.type = 'text'; busInput.value = u.assignedBus || ''; busInput.placeholder = 'مثال: 1'; busInput.inputMode = 'numeric';
 
     // Save the whole access state; queued so fast clicks never overwrite each other.
@@ -639,7 +633,7 @@ async function openEditor(u, passwordOnly) {
       saving = true; flash('… جارٍ الحفظ');
       try {
         const payload = { action: 'updateUserAccess', targetUsername: u.username,
-          permissions: isAdmin ? [] : ticked(screensDiv).concat(ticked(powersDiv)), committees: ticked(comsDiv) };
+          permissions: isAdmin ? [] : ticked(screensDiv).concat(ticked(powersDiv)), committees: u.committees || [] }; // committees are no longer edited here; what is saved stays as it is
         if (!isAdmin) payload.assignedBus = busInput.value.trim();
         const d = await api(payload);
         if (d.success) { flash('✓ ' + what + ' — يسري فوراً'); u.permissions = payload.permissions; u.assignedBus = payload.assignedBus; refreshUserRow(u); }
@@ -659,19 +653,6 @@ async function openEditor(u, passwordOnly) {
       note.textContent = 'هذا الحساب بدور «أدمن» ويملك كل الصلاحيات دائماً. يمكنك فقط تحديد لجانه.';
       box.appendChild(note);
     } else {
-      const h0 = document.createElement('h3'); h0.textContent = 'قوالب جاهزة'; box.appendChild(h0);
-      const presets = document.createElement('div'); presets.className = 'presets';
-      Object.keys(ROLE_PRESETS).filter(r => r !== 'admin').forEach(r => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'preset'; b.textContent = roleLabels[r];
-        b.addEventListener('click', () => {
-          renderTicks(screensDiv, screenItems(), ROLE_PRESETS[r]);
-          renderTicks(powersDiv, powerItems(), ROLE_PRESETS[r]);
-          saveAccess('طُبّق قالب «' + roleLabels[r] + '»');
-        });
-        presets.appendChild(b);
-      });
-      box.appendChild(presets);
-
       const h4 = document.createElement('h3'); h4.textContent = 'رقم الباص (لمشرف الباص)'; box.appendChild(h4);
       box.appendChild(busInput);
       const h1 = document.createElement('h3'); h1.textContent = 'الشاشات (علامة صح = تُضاف فوراً)'; adv.appendChild(h1);
@@ -681,10 +662,7 @@ async function openEditor(u, passwordOnly) {
       screensDiv.addEventListener('change', onTick); powersDiv.addEventListener('change', onTick);
       busInput.addEventListener('change', () => saveAccess('حُفظ رقم الباص'));
     }
-    const h3 = document.createElement('h3'); h3.textContent = 'اللجان'; adv.appendChild(h3);
-    renderTicks(comsDiv, committeeItems(), u.committees || []); adv.appendChild(comsDiv);
     box.appendChild(adv);
-    comsDiv.addEventListener('change', onTick);
   }
 
   box.appendChild(pwSection);
@@ -805,7 +783,6 @@ loadDocBadge(); setInterval(() => { if (!document.hidden) loadDocBadge(); }, 300
     try {
       await ensureCatalog();
       applyPresetToNewForm();
-      renderTicks(newCommittees, committeeItems(), []);
     } catch (err) {
       setMsg(createMsg, '❌ ' + err.message, 'error');
     }
