@@ -355,8 +355,8 @@ async function tripUndo() { const r = await postStatus('boarding', true); if (!(
 function tripCard() {
   const l = L(), t = st.trip || {};
   if (t.status === 'arrived') return `<section class="card"><b>${l.tripArrived}</b></section>`;
-  if (t.status === 'departed' || t.status === 'onway') return `<section class="card" style="border:2px solid var(--ok)"><b>${l.tripMoving(hhmm(t.departedAt))}</b>${t.missing ? `<div class="muted" style="font-size:13px">${esc(l.tripMissed(t.missing))}</div>` : ''}${t.auto ? `<div class="banner warn" style="margin-top:8px">${l.tripAuto}</div><button class="btn full" style="margin-top:8px" onclick="tripGo()">${l.tripConfirm}</button>` : ''}<button class="btn alt full" style="margin-top:8px" onclick="tripUndo()">${l.tripUndo}</button></section>`;
-  return `<section class="card"><button class="btn full" style="background:var(--ok);font-size:18px;min-height:56px" onclick="tripGo()">${l.tripGo}</button></section>`;
+  if (t.status === 'departed' || t.status === 'onway') return `<section class="card" style="border:2px solid var(--gold)"><b>${l.tripMoving(hhmm(t.departedAt))}</b>${t.missing ? `<div class="muted" style="font-size:13px">${esc(l.tripMissed(t.missing))}</div>` : ''}${t.auto ? `<div class="banner warn" style="margin-top:8px">${l.tripAuto}</div><button class="btn full" style="margin-top:8px" onclick="tripGo()">${l.tripConfirm}</button>` : ''}<button class="btn alt full" style="margin-top:8px" onclick="tripUndo()">${l.tripUndo}</button></section>`;
+  return `<section class="card"><button class="btn full" onclick="tripGo()">${l.tripGo}</button></section>`;
 }
 
 function stopLoc() {
