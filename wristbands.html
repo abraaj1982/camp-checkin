@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>طباعة الأساور والكشوف — MUKHAYYAM</title>
+<title>طباعة الأساور والتاجات والكشوف — MUKHAYYAM</title>
 <script src="lib/qrcode.js"></script> <!-- kept in the project: the QR codes must print even when the internet is down -->
 <link rel="stylesheet" href="theme.css">
 <script src="ui.js" defer></script>
@@ -22,6 +22,14 @@
 .wb .bus{font-weight:700}
 .wb .nm{font-size:2.6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wb .band{flex:none;align-self:stretch;width:9mm;border-radius:1mm;display:flex;align-items:center;justify-content:center;font-size:2.4mm;font-weight:800;color:#fff}
+/* item tag (small QR + name): the same QR as the wristband, so every scanner screen reads it */
+.tg{display:flex;flex-direction:column;border:.3mm dashed #888;margin:0 0 2mm;margin-inline-end:2mm;background:#fff;color:#000;overflow:hidden;break-inside:avoid;page-break-inside:avoid;box-sizing:border-box}
+.tg .tb{flex:none;height:4mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tg .tr{flex:1;min-height:0;display:flex;align-items:center;gap:2mm;padding:1.5mm 2mm}
+.tg .qr{flex:none;display:flex;align-items:center;justify-content:center}.tg .qr canvas{display:none!important}.tg .qr img{width:100%!important;height:100%!important;display:block}
+.tg .info{flex:1;min-width:0;line-height:1.15}.tg .nm{font-weight:800;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tg .num{font-weight:800;font-family:Tajawal,monospace;letter-spacing:.2mm}.tg .bus{font-weight:600;color:#372A25}
+#sheet.tags{display:flex;flex-wrap:wrap;align-content:flex-start}
 /* paper list */
 .pl{break-after:page;page-break-after:always;margin-bottom:8mm}
 .pl:last-child{break-after:auto}
@@ -55,21 +63,26 @@
 <body>
 <div class="wrap wide">
 <header class="hdr noprint"><div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div><div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div></header>
-<section class="hero compact noprint"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/mountains-light.png" alt=""></div><div><h1>طباعة الأساور والكشوف</h1><p>للسكرتارية فقط · أساور QR، كشف ورقي لكل باص، ورقة QR احتياطية · إصدار 2</p></div></section>
+<section class="hero compact noprint"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/mountains-light.png" alt=""></div><div><h1>طباعة الأساور والتاجات والكشوف</h1><p>للسكرتارية فقط · أساور QR، تاجات الأغراض، كشف ورقي لكل باص، ورقة QR احتياطية</p></div></section>
 <main class="page">
   <section class="card noprint">
     <div class="ctl">
-      <div><label for="mode">ماذا تريد أن تطبع؟</label><select id="mode"><option value="wb">أساور الطلاب (QR)</option><option value="list">كشف حضور ورقي لكل باص</option><option value="qrs">ورقة QR احتياطية لكل باص</option></select></div>
+      <div><label for="mode">ماذا تريد أن تطبع؟</label><select id="mode"><option value="wb">أساور الطلاب (QR)</option><option value="tag">تاجات الأغراض (QR صغير مع الاسم)</option><option value="list">كشف حضور ورقي لكل باص</option><option value="qrs">ورقة QR احتياطية لكل باص</option></select></div>
       <div><label for="bus">الباص</label><select id="bus"><option value="">كل الباصات</option></select></div>
-      <div class="wbOpt"><label for="w">عرض السوار (مم)</label><input id="w" type="number" min="60" max="300" value="250"></div>
-      <div class="wbOpt"><label for="h">ارتفاع السوار (مم)</label><input id="h" type="number" min="15" max="60" value="25"></div>
-      <div class="wbOpt"><label for="nm">اسم الطالب على السوار</label><select id="nm"><option value="0">لا</option><option value="1">نعم</option></select></div>
-      <div class="wbOpt"><label for="cp">عدد النسخ لكل طالب</label><input id="cp" type="number" min="1" max="3" value="1"></div>
-      <div class="wbOpt"><label for="lim">عينة للتجربة</label><select id="lim"><option value="0">كل الطلاب</option><option value="5">أول 5 فقط (لتجربة المسح)</option></select></div>
+      <div data-m="wb"><label for="w">عرض السوار (مم)</label><input id="w" type="number" min="60" max="300" value="250"></div>
+      <div data-m="wb"><label for="h">ارتفاع السوار (مم)</label><input id="h" type="number" min="15" max="60" value="25"></div>
+      <div data-m="wb"><label for="nm">اسم الطالب على السوار</label><select id="nm"><option value="0">لا</option><option value="1">نعم</option></select></div>
+      <div data-m="wb"><label for="cp">عدد النسخ لكل طالب</label><input id="cp" type="number" min="1" max="3" value="1"></div>
+      <div data-m="tag"><label for="tw">عرض التاج (مم)</label><input id="tw" type="number" min="20" max="120" value="60"></div>
+      <div data-m="tag"><label for="th">ارتفاع التاج (مم)</label><input id="th" type="number" min="15" max="120" value="40"></div>
+      <div data-m="tag"><label for="tq">حجم رمز QR (مم)</label><input id="tq" type="number" min="12" max="60" value="22"></div>
+      <div data-m="tag"><label for="tc">عدد التاجات لكل طالب</label><input id="tc" type="number" min="1" max="10" value="4"></div>
+      <div data-m="wb tag"><label for="lim">عينة للتجربة</label><select id="lim"><option value="0">كل الطلاب</option><option value="5">أول 5 فقط (لتجربة المسح)</option></select></div>
     </div>
-    <div class="wbOpt" style="margin-top:12px"><div style="font-weight:600;font-size:13px;margin-bottom:6px">ألوان الفرق (تظهر على السوار)</div><div class="teams" id="teams"></div></div>
+    <div data-m="wb tag" style="margin-top:12px"><div style="font-weight:600;font-size:13px;margin-bottom:6px">ألوان الفرق (تظهر على السوار والتاج)</div><div class="teams" id="teams"></div></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center"><button class="btn" id="printBtn">طباعة</button><span class="muted" id="count"></span></div>
-    <div class="banner warn" style="margin-top:12px">جرّب سواراً واحداً أولاً: اطبعه وامسحه بجوالين مختلفين قبل طباعة الكمية كلها. حجم رمز QR لا يقل عن 20 مم.</div>
+    <div class="banner warn" data-m="tag" style="margin-top:12px">المقاسات الحالية مؤقتة حتى يُعتمد نوع التاج، وتُعدَّل من الخانات أعلاه. جرّب تاجاً واحدًا أولاً (عينة 5 طلاب): اطبعه والصقه أو ضعه في التاج الحقيقي وامسحه بجوالين مختلفين. لا يقل حجم رمز QR عن 15 مم، ويُفضَّل ورق مات غير لامع.</div>
+    <div class="banner warn" data-m="wb" style="margin-top:12px">جرّب سواراً واحداً أولاً: اطبعه وامسحه بجوالين مختلفين قبل طباعة الكمية كلها. حجم رمز QR لا يقل عن 20 مم.</div>
   </section>
   <section id="netmsg"></section>
   <section id="sheet" aria-live="polite"></section>
@@ -129,11 +142,19 @@ function pick() {
 function head(title) { return `<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">${esc(document.getElementById('campT') ? document.getElementById('campT').textContent : '')}</div><h2>${esc(title)}</h2></div><div class="w">${esc(new Date().toLocaleString('ar'))}</div></div>`; }
 function draw() {
   const mode = $('mode').value, list = pick();
-  document.querySelectorAll('.wbOpt').forEach(e => e.style.display = mode === 'wb' ? '' : 'none');
-  $('count').textContent = list.length + ' ' + (mode === 'wb' ? 'سواراً' : 'طالباً');
-  const sheet = $('sheet'); sheet.innerHTML = '';
+  document.querySelectorAll('[data-m]').forEach(e => e.style.display = e.dataset.m.split(' ').indexOf(mode) !== -1 ? '' : 'none');
+  const tc = Math.max(1, Math.min(10, Number($('tc').value) || 4));
+  $('count').textContent = mode === 'tag' ? (list.length * tc) + ' تاجاً (' + list.length + ' طالباً)' : list.length + ' ' + (mode === 'wb' ? 'سواراً' : 'طالباً');
+  const sheet = $('sheet'); sheet.innerHTML = ''; sheet.classList.toggle('tags', mode === 'tag');
   if (!list.length) { sheet.innerHTML = '<div class="muted" style="padding:20px;text-align:center;color:#555">لا يوجد طلاب.</div>'; return; }
-  if (mode === 'wb') {
+  if (mode === 'tag') {
+    const w = Math.max(20, Number($('tw').value) || 60), h = Math.max(15, Number($('th').value) || 40), q = Math.max(12, Math.min(Number($('tq').value) || 22, h - 7, w - 8));
+    list.forEach(s => { for (let c = 0; c < tc; c++) {
+      const d = document.createElement('div'); d.className = 'tg'; d.style.width = w + 'mm'; d.style.height = h + 'mm';
+      d.innerHTML = `<div class="tb" style="background:${colorOf(s.team)}"></div><div class="tr"><div class="qr" style="width:${q}mm;height:${q}mm"></div><div class="info"><div class="nm" style="font-size:${Math.max(2.8, Math.min(4.2, h / 9))}mm">${esc(s.name)}</div><div class="num" style="font-size:${Math.max(3.6, Math.min(6, h / 6))}mm">${esc(s.id)}</div><div class="bus" style="font-size:${Math.max(2.6, Math.min(3.8, h / 10))}mm">باص ${esc(s.bus)}${s.team ? ' · ' + esc(s.team) : ''}</div></div></div>`;
+      sheet.appendChild(d); qrInto(d.querySelector('.qr'), 'MKH:' + s.id, mm2px(q));
+    } });
+  } else if (mode === 'wb') {
     const w = Number($('w').value) || 250, h = Number($('h').value) || 25, showName = $('nm').value === '1', copies = Math.max(1, Math.min(3, Number($('cp').value) || 1));
     const q = Math.max(20, h - 4); // QR side in mm (>= 20mm)
     list.forEach(s => { for (let c = 0; c < copies; c++) {
@@ -153,7 +174,7 @@ function draw() {
     });
   }
 }
-['mode', 'bus', 'w', 'h', 'nm', 'cp', 'lim'].forEach(id => $(id).addEventListener('input', draw));
+['mode', 'bus', 'w', 'h', 'nm', 'cp', 'lim', 'tw', 'th', 'tq', 'tc'].forEach(id => $(id).addEventListener('input', draw));
 $('printBtn').onclick = () => window.print();
 (async function init() {
   try {
