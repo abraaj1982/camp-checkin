@@ -26,7 +26,7 @@ window.mkWipeLocal = function () {
 // Version stamp: every page shows its own build and the server's (known after the last sign-in / hub open), so it is clear at a glance
 // that the NEW page and the NEW server are both live. If the server is older than the page, a warning says what to do.
 // PAGE_BUILD must equal BUILD in server/Code.gs (a test checks it): change both whenever either side changes.
-var PAGE_BUILD = '2026-11-29.4';
+var PAGE_BUILD = '2026-11-29.5';
 window.mkShowBuild = function () {
   try {
     var host = document.querySelector('.wrap'); if (!host) return;

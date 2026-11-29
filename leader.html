@@ -156,9 +156,9 @@ function busTone(b) {
   return b.started && b.total > 0 && b.missing <= NEAR_READY ? 'o' : 'r';
 }
 function busLabel(b) {
-  const l = L_(), tn = busTone(b), hm = iso => { try { return new Date(iso).toTimeString().slice(0, 5); } catch (e) { return ''; } };
+  const l = L_(), tn = busTone(b), hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toTimeString().slice(0, 5); };
   if (tn === 'd') return l.tone.d;
-  if (tn === 'g') return l.tone.g + (b.departedAt ? ' · ' + l.movedAt(hm(b.departedAt), b.departAuto) : '');
+  if (tn === 'g') return l.tone.g + (hm(b.departedAt) ? ' · ' + l.movedAt(hm(b.departedAt), b.departAuto) : '');
   if (!b.started) return l.notStarted;
   if (tn === 'o') return l.tone.o + ' · ' + (b.missing > 0 ? l.leftN(b.missing) : l.fullBus);
   return l.tone.r + ' · ' + l.receiving + ' (' + l.leftN(b.missing) + ')';

@@ -116,3 +116,5 @@ main>.banner{margin-top:0}
 .chk{display:flex;align-items:center;gap:8px;padding:6px 0}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media print{body{background:#fff}.wrap{box-shadow:none;margin:0;border-radius:0;max-width:none}.wrap::after{display:none}.hdr,.hero{display:none!important}}
+
+.tlink{border:0;background:none;color:var(--muted);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:6px 4px;min-height:36px}

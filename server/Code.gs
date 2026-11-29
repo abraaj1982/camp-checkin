@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-11-29.4';
+const BUILD = '2026-11-29.5';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -762,6 +762,7 @@ function handleBusStatus_(data) {
       // A check-in WITHOUT a position (a computer, or a phone with location off) only refreshes the counts: it must not change the
       // supervisor's name or the "last seen" time, or it would hide a bus that is not really being tracked and overwrite a colleague's row.
       if (!hasGeo && row !== -1 && !status) { rec.Supervisor = prev.Supervisor; rec.UpdatedAt = prev.UpdatedAt; rec.Speed = ''; }
+      if (!departedAt && (newStatus === 'departed' || newStatus === 'onway') && h.indexOf('DepartedAt') === -1) departedAt = rec.UpdatedAt; // the sheet has no DepartedAt column yet (SETUP_createTabs not run): the last update is when he pressed
       trip = { status: newStatus, departedAt: departedAt instanceof Date ? departedAt.toISOString() : (departedAt ? String(departedAt) : ''), auto: departAuto === true, missing: departMissing === '' || departMissing === undefined ? null : Number(departMissing) };
       const out = h.map(function(n) { return rec.hasOwnProperty(n) ? rec[n] : ''; });
       // Just looking (no position, no button) at a bus that has no row yet: nothing to write (a row without a position would look like a lost signal).
