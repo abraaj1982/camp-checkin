@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-11-29.7';
+const BUILD = '2026-11-29.8';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -595,7 +595,9 @@ function orderNow_(stages) { let o = 0; const t = Date.now(); (stages || []).for
 function scanTime_(data) { const now = Date.now(), c = Number(data.clientTime) || 0; return c && c <= now + 120000 && c >= now - 6 * 3600000 ? c : now; }
 function stageIncludes_(stage, s) {
   if (stage.tripOnly && !s.trip) return false;
-  if (stage.grades && stage.grades.indexOf(gradeOf_(s.cls)) === -1) return false;
+  // A student whose class cannot be read (an empty or odd cell in the sheet) is NOT turned away at the bus: he is accepted in the grade stages
+  // and the sheet check lists him until the cell is fixed.
+  if (stage.grades && gradeOf_(s.cls) !== null && stage.grades.indexOf(gradeOf_(s.cls)) === -1) return false;
   return true;
 }
 function stageWho_(stage) {
@@ -1187,7 +1189,7 @@ function checkStudentSheet_() {
     const noTime = stages.filter(function(x) { return !x.startMs; });
     if (noTime.length) { report.ok = false; report.problems.push('مرحلة بلا تاريخ أو وقت صحيح (Date بصيغة 2026-12-30 و From / To بصيغة 14:00): ' + noTime.map(function(x) { return x.name; }).join('، ')); }
     const noGrade = result.students.filter(function(st) { return gradeOf_(st.cls) === null; });
-    if (noGrade.length) { report.ok = false; report.problems.push('طلاب صفّهم غير مفهوم (المراحل تعتمد على الصف): ' + noGrade.slice(0, 20).map(function(st) { return who_(st) + (st.cls ? ' (الصف المكتوب: ' + st.cls + ')' : ' (خانة الصف فارغة)'); }).join('، ') + (noGrade.length > 20 ? ' …' : '')); }
+    if (noGrade.length) { report.ok = false; report.problems.push('طلاب صفّهم غير مفهوم (يُقبلون الآن في كل المراحل حتى يُكتب الصف): ' + noGrade.slice(0, 20).map(function(st) { return who_(st) + (st.cls ? ' (الصف المكتوب: ' + st.cls + ')' : ' (خانة الصف فارغة)'); }).join('، ') + (noGrade.length > 20 ? ' …' : '')); }
     const trip = result.students.filter(function(st) { return st.trip; });
     if (result.cols.trip === -1) report.notes.push('عمود «رحلة» غير موجود: لا أحد مسجّل في الرحلة الخارجية');
     else report.notes.push('المسجّلون في الرحلة الخارجية: ' + trip.length);
