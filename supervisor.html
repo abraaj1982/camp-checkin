@@ -574,6 +574,8 @@ function setMethod(m) { if (m !== 'qr' && st.cam) stopCam(); st.method = m; st.q
 
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
+// Refresh: what was recorded without internet is kept on the phone and is sent after the reload; he is told so first.
+window.mkBeforeRefresh = () => queue.length ? confirm(L().pending(queue.length) + ' — ' + (st.lang === 'en' ? 'refresh now? They stay saved and are sent after the reload.' : 'تحديث الآن؟ تبقى محفوظة وتُرسَل بعد التحديث.')) : true;
 $('logoutBtn').onclick = () => { if (queue.length && !confirm(L().pending(queue.length) + '. ' + L().logout + '?')) return; if (window.mkWipeLocal) mkWipeLocal(); sessionStorage.clear(); location.href = 'login.html'; };
 window.addEventListener('online', () => { st.online = true; flush(); render(); });
 window.addEventListener('offline', () => { st.online = false; render(); });

@@ -48,3 +48,22 @@ window.mkShowBuild = function () {
   } catch (e) { /* never break a page for this */ }
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.mkShowBuild); else window.mkShowBuild();
+
+// «Refresh» button at the top of every screen that has the header tools (not on the login page or the big display).
+// Mobile browsers have no Ctrl+Shift+R: this fetches the page and its two shared files again (bypassing the saved copy), then reloads.
+window.mkAddRefresh = function () {
+  try {
+    var t = document.querySelector('.hdr .tools'); if (!t || document.getElementById('mkRefresh') || /login\.html$/.test(location.pathname)) return;
+    var en = function () { return document.documentElement.lang === 'en'; };
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'tool'; b.id = 'mkRefresh'; b.textContent = en() ? 'Refresh' : 'تحديث';
+    b.onclick = async function () {
+      if (window.mkBeforeRefresh && window.mkBeforeRefresh() === false) return;
+      b.disabled = true; b.textContent = '…';
+      try { await Promise.all(['ui.js', 'theme.css', location.pathname].map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () { return 0; }); })); } catch (e) { /* reload anyway */ }
+      location.reload();
+    };
+    t.insertBefore(b, t.firstChild);
+    new MutationObserver(function () { if (!b.disabled) b.textContent = en() ? 'Refresh' : 'تحديث'; }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  } catch (e) { /* never break a page for this */ }
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.mkAddRefresh); else window.mkAddRefresh();
