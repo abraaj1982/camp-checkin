@@ -8,6 +8,8 @@
 const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و /edit في رابط شيت المنصة الرئيسي
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
+// The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
+const BUILD = '2026-11-29.4';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -23,7 +25,7 @@ function json_(obj) {
 
 // Public GET: health check only. All student data requires a token via POST.
 function doGet() {
-  return json_({ ok: true, service: 'mukhayyam', version: API_VERSION });
+  return json_({ ok: true, service: 'mukhayyam', version: API_VERSION, build: BUILD });
 }
 
 const ACTIONS_ = {

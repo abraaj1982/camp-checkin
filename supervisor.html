@@ -181,12 +181,12 @@ async function identify(idOrObj) {
     }
     catch (e) { st.cur = blindTrip(id); }
   } else st.cur = blindTrip(id);
-  feedback(cardRefused(st.cur) ? 'bad' : 'ok');
+  if (cardRefused(st.cur)) feedback('bad'); // the success "ting" plays when the boarding is recorded (board), not when the card appears
   render();
 }
 // No connection and the student is not on this bus: only a trip stage allows it (he may be any bus's); the server checks him when it is sent.
 function blindTrip(id) { const x = chosenStage(); return x && x.anyBus ? { mine: false, id: id, name: id, team: '', cls: '', bus: '', stagesOk: [x.id], blind: true } : { offlineOther: true, id: id }; }
-async function pickRemote(s) { if (s && isMyBus(s.bus)) { identify(s.id); return; } st.cur = Object.assign({ mine: false }, s); st.banner = null; feedback(cardRefused(st.cur) ? 'bad' : 'ok'); render(); }
+async function pickRemote(s) { if (s && isMyBus(s.bus)) { identify(s.id); return; } st.cur = Object.assign({ mine: false }, s); st.banner = null; if (cardRefused(st.cur)) feedback('bad'); render(); }
 function board(auto) {
   const c = st.cur; if (!c) return;
   const chk = stageCheck(c);
@@ -195,6 +195,7 @@ function board(auto) {
   if (!c.mine) { // a student of another bus: only a trip stage lets any supervisor record him
     if (!(stg && stg.anyBus)) return;
     enqueue('scan', { action: 'scan', op: 'board', studentId: c.id, method: st.method, stageId: stg ? stg.id : undefined }, { optState: optState });
+    feedback('ok');
     showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: c.photo, mode: auto ? 'banner' : 'popup' });
     st.last = { id: c.id, name: c.name || c.id, canUndo: true, at: Date.now() }; st.cur = null; st.q = ''; st.remote = [];
     return render();
@@ -202,6 +203,7 @@ function board(auto) {
   const s = rosterFind(c.id); if (!s || isDup(Object.assign({ mine: true }, s), stg)) return;
   s.state = optState; s.stagesDone = (s.stagesDone || []).concat(stg ? [stg.id] : []); s.at = new Date().toTimeString().slice(0, 5); s.pending = true; store.set('roster', st.roster);
   enqueue('scan', { action: 'scan', op: 'board', studentId: c.id, method: st.method, stageId: stg ? stg.id : undefined }, { optState: optState });
+  feedback('ok');
   showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: c.photo, mode: auto ? 'banner' : 'popup' });
   st.last = { id: c.id, name: c.name, canUndo: true, at: Date.now() }; st.cur = null; st.q = ''; st.remote = [];
   render();
@@ -242,10 +244,10 @@ let audioCtx = null;
 const soundOn = () => pref.get('sound', '1') !== '0';
 function audio() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {} return audioCtx; }
 document.addEventListener('click', audio); // browsers allow sound only after a tap
-function beep(freq, ms, after) { try { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + (after || 0); o.type = 'sine'; o.frequency.value = freq; g.gain.value = 0.25; o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + ms / 1000); } catch (e) {} }
+function beep(freq, ms, after, vol) { try { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + (after || 0); o.type = 'sine'; o.frequency.value = freq; g.gain.value = vol || 0.25; o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + ms / 1000); } catch (e) {} }
 function feedback(kind) {
   if (!soundOn()) return;
-  if (kind === 'ok') { beep(880, 110); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
+  if (kind === 'ok') { beep(988, 90, 0, 0.45); beep(1319, 170, 0.09, 0.45); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} } // a clear two-note "ting": played when a boarding is RECORDED
   else { beep(220, 220); beep(220, 220, 0.3); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} }
 }
 function toggleSound() { pref.set('sound', soundOn() ? '0' : '1'); feedback('ok'); render(); }

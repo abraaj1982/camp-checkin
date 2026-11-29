@@ -122,6 +122,7 @@ $('form').addEventListener('submit', async e => {
     const data = await res.json();
     if (data.success) {
       sessionStorage.setItem('mukhayyam_token', data.token);
+      try { sessionStorage.setItem('mk_server_build', data.build || ''); } catch (e) {}
       sessionStorage.setItem('mukhayyam_fullName', data.fullName || '');
       sessionStorage.setItem('mukhayyam_role', data.role || '');
       sessionStorage.setItem('mukhayyam_assignedBus', data.assignedBus || '');

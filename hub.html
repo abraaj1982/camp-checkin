@@ -777,6 +777,7 @@ loadDocBadge(); setInterval(() => { if (!document.hidden) loadDocBadge(); }, 300
       role = me.role || role;
       fullName = me.fullName || fullName;
       sessionStorage.setItem('mukhayyam_permissions', JSON.stringify(permissions));
+      try { sessionStorage.setItem('mk_server_build', me.build || ''); if (window.mkShowBuild) mkShowBuild(); } catch (e) {}
       sessionStorage.setItem('mukhayyam_role', role);
       renderHeader();
       renderTiles();

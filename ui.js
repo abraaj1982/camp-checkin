@@ -22,3 +22,25 @@ window.mkWipeLocal = function () {
     }
   } catch (e) { /* storage blocked: nothing to remove */ }
 };
+
+// Version stamp: every page shows its own build and the server's (known after the last sign-in / hub open), so it is clear at a glance
+// that the NEW page and the NEW server are both live. If the server is older than the page, a warning says what to do.
+// PAGE_BUILD must equal BUILD in server/Code.gs (a test checks it): change both whenever either side changes.
+var PAGE_BUILD = '2026-11-29.4';
+window.mkShowBuild = function () {
+  try {
+    var host = document.querySelector('.wrap'); if (!host) return;
+    var old = document.getElementById('mkBuild'); if (old) old.remove();
+    var sb = ''; try { sb = sessionStorage.getItem('mk_server_build') || ''; } catch (e) {}
+    var d = document.createElement('div'); d.id = 'mkBuild';
+    d.style.cssText = 'text-align:center;font-size:11.5px;color:var(--muted);padding:6px 12px 14px;direction:ltr';
+    d.textContent = 'page ' + PAGE_BUILD + ' · server ' + (sb || '?');
+    if (sb && sb !== PAGE_BUILD) {
+      var w = document.createElement('div'); w.style.cssText = 'margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:var(--warnbg);color:var(--warn);font-size:13px;direction:rtl;text-align:right;line-height:1.7';
+      w.textContent = sb < PAGE_BUILD ? 'نسخة الخادم (' + sb + ') أقدم من نسخة الصفحة (' + PAGE_BUILD + '): الصق آخر Code.gs وAuth.gs في Apps Script ثم Deploy ← Manage deployments ← New version، وسجّل الدخول من جديد.' : 'نسخة الصفحة (' + PAGE_BUILD + ') أقدم من الخادم (' + sb + '): حدّث الصفحة (Ctrl+Shift+R، وعلى الجوال أغلقها وافتحها).';
+      d.appendChild(w);
+    }
+    host.appendChild(d);
+  } catch (e) { /* never break a page for this */ }
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.mkShowBuild); else window.mkShowBuild();

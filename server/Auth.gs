@@ -399,6 +399,7 @@ function handleLogin_(data) {
   if (idleLimitFor_(user) === IDLE_TIMEOUT_MS) writeAudit_(user.Username, 'LOGIN_SUCCESS', user.Username, ''); // sensitive accounts only: every other login is already stamped in Users (LastLogin), and each audit row costs ~1 s
   const out = {
     success: true,
+    build: BUILD,
     token: token,
     fullName: user.FullName,
     role: user.Role,
@@ -415,6 +416,7 @@ function handleGetMyAccess_(data) {
   if (!auth.ok) return { success: false, error: 'Not authorized: ' + auth.reason };
   return {
     success: true,
+    build: BUILD,
     fullName: auth.user.FullName,
     role: auth.user.Role,
     assignedBus: auth.user.AssignedBus,

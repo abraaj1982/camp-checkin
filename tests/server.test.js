@@ -42,6 +42,10 @@ post({action:'createUser',token:T,username:'sup1',password:'p1-12345',fullName:'
 post({action:'createUser',token:T,username:'sup2',password:'p2-12345',fullName:'مشرف 2',role:'supervisor',assignedBus:'2'});
 post({action:'createUser',token:T,username:'lead',password:'p3-12345',fullName:'القائد',role:'camp_leader'});
 const t1=post({action:'login',username:'sup1',password:'p1-12345'}).token,t2=post({action:'login',username:'sup2',password:'p2-12345'}).token,tl=post({action:'login',username:'lead',password:'p3-12345'}).token;
+// ---- build stamp: the server, the login and the access refresh report it, and it equals the page's PAGE_BUILD (ui.js): change both together
+{const fs=require('fs'),pb=(fs.readFileSync(require('path').join(__dirname,'..','ui.js'),'utf8').match(/var PAGE_BUILD = '([^']+)'/)||[])[1];
+ const lg0=post({action:'login',username:'sup1',password:'p1-12345'});assert(!!pb&&lg0.build===pb,'the server build ('+lg0.build+') equals the page build ('+pb+')');
+ assert(post({action:'getMyAccess',token:lg0.token}).build===pb,'getMyAccess also reports the build');}
 // ---- login stays light: no roster inside it (that made the login itself slow), only the token and the account facts
 {const lg=post({action:'login',username:'sup1',password:'p1-12345'});assert(lg.success&&!lg.roster&&lg.assignedBus==='1','login answer carries no roster');
  const row=book.Users.rows.find(x=>x[0]==='sup1'),H=book.Users.rows[0];assert(row[H.indexOf('FailedAttempts')]===0&&row[H.indexOf('LastLogin')]&&row[H.indexOf('LastActivityAt')]&&Number.isFinite(Number(row[H.indexOf('TokenEpoch')])),'one combined write stamped FailedAttempts / LastLogin / LastActivityAt and kept TokenEpoch');
