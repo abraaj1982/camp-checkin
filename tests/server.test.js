@@ -313,7 +313,8 @@ post({action:'scan',token:tk,studentId:'1002',op:'board',method:'-m',notes:F,cli
 post({action:'withdrawStart',token:T,studentId:'2002',guardian:F,reason:F,clientId:'=w9'});post({action:'withdrawCancel',token:T,id:(post({action:'withdrawList',token:T}).open||[]).map(w=>w.id)[0]});
 post({action:'annSave',token:T,title:F,body:F,kind:'announce',audience:'public',clientId:'=a9'});
 post({action:'resSave',token:T,competition:F,team:F,points:1,clientId:'=r9'});
-post({action:'createUser',token:T,username:'inj1',password:'pi-12345',fullName:F,role:'supervisor',permissions:['checkin'],assignedBus:'=1',committees:[]});
+post({action:'createUser',token:T,username:'inj1',password:'pi-12345',fullName:F,role:'supervisor',permissions:['checkin'],assignedBus:'1',committees:[]});
+assert(post({action:'createUser',token:T,username:'inj2',password:'pi-12345',fullName:'x',role:'supervisor',permissions:['checkin'],assignedBus:'=1',committees:[]}).success===false,'a bus written as a formula is refused (not a bus of the sheet)');
 post({action:'updateUserProfile',token:T,targetUsername:'inj1',fullName:F,phone:'+968+1'});
 post({action:'shirtStockSet',token:T,size:'=X',total:1});
 assert(FORMULAS.length===0,'no user text is ever written as a formula ('+FORMULAS.length+' found: '+FORMULAS.slice(0,3).join(' | ')+')');
@@ -566,9 +567,11 @@ r=post({action:'leaderSummary',token:tl});assert(r.alerts.some(a=>a.type==='auto
 r=post({action:'busStatus',token:tmv,status:'departed'});assert(r.success&&r.trip.status==='departed'&&r.trip.auto===false,'the supervisor confirms with the button after GPS saw it: no longer automatic');
 r=post({action:'leaderSummary',token:tl});assert(!r.alerts.some(a=>a.type==='auto_depart'&&a.bus==='2'),'confirmed: the warning goes away');
 // looking at the trip state without a position creates no row (it would look like a lost signal)
+book.Bus.rows.push(['5','ط8001','8','8001','أخضر','99990301','']);for(const k of Object.keys(cache))delete cache[k];
 post({action:'createUser',token:T,username:'lk',password:'lk-12345',fullName:'مشاهد',role:'supervisor',permissions:['checkin'],assignedBus:'8',committees:[]});
 {const tlk=post({action:'login',username:'lk',password:'lk-12345'}).token,n0=book.BusLive.rows.length;r=post({action:'busStatus',token:tlk});assert(r.success&&r.trip&&r.trip.status==='boarding'&&book.BusLive.rows.length===n0,'only looking: no row is created, the state is returned');}
 // ---- the supervisor's button (bus 6) and the undo
+book.Bus.rows.push(['5','ط6001','6','6001','أخضر','99996001','']);for(const k of Object.keys(cache))delete cache[k];
 post({action:'createUser',token:T,username:'bt',password:'bt-12345',fullName:'زر الانطلاق',role:'supervisor',permissions:['checkin'],assignedBus:'6',committees:[]});
 const tbt=post({action:'login',username:'bt',password:'bt-12345'}).token;
 r=post({action:'busStatus',token:tbt,lat:23.5,lng:58.2,acc:10});{const row=book.BusLive.rows.find(x=>x[0]==='6'),h=book.BusLive.rows[0];assert(row[h.indexOf('Status')]==='boarding','bus 6: boarding at first');}
@@ -610,6 +613,7 @@ r=post({action:'listUsers',token:T});assert(r.users.find(x=>x.username==='mv').p
 r=post({action:'busStatus',token:tmv,lat:23.6010,lng:58.5000,acc:10});
 {const row=book.BusLive.rows.find(x=>x[0]==='2');const h=book.BusLive.rows[0];assert(row[h.indexOf('Status')]==='arrived','bus inside the camp area is marked arrived automatically');assert(Number(row[h.indexOf('Speed')])>0,'speed stored');}
 // ---- a trip that STARTS at the camp (the way home) must not "arrive" the moment it leaves
+book.Bus.rows.push(['5','ط7001x','7','7001x','أخضر','99997001x','']);for(const k of Object.keys(cache))delete cache[k];
 post({action:'createUser',token:T,username:'hm',password:'hm-12345',fullName:'رحلة العودة',role:'supervisor',permissions:['checkin'],assignedBus:'7',committees:[]});
 const thm=post({action:'login',username:'hm',password:'hm-12345'}).token;
 r=post({action:'busStatus',token:thm,lat:23.6005,lng:58.5005,acc:10});
@@ -781,7 +785,7 @@ r=post({action:'custodySummary',token:tsc});assert(!r.success,'scout has no acce
  const cid=q.cases.find(c=>/الأول/.test(c.text)).id;post({action:'updateCase',token:tl,id:cid,status:'ack'});q=post({action:'myCases',token:t1});assert(q.cases.find(c=>c.id===cid).status==='ack','myCases: he sees the status the leader gave (تم الاطلاع)');
  assert(!post({action:'myCases',token:tl}).success,'myCases: only for check-in accounts');}
 // ---- sheet check
-r=post({action:'checkStudentSheet',token:T});assert(r.success&&r.report.ok&&r.report.total===10,'student sheet check passes; students added by hand without a bus are not flagged');
+r=post({action:'checkStudentSheet',token:T});assert(r.success&&r.report.ok&&r.report.total>=10,'student sheet check passes; students added by hand without a bus are not flagged');
 // ================= STAGES (مراحل المخيم): each stage has a date + time window; the scan follows the clock =================
 {
 run('Object.keys(SHEET_MEMO_).forEach(function(k){delete SHEET_MEMO_[k];})');
@@ -999,5 +1003,14 @@ r=post({action:'scan',token:t1,studentId:'7105',op:'board',clientId:'rc-c9'});as
 win2('S6',-30*HR2,-29*HR2);win2('S1',-HR2,HR2);
 r=post({action:'setUserActive',token:T,targetUsername:'desk1',active:false});assert(r.success,'the reception account is switched off from the app');
 r=post({action:'scan',token:t1,studentId:'7101',op:'board',clientId:'rc-c10'});assert(r.success,'no active reception supervisor: the bus door no longer asks for it');
+}
+// ==== The bus of a supervisor must be a bus of the student sheet ====
+{
+let r=post({action:'busOptions',token:T});assert(r.success&&r.loaded===true&&r.buses.some(b=>b.bus==='1'&&b.total>0),'bus options: the buses of the student sheet with their student counts');
+r=post({action:'busOptions',token:t1});assert(!r.success,'only users managers see the bus options');
+r=post({action:'createUser',token:T,username:'bz1',password:'bz-12345',fullName:'ب',role:'supervisor',permissions:['checkin'],assignedBus:'باص 33',committees:[]});assert(!r.success&&/33/.test(r.error)&&/غير موجود/.test(r.error),'«باص 33»: not in the sheet, refused with the buses that exist');
+r=post({action:'createUser',token:T,username:'bz2',password:'bz-12345',fullName:'ب',role:'supervisor',permissions:['checkin'],assignedBus:'باص ٢',committees:[]});assert(r.success&&book.Users.rows.find(x=>x.includes('bz2')).includes('2'),'«باص ٢» (word + Arabic digit) is cleaned to the plain number 2');
+r=post({action:'updateUserAccess',token:T,targetUsername:'bz2',permissions:['checkin'],committees:[],assignedBus:'77'});assert(!r.success&&/غير موجود/.test(r.error),'editing a user to a bus that does not exist is refused');
+r=post({action:'updateUserAccess',token:T,targetUsername:'bz2',permissions:['checkin'],committees:[],assignedBus:''});assert(r.success,'a user may have no bus (empty)');
 }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

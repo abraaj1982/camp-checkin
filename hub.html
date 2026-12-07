@@ -131,7 +131,7 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
         </select>
 
         <label class="field">رقم الباص المخصَّص (لمن يسجّل حضور باص محدد)</label>
-        <input type="text" id="newAssignedBus" placeholder="مثال: 1">
+        <select id="newAssignedBus"><option value="">بلا باص</option></select>
 
         <div id="newTicksArea">
           <h3>الشاشات (ضع علامة صح على ما يحتاجه)</h3>
@@ -526,7 +526,22 @@ async function loadPwRequests() {
   } catch (e) { card.hidden = true; }
 }
 
+// The buses of the student sheet (with the supervisors already tied to each): a drop-down, never free text.
+let busOpts = { loaded: false, buses: [] };
+async function loadBusOptions() { try { const d = await api({ action: 'busOptions' }); if (d.success) busOpts = { loaded: !!d.loaded, buses: d.buses || [] }; } catch (e) {} fillBusSelect(document.getElementById('newAssignedBus'), ''); }
+// Fills a <select> (or, before the student sheet exists, turns it into a numbers-only box). A saved value that is not a bus of the sheet is shown as a warning option.
+function fillBusSelect(sel, current, selfName) {
+  if (!sel) return; current = String(current || '');
+  const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
+  sel.innerHTML = ''; sel.appendChild(opt('', 'بلا باص'));
+  if (!busOpts.loaded) { for (let i = 1; i <= 12; i++) sel.appendChild(opt(String(i), 'باص ' + i + ' (شيت الطلاب لم يُحمَّل بعد)')); }
+  busOpts.buses.forEach(b => { const others = (b.supervisors || []).filter(n => n !== selfName); sel.appendChild(opt(b.bus, 'باص ' + b.bus + ' · ' + b.total + ' طالبًا' + (others.length ? ' · مشرفه: ' + others.join('، ') : ''))); });
+  if (current && !(busOpts.loaded ? busOpts.buses.some(b => b.bus === current) : /^\d{1,2}$/.test(current) && +current <= 12)) sel.appendChild(opt(current, '⚠ ' + current + ' (غير موجود في شيت الطلاب)'));
+  sel.value = current;
+}
+
 async function loadUsersList() {
+  await loadBusOptions();
   try {
     const data = await api({ action: 'listUsers' });
     if (!data.success) {
@@ -657,7 +672,7 @@ async function openEditor(u, passwordOnly) {
 
     const screensDiv = document.createElement('div'); screensDiv.className = 'ticks';
     const powersDiv = document.createElement('div'); powersDiv.className = 'ticks power';
-    const busInput = document.createElement('input'); busInput.type = 'text'; busInput.value = u.assignedBus || ''; busInput.placeholder = 'مثال: 1'; busInput.inputMode = 'numeric';
+    const busInput = document.createElement('select'); fillBusSelect(busInput, u.assignedBus || '', u.fullName);
 
     // Save the whole access state; queued so fast clicks never overwrite each other.
     let saving = false, again = false;
@@ -670,7 +685,7 @@ async function openEditor(u, passwordOnly) {
         if (!isAdmin) payload.assignedBus = busInput.value.trim();
         const d = await api(payload);
         if (d.success) { flash('✓ ' + what + ' — يسري فوراً'); u.permissions = payload.permissions; u.assignedBus = payload.assignedBus; refreshUserRow(u); }
-        else flash('❌ ' + (d.error || 'فشل الحفظ'), true);
+        else { flash('❌ ' + (d.error || 'فشل الحفظ'), true); fillBusSelect(busInput, u.assignedBus || '', u.fullName); }
       } catch (e) { flash('تعذّر الاتصال بالخادم. أعد المحاولة.', true); }
       saving = false;
       if (again) { again = false; saveAccess('حُفظت التعديلات'); }

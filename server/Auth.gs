@@ -503,6 +503,8 @@ function handleCreateUser_(data) {
   const role = isBootstrap ? 'admin' : data.role;
   const now = new Date();
 
+  const checkedBus_ = checkBus_(data.assignedBus);
+  if (!checkedBus_.ok) return { success: false, error: checkedBus_.error };
   // Build the row by COLUMN NAME so adding/reordering columns never breaks this.
   const values = {
     Username: data.username,
@@ -510,7 +512,7 @@ function handleCreateUser_(data) {
     Salt: saltB64,
     FullName: data.fullName || '',
     Role: role,
-    AssignedBus: data.assignedBus || '',
+    AssignedBus: checkedBus_.bus,
     Active: true,
     FailedAttempts: 0,
     LockedUntil: '',
@@ -550,6 +552,37 @@ function revokeAllSessions_(username, actorUsername, reason) {
 }
 
 // ---------------- Admin: user management (list / reset password / unlock) ----------------
+
+// ---- the bus a supervisor is tied to: only a bus that really exists in the student sheet ----
+// «باص 33», " 3 " and Arabic digits all become the plain number the sheet uses ("33", "3"). Empty = no bus.
+function normalizeBus_(v) {
+  return latinDigits_(String(v === undefined || v === null ? '' : v)).replace(/باص|bus/ig, '').replace(/\s+/g, '').trim();
+}
+// Returns { ok: true, bus } or { ok: false, error }. With a loaded student sheet the bus must be one of its buses;
+// before the real sheet arrives (no students yet) a plain number of up to 3 digits is accepted.
+function checkBus_(v) {
+  const bus = normalizeBus_(v);
+  if (bus === '') return { ok: true, bus: '' };
+  let known = null;
+  try { const st = readStudents_().students, t = {}; st.forEach(function(s) { if (s.bus) t[String(s.bus)] = true; }); known = Object.keys(t); } catch (e) { known = null; }
+  if (known && known.length) {
+    if (known.indexOf(bus) === -1) return { ok: false, error: 'الباص «' + bus + '» غير موجود في شيت الطلاب. الموجود: ' + known.sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).join('، ') };
+    return { ok: true, bus: bus };
+  }
+  if (!/^\d{1,3}$/.test(bus)) return { ok: false, error: 'رقم الباص أرقام فقط (مثال: 1)' };
+  return { ok: true, bus: bus };
+}
+// For the users screen: the buses of the student sheet (with the number of students) and who is already tied to each.
+function handleBusOptions_(data) {
+  return withAuth_(data, requireAnyPerm_(['manage', 'support']), function() {
+    const students = readStudents_().students, t = {};
+    students.forEach(function(s) { if (s.bus) t[String(s.bus)] = (t[String(s.bus)] || 0) + 1; });
+    const sup = {};
+    try { readSheetAsObjects_(USERS_SHEET).rows.forEach(function(r) { const b = String(r.AssignedBus || '').trim(); if (b && r.Active === true && r.Role !== 'admin') (sup[b] = sup[b] || []).push(String(r.FullName || r.Username)); }); } catch (e) { /* ignore */ }
+    const buses = Object.keys(t).sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).map(function(b) { return { bus: b, total: t[b], supervisors: sup[b] || [] }; });
+    return { success: true, buses: buses, loaded: buses.length > 0 };
+  });
+}
 
 function handleListUsers_(data) {
   const auth = authorize_(data.token, requireAnyPerm_(['manage', 'support']));
@@ -796,7 +829,9 @@ function handleUpdateUserAccess_(data) {
     setCellByColumnName_(sheet, headers, target._rowNumber, 'Permissions', perms.join(','));
     setCellByColumnName_(sheet, headers, target._rowNumber, 'Committees', committees.join(','));
     if (data.assignedBus !== undefined) {
-      setCellByColumnName_(sheet, headers, target._rowNumber, 'AssignedBus', String(data.assignedBus).trim());
+      const cb = checkBus_(data.assignedBus);
+      if (!cb.ok) return { success: false, error: cb.error };
+      setCellByColumnName_(sheet, headers, target._rowNumber, 'AssignedBus', cb.bus);
     }
     writeAudit_(auth.user.Username, 'UPDATE_ACCESS', target.Username,
       'permissions=' + perms.join('|') + '; committees=' + committees.join('|'));
