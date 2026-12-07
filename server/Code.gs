@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-07.2';
+const BUILD = '2026-12-07.3';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -358,7 +358,7 @@ function busCounts_(bus, students, states) {
 }
 
 // Reception before the bus: { phone: true|false, at: 'HH:mm' } or null. Temporary exit: 'HH:mm' since when, or ''.
-function counterView_(sc, id) { const c = sc.counter && sc.counter[id]; return c ? { phone: c.phone, at: fmtTime_(c.at) } : null; }
+function counterView_(sc, id) { const c = sc.counter && sc.counter[id]; return c ? { phone: c.phone, at: fmtTime_(c.at), ts: c.at.getTime() } : null; }
 function outView_(sc, id) { const o = sc.out && sc.out[id]; return o ? fmtTime_(o.at) : ''; }
 // Boarding the bus TO the camp (an arrival stage, not a trip) needs the reception step first. No Stages tab = the old behaviour (not needed).
 function needsCounter_(stage) { return !!(stage && stage.dir === 'in' && !stage.tripOnly) && counterInUse_(); }
@@ -392,6 +392,13 @@ function buildRoster_(user, data) {
     const all = hasPerm_(user, 'allbuses');
     const bus = all && data.bus ? String(data.bus) : String(user.AssignedBus).trim();
     const busList = function() { const t = {}; students.forEach(function(s) { if (s.bus) t[s.bus] = (t[s.bus] || 0) + 1; }); return Object.keys(t).sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).map(function(b) { return { bus: b, total: t[b] }; }); };
+    // The reception supervisor sees EVERY student (a student comes to any desk), with who has already been received. No bus needed.
+    if (data.mode === 'counter' && hasPerm_(user, 'counter')) {
+      const sc0 = scanStates_(), states0 = sc0.states;
+      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.out = outView_(sc0, s.id); return o; });
+      return { success: true, desk: true, students: list0, total: list0.length, boarded: list0.filter(function(x) { return x.state === 'boarded'; }).length, buses: busList(), counterOn: counterInUse_() };
+    }
+    if (bus && !students.some(function(s) { return s.bus === bus; })) return { success: true, busMissing: true, bus: bus, students: [], total: 0, boarded: 0, counterOn: counterInUse_() }; // his bus is not in the student sheet: say so instead of an empty list
     if (!bus) { // the admin / a general supervisor without a bus of his own: he picks the bus to look at (and record for)
       if (all) return { success: true, needBus: true, buses: busList() };
       return { success: false, error: 'حسابك غير مرتبط بباص. يُرجى التواصل مع السكرتارية لتعيين باص لك' };

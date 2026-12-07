@@ -178,7 +178,7 @@ function withQueue(r) {
 async function refreshRoster(silent) {
   if (!navigator.onLine) return;
   try {
-    const body = { action: 'roster' }; if (canPick && st.pick) body.bus = st.pick;
+    const body = { action: 'roster' }; if (canPick && st.pick) body.bus = st.pick; if (MODE === 'counter') body.mode = 'counter';
     const r = await api(body);
     if (r.success && r.buses) st.buses = r.buses;
     if (r.success && r.needBus) { st.roster = null; st.loadErr = ''; paintHero(); }
@@ -470,14 +470,14 @@ function head() {
 // Top card: "Welcome" + the user's name, and his bus underneath.
 function roleLine() { const l = L(); if (canPick) return st.pick ? (IS_ADMIN ? l.roleAdminView(st.pick) : l.roleGeneralView(st.pick)) : l.rolePick; return me.bus ? l.roleBus(me.bus) : (perms.indexOf('*') !== -1 || perms.indexOf('allbuses') !== -1 ? l.roleGeneral : l.roleNoBus); }
 function pickCard() {
-  if (!canPick) return '';
+  if (!canPick || MODE === 'counter') return '';
   const l = L(), bs = st.buses || [];
   return `<section class="card"><div class="kl" style="margin-bottom:8px">${l.pickTitle}</div><div style="display:flex;flex-wrap:wrap;gap:8px">${bs.map(b => `<button class="chip ${String(b.bus) === String(st.pick) ? 'on' : ''}" onclick="pickBus('${esc(b.bus)}')">${esc(l.busBtn(b.bus))} <span style="opacity:.7;font-size:12px">(${b.total})</span></button>`).join('') || `<span class="muted">…</span>`}</div>${st.pick ? '' : `<div class="muted" style="margin-top:8px;font-size:13px">${l.pickHint}</div>`}</section>`;
 }
 function pickBus(b) { st.pick = String(b); store.set('pick', st.pick); st.roster = null; st.cur = null; st.last = null; st.q = ''; st.remote = []; paintHero(); render(); refreshRoster().then(render); }
 function paintHero() {
   const h = $('busTitle'); h.textContent = L().hello + ' ' + (me.name || ME_USER); h.style.direction = ''; h.style.textAlign = '';
-  const desk = (st.roster && st.roster.bus) || st.pick || me.bus;
+  const desk = MODE === 'counter' ? '' : ((st.roster && st.roster.bus) || st.pick || me.bus);
   const p = $('supName'); p.innerHTML = MODE === 'counter' ? `<span style="display:inline-block;margin-top:6px;padding:5px 14px;border-radius:999px;background:#EBBA4E;color:#372A25;font-weight:800;font-size:15px">${esc(LK().deskRole(desk))}</span>`
     : `<span style="display:inline-block;margin-top:6px;padding:5px 14px;border-radius:999px;background:var(--brand);color:var(--btnink);font-weight:800;font-size:15px">${esc(roleLine())}</span>`;
 }
@@ -492,7 +492,7 @@ function render() {
   const keepReader = st.cam ? document.getElementById('reader') : null; if (keepReader) keepReader.remove(); // the live video must survive re-renders
   head(); bar();
   const l = L(), c = counts(), left = c.t - c.b, R = st.roster;
-  if (!R && canPick) { $('app').innerHTML = `${failBox()}${pickCard()}`; return; }
+  if (!R && canPick && MODE !== 'counter') { $('app').innerHTML = `${failBox()}${pickCard()}`; return; }
   if (!R) { $('app').innerHTML = st.loadErr ? `<div class="banner bad">${esc(st.loadErr)}</div><div class="card muted"><a href="hub.html">${l.home || 'الرئيسية'}</a></div>` : `<div class="card muted">${l.loading}</div>`; return; }
   const methods = [['qr', l.m_qr, '▣'], ['name', l.m_name, 'Aa'], ['num', l.m_num, '#']];
   let body = '';
@@ -504,7 +504,8 @@ function render() {
   else if (MODE === 'bus' && st.last) card = `<div class="card ok-b"><span class="pill ok">${l.done}</span><div class="big2">${esc(st.last.name)}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="resetCur(); st.last=null; render()">${l.next}</button>${(canUndoAny() || Date.now() - (st.last.at || 0) < UNDO_MS) ? `<button class="btn alt" style="flex:1" onclick="undo()">${l.undo}</button>` : ''}</div></div>`;
   const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
   const done = R.students.filter(s => s.state === 'boarded').sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  $('app').innerHTML = `${failBox()}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
+  const busGone = R.busMissing ? `<div class="banner bad" role="alert" style="font-weight:800">${esc(st.lang === 'en' ? 'Your bus (' + R.bus + ') is not in the student sheet. Contact the administration.' : 'باصك (' + R.bus + ') غير موجود في شيت الطلاب. تواصل مع الإدارة ليصحّحوه.')}</div>` : '';
+  $('app').innerHTML = `${failBox()}${busGone}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
   ${pickCard()}
   ${MODE === 'counter' ? '' : stageCard()}
   ${countCard(c, left, l)}
@@ -611,6 +612,7 @@ function counterCard(c) {
     <button class="btn full" style="margin-top:12px" ${st.cPhone && st.cPass ? '' : 'disabled'} onclick="counterGo()">${k.confirm}</button>${st.cPhone && st.cPass ? '' : `<div class="muted" style="font-size:12.5px;margin-top:6px">${k.needBoth}</div>`}`;
   return `<div class="card" style="border-color:var(--brand)">${stuHead(c)}${act}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
 }
+function setBusFilter(b) { st.busFilter = b; render(); }
 function setCPhone(v) { st.cPhone = v; render(); }
 function toggleCPass() { st.cPass = !st.cPass; render(); }
 function counterGo() {
@@ -660,11 +662,14 @@ function countCard(c, left, l) {
 function listCard(R, l) {
   const k = LK();
   if (MODE === 'counter') {
-    const miss = R.students.filter(s => !s.counter && s.state !== 'withdrawn'), done = R.students.filter(s => s.counter);
+    const bf = st.busFilter && (R.buses || []).some(b => String(b.bus) === String(st.busFilter)) ? String(st.busFilter) : '';
+    const pool = bf ? R.students.filter(s => String(s.bus) === bf) : R.students;
+    const miss = pool.filter(s => !s.counter && s.state !== 'withdrawn'), done = pool.filter(s => s.counter);
     const tab = ['all', 'missing', 'done'].indexOf(st.listTab) === -1 ? 'all' : st.listTab;
-    const rows = (tab === 'all' ? R.students : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? String(b.counter.at).localeCompare(String(a.counter.at)) : a.name.localeCompare(b.name, 'ar'));
-    return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, R.students.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
-    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
+    const rows = (tab === 'all' ? pool : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? (b.counter.ts || 0) - (a.counter.ts || 0) : a.name.localeCompare(b.name, 'ar'));
+    const chips = (R.buses || []).length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px"><button class="chip ${bf ? '' : 'on'}" onclick="setBusFilter('')">${st.lang === 'en' ? 'All buses' : 'كل الباصات'}</button>${R.buses.map(b => `<button class="chip ${String(b.bus) === bf ? 'on' : ''}" onclick="setBusFilter('${esc(b.bus)}')">${esc(l.bus(b.bus))}</button>`).join('')}</div>` : '';
+    return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, pool.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>${chips}
+    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(l.bus(s.bus))}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
   }
   const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
   const done = R.students.filter(s => s.state === 'boarded'), outs = outsOf();

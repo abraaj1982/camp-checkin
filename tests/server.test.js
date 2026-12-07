@@ -1013,4 +1013,18 @@ r=post({action:'createUser',token:T,username:'bz2',password:'bz-12345',fullName:
 r=post({action:'updateUserAccess',token:T,targetUsername:'bz2',permissions:['checkin'],committees:[],assignedBus:'77'});assert(!r.success&&/غير موجود/.test(r.error),'editing a user to a bus that does not exist is refused');
 r=post({action:'updateUserAccess',token:T,targetUsername:'bz2',permissions:['checkin'],committees:[],assignedBus:''});assert(r.success,'a user may have no bus (empty)');
 }
+// ==== The reception supervisor sees every student; a bus that is not in the sheet is said so ====
+{
+post({action:'createUser',token:T,username:'desk9',password:'d9-12345',fullName:'استلام 9',role:'supervisor',permissions:['counter'],committees:[]});
+const td9=post({action:'login',username:'desk9',password:'d9-12345'}).token;
+let r=post({action:'roster',token:td9,mode:'counter'});assert(r.success&&r.desk===true&&r.students.length===run('readStudents_()').students.length&&r.buses.length>=2&&r.students.every(x=>!('phone' in x)&&!('contact' in x)),'reception without any bus: the list of EVERY student, the buses to filter by, no phones');
+r=post({action:'counter',token:td9,studentId:'7001',op:'arrive',phone:'yes',passport:true});assert(r.success,'he may receive a student of any bus');
+r=post({action:'roster',token:td9,mode:'counter'});{const a=r.students.find(x=>x.id==='7001');assert(a.counter&&a.counter.ts>0,'every received student carries the time (to list the newest first)');}
+r=post({action:'roster',token:td9});assert(!r.success||r.desk!==true,'without mode=counter the normal bus roster rules apply');
+r=post({action:'roster',token:t1,mode:'counter'});assert(!r.desk,'a bus supervisor cannot ask for the reception list');
+post({action:'createUser',token:T,username:'gone1',password:'g1-12345',fullName:'ب',role:'supervisor',permissions:['checkin'],committees:[]});
+const sh=book.Users.rows[0].indexOf('AssignedBus'),ur=book.Users.rows.find(x=>x[0]==='gone1');ur[sh]='33';for(const k of Object.keys(cache))delete cache[k];
+const tg=post({action:'login',username:'gone1',password:'g1-12345'}).token;
+r=post({action:'roster',token:tg});assert(r.success&&r.busMissing===true&&r.bus==='33'&&r.students.length===0,'a bus that is not in the student sheet: told so (not a silent empty list)');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
