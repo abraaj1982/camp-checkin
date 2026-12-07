@@ -535,7 +535,7 @@ function fillBusSelect(sel, current, selfName) {
   const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
   sel.innerHTML = ''; sel.appendChild(opt('', 'بلا باص'));
   if (!busOpts.loaded) { for (let i = 1; i <= 12; i++) sel.appendChild(opt(String(i), 'باص ' + i + ' (شيت الطلاب لم يُحمَّل بعد)')); }
-  busOpts.buses.forEach(b => { const others = (b.supervisors || []).filter(n => n !== selfName); sel.appendChild(opt(b.bus, 'باص ' + b.bus + ' · ' + b.total + ' طالبًا' + (others.length ? ' · مشرفه: ' + others.join('، ') : ''))); });
+  busOpts.buses.forEach(b => sel.appendChild(opt(b.bus, 'باص ' + b.bus + ' · ' + b.total + ' طالبًا'))); // a bus may have several supervisors: only the number and its students are shown
   if (current && !(busOpts.loaded ? busOpts.buses.some(b => b.bus === current) : /^\d{1,2}$/.test(current) && +current <= 12)) sel.appendChild(opt(current, '⚠ ' + current + ' (غير موجود في شيت الطلاب)'));
   sel.value = current;
 }
