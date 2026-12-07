@@ -29,11 +29,17 @@ let perms = [];
 const canUndoAny = () => perms.indexOf('*') !== -1 || perms.indexOf('undo') !== -1;
 const UNDO_MS = 110 * 1000; // matches the server (2 min) with a small safety margin
 try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
-if (!token || (perms.indexOf('*') === -1 && perms.indexOf('checkin') === -1)) { if (!token) { try { localStorage.setItem('mk_logout_reason', 'NO_TOKEN|' + Date.now()); } catch (e) {} } location.href = token ? 'hub.html' : 'login.html'; }
+if (!token || (perms.indexOf('*') === -1 && perms.indexOf('checkin') === -1 && perms.indexOf('counter') === -1)) { if (!token) { try { localStorage.setItem('mk_logout_reason', 'NO_TOKEN|' + Date.now()); } catch (e) {} } location.href = token ? 'hub.html' : 'login.html'; }
 const me = { name: sessionStorage.getItem('mukhayyam_fullName') || '', bus: sessionStorage.getItem('mukhayyam_assignedBus') || '' };
 // The offline queue belongs to the ACCOUNT (username from the token), not the display name: two people sharing a phone never share a queue.
 // The admin (or a general supervisor) with no bus of his own: picks the bus to look at; he can record for any bus (the server allows it for him).
 const OWN_BUS = (sessionStorage.getItem('mukhayyam_assignedBus') || '').trim();
+// Two modes of the SAME screen, decided by the account's permission: the reception supervisor (permission «counter») always opens it in
+// reception mode; a bus supervisor always in bus mode. Only someone holding both (the admin) switches, with #counter / #bus.
+const HAS_COUNTER = perms.indexOf('*') !== -1 || perms.indexOf('counter') !== -1, HAS_BUS = perms.indexOf('*') !== -1 || perms.indexOf('checkin') !== -1;
+const MODE = HAS_COUNTER && (!HAS_BUS || location.hash === '#counter') ? 'counter' : 'bus';
+const canOverride = () => perms.indexOf('*') !== -1 || perms.indexOf('override') !== -1;
+window.addEventListener('hashchange', () => { if (HAS_COUNTER && HAS_BUS) location.reload(); });
 const IS_ADMIN = sessionStorage.getItem('mukhayyam_role') === 'admin';
 const canPick = !OWN_BUS && (perms.indexOf('*') !== -1 || perms.indexOf('allbuses') !== -1);
 const ME_USER = (() => { try { return String(JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''); } catch (e) { return ''; } })();
@@ -123,11 +129,17 @@ async function flush() {
 }
 function applyServerResult(op, r) {
   if (!r) return;
+  if (op.kind === 'counter' && !r.success && r.code !== 'DUPLICATE' && r.code !== 'NOTHING_TO_UNDO') { st.banner = { cls: 'bad', msg: r.error || L().error || '' }; feedback('bad'); return; }
+  if (op.kind === 'temp' && !r.success) { st.banner = { cls: 'bad', msg: r.error || '' }; return; }
   if (op.kind === 'scan' && op.body.op === 'board') {
     const who = rosterFind(op.body.studentId), nm = who ? who.name : op.body.studentId;
     if (!r.success && ['NOT_IN_STAGE', 'NO_STAGE', 'STAGE_ENDED'].indexOf(r.code) !== -1) { // refused by the stage rules: undo what the screen showed, and say why
       if (who) { who.state = 'none'; who.at = ''; who.pending = false; }
       st.banner = { cls: 'bad', msg: nm + ': ' + (r.error || '') }; feedback('bad'); showConfirm({ ok: false, name: nm, reason: r.error || '', mode: 'banner' }); return;
+    }
+    if (!r.success && r.code === 'NO_COUNTER') { // the bus door refused: he did not pass reception (the phone showed him as boarded while offline)
+      if (who) { who.state = 'none'; who.at = ''; who.pending = false; }
+      st.banner = { cls: 'bad', msg: LK().noCounterName(nm) }; feedback('bad'); showConfirm({ ok: false, name: nm, reason: LK().noCounter, mode: 'banner' }); return;
     }
     if (r.success && r.warn) st.banner = { cls: 'warn', msg: nm + ': ' + (r.warn === 'NO_ARRIVAL' ? L().warnNoArrival : L().warnAlreadyIn) };
   }
@@ -149,6 +161,12 @@ function rosterFind(id) { return st.roster && st.roster.students.find(s => s.id 
 // (boarded ⏳ / undone), otherwise a refresh makes students he already recorded look "not boarded" and he records them again.
 function withQueue(r) {
   queue.forEach(op => {
+    if (op.kind === 'counter' || op.kind === 'temp') {
+      const s = r.students.find(x => x.id === String(op.body.studentId)); if (!s) return;
+      if (op.kind === 'counter') s.counter = op.body.op === 'arrive' ? { phone: op.body.phone === 'yes', at: op.at || '', pending: true } : null;
+      else s.out = op.body.op === 'out' ? (op.at || '') : '';
+      return;
+    }
     if (op.kind !== 'scan') return;
     const s = r.students.find(x => x.id === String(op.body.studentId)); if (!s || s.state === 'withdrawn') return;
     const want = op.optState || 'boarded';
@@ -177,7 +195,10 @@ async function identify(idOrObj) {
   const id = typeof idOrObj === 'string' ? parseQr(idOrObj) : idOrObj.id;
   const mine = rosterFind(id);
   st.banner = null; st.last = null; st.bagN = mine ? (mine.bagsExpected || 0) : 0;
-  if (mine) { st.cur = Object.assign({ mine: true }, mine); }
+  if (mine) {
+    st.cur = Object.assign({ mine: true }, mine);
+    if (MODE === 'bus' && !mine.counter && mine.state !== 'boarded' && navigator.onLine && needCounter(chosenStage())) { await refreshRoster(true); const m3 = rosterFind(id); if (m3) st.cur = Object.assign({ mine: true }, m3); }
+  }
   else if (navigator.onLine) {
     try {
       const r = await api({ action: 'lookup', q: id }); const hit = r.success && r.results.find(x => x.id === id);
@@ -188,16 +209,17 @@ async function identify(idOrObj) {
     }
     catch (e) { st.cur = blindTrip(id); }
   } else st.cur = blindTrip(id);
-  if (cardRefused(st.cur)) feedback('bad'); // the success "ting" plays when the boarding is recorded (board), not when the card appears
+  if (MODE === 'bus' && cardRefused(st.cur) && !(st.cur && st.cur.mine && st.cur.state === 'boarded')) feedback('bad'); // the success "ting" plays when the boarding is recorded (board), not when the card appears
   render();
 }
 // No connection and the student is not on this bus: only a trip stage allows it (he may be any bus's); the server checks him when it is sent.
 function blindTrip(id) { const x = chosenStage(); return x && x.anyBus ? { mine: false, id: id, name: id, team: '', cls: '', bus: '', stagesOk: [x.id], blind: true } : { offlineOther: true, id: id }; }
 async function pickRemote(s) { if (s && isMyBus(s.bus)) { identify(s.id); return; } st.cur = Object.assign({ mine: false }, s); st.banner = null; if (cardRefused(st.cur)) feedback('bad'); render(); }
-function board(auto) {
+function board(auto, ovr) {
   const c = st.cur; if (!c) return;
   const chk = stageCheck(c);
   if (!chk.ok) { st.banner = { cls: 'bad', msg: chk.msg }; feedback('bad'); return render(); } // refused here already (the server decides again)
+  if (c.mine && needCounter(chk.stage || null) && !c.counter && !ovr) { st.banner = { cls: 'bad', msg: LK().noCounterName(c.name || c.id) }; feedback('bad'); return render(); }
   const stg = chk.stage || null, out = !!(stg && stg.dir === 'out'), optState = out ? (stg.tripOnly ? 'on_trip' : 'departed') : 'boarded';
   if (!c.mine) { // a student of another bus: only a trip stage lets any supervisor record him
     if (!(stg && stg.anyBus)) return;
@@ -209,7 +231,7 @@ function board(auto) {
   }
   const s = rosterFind(c.id); if (!s || isDup(Object.assign({ mine: true }, s), stg)) return;
   s.state = optState; s.stagesDone = (s.stagesDone || []).concat(stg ? [stg.id] : []); s.at = new Date().toTimeString().slice(0, 5); s.pending = true; store.set('roster', st.roster);
-  enqueue('scan', { action: 'scan', op: 'board', studentId: c.id, method: st.method, stageId: stg ? stg.id : undefined }, { optState: optState });
+  enqueue('scan', Object.assign({ action: 'scan', op: 'board', studentId: c.id, method: st.method, stageId: stg ? stg.id : undefined }, ovr ? { override: true, overrideReason: ovr } : {}), { optState: optState });
   feedback('ok');
   showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: c.photo, mode: auto ? 'banner' : 'popup' });
   st.last = { id: c.id, name: c.name, canUndo: true, at: Date.now() }; st.cur = null; st.q = ''; st.remote = [];
@@ -221,15 +243,15 @@ function hideConfirm() { clearTimeout(cfmTimer); const e = document.getElementBy
 function refusalText(c) { // why the card would refuse this student (same rules as curCard)
   const l = L(); if (!c) return ''; if (c.notFound) return l.notFound; if (c.offlineOther) return l.otherOffline;
   const chk = stageCheck(c), stg = chk.stage || null, anyBusOk = !c.mine && !!(stg && stg.anyBus);
-  if (!c.mine && !anyBusOk) return l.other(c.bus, c.supervisor); if (c.state === 'withdrawn') return l.withdrawn; if (isDup(c, stg)) return l.dup(c.at); if (!chk.ok) return chk.msg; return '';
+  if (!c.mine && !anyBusOk) return l.other(c.bus, c.supervisor); if (c.state === 'withdrawn') return l.withdrawn; if (isDup(c, stg)) return l.dup(c.at); if (!chk.ok) return chk.msg; if (c.mine && needCounter(stg) && !c.counter) return LK().noCounter; return '';
 }
 // o: { ok, pending, out, name, sub, photo, reason, mode: 'banner' | 'popup' }
 function showConfirm(o) {
   const l = L(), e = document.getElementById('cfm'); if (!e) return; clearTimeout(cfmTimer);
   const ok = !!o.ok, pend = ok && !!o.pending, tone = ok ? (pend ? 'warn' : 'ok') : 'bad';
-  const head = ok ? (pend ? l.cfmPend : (o.out ? l.cfmOut : l.cfmIn)) : l.cfmRefused;
+  const head = ok ? (pend ? l.cfmPend : (o.head || (o.out ? l.cfmOut : l.cfmIn))) : l.cfmRefused, undoJs = o.undo || 'undo()';
   const pic = safeUrl(o.photo) ? `<img src="${esc(safeUrl(o.photo))}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.remove()">` : (ok ? '✓' : '✕');
-  const undoBtn = ok ? `<button class="btn alt" style="min-height:40px;width:100%;margin-top:8px;font-size:14px;background:var(--card)" onclick="event.stopPropagation(); undo(); hideConfirm()">${l.undo}</button>` : '';
+  const undoBtn = ok ? `<button class="btn alt" style="min-height:40px;width:100%;margin-top:8px;font-size:14px;background:var(--card)" onclick="event.stopPropagation(); ${undoJs}; hideConfirm()">${l.undo}</button>` : '';
   const colors = `background:var(--${tone}bg);color:var(--${tone});border:2px solid var(--${tone})`;
   if (o.mode === 'popup') {
     e.innerHTML = `<div style="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:20px" onclick="hideConfirm()"><div style="width:100%;max-width:420px;background:var(--card);color:var(--ink);border-radius:26px;padding:24px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)" onclick="event.stopPropagation()">
@@ -237,7 +259,7 @@ function showConfirm(o) {
       <div style="font-size:14px;color:var(--${tone});font-weight:700">${head}</div>
       <div style="font-size:26px;font-weight:800;line-height:1.3;margin:6px 0 4px">${esc(o.name)}</div>
       <div class="muted" style="font-size:14px">${esc(o.sub || '')}</div>${o.reason ? `<div class="banner bad" style="margin-top:10px">${esc(o.reason)}</div>` : ''}
-      <div style="display:flex;gap:10px;margin-top:18px">${ok ? `<button class="btn alt" style="flex:1" onclick="undo(); hideConfirm()">${l.undo}</button>` : ''}<button class="btn" style="flex:1" onclick="hideConfirm()">${l.next}</button></div></div></div>`;
+      <div style="display:flex;gap:10px;margin-top:18px">${ok ? `<button class="btn alt" style="flex:1" onclick="${undoJs}; hideConfirm()">${l.undo}</button>` : ''}<button class="btn" style="flex:1" onclick="hideConfirm()">${l.next}</button></div></div></div>`;
     if (ok) cfmTimer = setTimeout(hideConfirm, 4000);
   } else {
     e.innerHTML = `<div style="position:fixed;top:10px;inset-inline:10px;z-index:60;max-width:520px;margin:0 auto;${colors};border-radius:20px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35)" onclick="hideConfirm()">
@@ -269,7 +291,7 @@ function toggleSound() { pref.set('sound', soundOn() ? '0' : '1'); feedback('ok'
 function cardRefused(c) {
   if (!c || c.notFound || c.offlineOther) return true;
   const chk = stageCheck(c), stg = chk.stage || null, anyBusOk = !c.mine && !!(stg && stg.anyBus);
-  return (!c.mine && !anyBusOk) || c.state === 'withdrawn' || isDup(c, stg) || !chk.ok;
+  return (!c.mine && !anyBusOk) || c.state === 'withdrawn' || isDup(c, stg) || !chk.ok || (c.mine && needCounter(stg) && !c.counter && c.state !== 'boarded');
 }
 /* ---------- camera light (torch): shown only when the phone's camera supports it ---------- */
 function torchOk() { try { return !!(scanner && scanner.getRunningTrackCameraCapabilities().torchFeature().isSupported()); } catch (e) { return false; } }
@@ -333,7 +355,13 @@ async function onQr(text) {
   if (id === lastQr.id) lastQr.seen = now;
   if (qrBusy || !id || continuous) return;
   lastQr = { id: id, seen: now }; qrBusy = true;
-  try { await identify(id); if (st.cur && !cardRefused(st.cur)) board(true); else if (st.cur) showConfirm({ ok: false, name: st.cur.name || id, reason: refusalText(st.cur), mode: 'banner' }); } finally { qrBusy = false; }
+  try {
+    await identify(id);
+    if (MODE === 'counter') { if (st.cur && (st.cur.notFound || st.cur.offlineOther || st.cur.state === 'withdrawn')) feedback('bad'); render(); } // reception: the card waits for his two choices
+    else if (st.cur && !cardRefused(st.cur)) board(true);
+    else if (st.cur && st.cur.mine && st.cur.state === 'boarded') render(); // already on the bus: the card offers the temporary exit / the return
+    else if (st.cur) showConfirm({ ok: false, name: st.cur.name || id, reason: refusalText(st.cur), mode: 'banner' });
+  } finally { qrBusy = false; }
 }
 window.__onQr = onQr; // used by tests
 
@@ -361,20 +389,22 @@ async function stopCam() { try { if (scanner) { await scanner.stop(); scanner.cl
 
 /* ---------- trip status + location ---------- */
 let watchId = null, lastPost = 0, lastPos = null, wake = null;
-async function postStatus(status, withGeo) {
-  if (canPick) return { success: false }; // the admin has no bus of his own to report on
-  const body = { action: 'busStatus' }; if (status) body.status = status;
+async function postStatus(status, withGeo, ovr) {
+  if (canPick || MODE === 'counter') return { success: false }; // the admin has no bus of his own to report on; the reception desk has no bus to move
+  const body = { action: 'busStatus' }; if (status) body.status = status; if (ovr) { body.override = true; body.overrideReason = ovr; }
   if (withGeo && lastPos) { body.lat = lastPos.latitude; body.lng = lastPos.longitude; body.acc = lastPos.accuracy; }
   try { const r = await api(body); if (r.success) { if (withGeo) st.lastSent = new Date().toTimeString().slice(0, 5); if (r.trip) st.trip = r.trip; } return r; } catch (e) { return { success: false }; }
 }
 function hhmm(iso) { const d = new Date(iso); return !iso || isNaN(d) ? '' : d.toTimeString().slice(0, 5); }
 function tripAskOpen() { st.tripAsking = true; render(); setTimeout(() => { if (st.tripAsking) { st.tripAsking = false; render(); } }, 8000); }
 function tripAskClose() { st.tripAsking = false; render(); }
-async function tripGo() {
+async function tripGo(ovr) {
   const l = L(); if (!navigator.onLine) { st.banner = { cls: 'warn', msg: l.tripOffline }; render(); return; }
   st.tripAsking = false;
-  const r = await postStatus('departed', true);
-  st.banner = r && r.success ? null : { cls: 'bad', msg: l.tripFail }; render();
+  const r = await postStatus('departed', true, ovr);
+  st.banner = r && r.success ? null : { cls: 'bad', msg: r && r.code === 'STUDENT_OUT' ? r.error : l.tripFail };
+  if (r && r.code === 'STUDENT_OUT') await refreshRoster(true);
+  render();
 }
 async function tripUndo() { if (!confirm(L().tripUndoAsk)) return; const r = await postStatus('boarding', true); if (!(r && r.success)) st.banner = { cls: 'bad', msg: L().tripFail }; else st.trip = r.trip; render(); }
 // The trip card is deliberately small and needs a second tap: a supervisor must not send the bus off by touching the first thing he sees.
@@ -383,6 +413,8 @@ function tripCard() {
   const dot = c => `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};margin-inline-end:7px;vertical-align:middle"></span>`;
   if (t.status === 'arrived') return `<section class="card" style="padding:10px 14px"><b>${dot('var(--muted)')}${l.tripArrived}</b></section>`;
   if (t.status === 'departed' || t.status === 'onway') return `<section class="card" style="padding:12px 14px;background:#A8D285;border-color:#7FA85E;color:#372A25"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${dot('#372A25')}${l.tripMoving(tm)}</b><button class="tlink" onclick="tripUndo()">${l.tripUndo}</button></div>${t.missing ? `<div style="font-size:13px;margin-top:4px;opacity:.85">${esc(l.tripMissed(t.missing))}</div>` : ''}${t.auto ? `<div class="banner warn" style="margin-top:8px">${l.tripAuto}</div><button class="btn" style="margin-top:8px;min-height:44px" onclick="tripGo()">${l.tripConfirm}</button>` : ''}</section>`;
+  const outs = outsOf();
+  if (outs.length) { const k = LK(); return `<section class="card" style="padding:12px 14px;border:2px solid var(--bad)"><div class="banner bad" style="margin:0">${esc(k.cantGo(outs.map(s => s.name).join('، ')))}</div><button class="btn alt full" style="margin-top:10px;min-height:44px" disabled>${l.tripGo}</button>${canOverride() ? `<div style="display:flex;gap:8px;margin-top:10px;align-items:center"><select id="ovDep" style="flex:1">${k.ovDepReasons.map(r => `<option>${esc(r)}</option>`).join('')}</select><button class="btn alt" style="min-height:44px;width:auto;padding:0 14px" onclick="tripGo(document.getElementById('ovDep').value)">${k.ovDepGo}</button></div>` : ''}</section>`; }
   if (st.tripAsking) return `<section class="card" style="padding:12px 14px;border:2px solid var(--gold)"><div class="banner warn" style="margin:0">${l.tripAsk(left)}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1;min-height:46px" onclick="tripGo()">${l.tripYes}</button><button class="btn alt" style="flex:1;min-height:46px" onclick="tripAskClose()">${l.cancel}</button></div></section>`;
   return `<section class="card" style="padding:8px 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="muted" style="font-size:13.5px">${l.tripLabel}</span><button class="btn alt" style="min-height:38px;font-size:13.5px;padding:0 14px;width:auto" onclick="tripAskOpen()">${l.tripGo}</button></div></section>`;
 }
@@ -433,7 +465,7 @@ function head() {
   paintHero();
   $('langBtn').textContent = l.lang; $('themeBtn').textContent = st.theme === 'light' ? l.dark : l.light; $('logoutBtn').textContent = l.logout;
   // «Home» for everybody who has more than this one screen (the admin, a general supervisor, ...). A bus supervisor who only has this screen has nowhere to go back to.
-  const hb = $('homeBtn'); hb.textContent = l.homeBtn; hb.style.display = (perms.length === 1 && perms[0] === 'checkin') ? 'none' : '';
+  const hb = $('homeBtn'); hb.textContent = l.homeBtn; hb.style.display = (perms.length === 1 && (perms[0] === 'checkin' || perms[0] === 'counter')) ? 'none' : '';
 }
 // Top card: "Welcome" + the user's name, and his bus underneath.
 function roleLine() { const l = L(); if (canPick) return st.pick ? (IS_ADMIN ? l.roleAdminView(st.pick) : l.roleGeneralView(st.pick)) : l.rolePick; return me.bus ? l.roleBus(me.bus) : (perms.indexOf('*') !== -1 || perms.indexOf('allbuses') !== -1 ? l.roleGeneral : l.roleNoBus); }
@@ -445,7 +477,9 @@ function pickCard() {
 function pickBus(b) { st.pick = String(b); store.set('pick', st.pick); st.roster = null; st.cur = null; st.last = null; st.q = ''; st.remote = []; paintHero(); render(); refreshRoster().then(render); }
 function paintHero() {
   const h = $('busTitle'); h.textContent = L().hello + ' ' + (me.name || ME_USER); h.style.direction = ''; h.style.textAlign = '';
-  const p = $('supName'); p.innerHTML = `<span style="display:inline-block;margin-top:6px;padding:5px 14px;border-radius:999px;background:var(--brand);color:var(--btnink);font-weight:800;font-size:15px">${esc(roleLine())}</span>`;
+  const desk = (st.roster && st.roster.bus) || st.pick || me.bus;
+  const p = $('supName'); p.innerHTML = MODE === 'counter' ? `<span style="display:inline-block;margin-top:6px;padding:5px 14px;border-radius:999px;background:#EBBA4E;color:#372A25;font-weight:800;font-size:15px">${esc(LK().deskRole(desk))}</span>`
+    : `<span style="display:inline-block;margin-top:6px;padding:5px 14px;border-radius:999px;background:var(--brand);color:var(--btnink);font-weight:800;font-size:15px">${esc(roleLine())}</span>`;
 }
 // Records the server refused for a temporary reason: listed until they are really sent (not a banner the next scan would clear).
 function failBox() {
@@ -466,22 +500,23 @@ function render() {
   else { const num = st.method === 'num'; body = `<label for="q" class="lbl">${num ? l.numLbl : l.nameLbl}</label><input id="q" type="${num ? 'search' : 'text'}" ${num ? 'inputmode="numeric"' : ''} value="${esc(st.q)}" oninput="onQ(this.value)" autocomplete="off"><div id="qres">${resList()}</div>`; }
   let card = '';
   if (st.cur) card = curCard();
-  else if (st.last) card = `<div class="card ok-b"><span class="pill ok">${l.done}</span><div class="big2">${esc(st.last.name)}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="resetCur(); st.last=null; render()">${l.next}</button>${(canUndoAny() || Date.now() - (st.last.at || 0) < UNDO_MS) ? `<button class="btn alt" style="flex:1" onclick="undo()">${l.undo}</button>` : ''}</div></div>`;
+  else if (MODE === 'counter' && st.lastC) card = lastCCard();
+  else if (MODE === 'bus' && st.last) card = `<div class="card ok-b"><span class="pill ok">${l.done}</span><div class="big2">${esc(st.last.name)}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="resetCur(); st.last=null; render()">${l.next}</button>${(canUndoAny() || Date.now() - (st.last.at || 0) < UNDO_MS) ? `<button class="btn alt" style="flex:1" onclick="undo()">${l.undo}</button>` : ''}</div></div>`;
   const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
   const done = R.students.filter(s => s.state === 'boarded').sort((a, b) => String(b.at).localeCompare(String(a.at)));
   $('app').innerHTML = `${failBox()}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
   ${pickCard()}
-  ${stageCard()}
-  <section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="kl">${l.boarded}</div><div class="kv">${c.b} <span class="muted" style="font-size:16px;font-weight:500">/ ${c.t}</span></div></div><span class="pill ${left > 0 ? 'warn' : 'ok'}">${l.remaining(left)}</span></div><div class="bar"><i style="width:${c.t ? Math.round(c.b / c.t * 100) : 0}%"></i></div></section>
+  ${MODE === 'counter' ? '' : stageCard()}
+  ${countCard(c, left, l)}
   ${card}
   
   <section class="card"><div class="kl" style="margin-bottom:8px">${l.how}</div><div class="methods" style="grid-template-columns:repeat(3,1fr)">${methods.map(m => `<button class="m ${st.method === m[0] ? 'on' : ''}" ${m[0] === 'face' ? '' : ''} onclick="setMethod('${m[0]}')"><span aria-hidden="true" style="font-size:16px">${m[2]}</span>${m[1]}</button>`).join('')}</div><div style="margin-top:12px">${body}</div><button class="tick ${soundOn() ? 'on' : ''}" style="margin-top:12px" onclick="toggleSound()"><span class="sq">✓</span><span style="flex:1">${l.snd}</span></button></section>
-  <section class="card" id="lists"><div class="tabs" role="tablist"><button class="${st.listTab === 'all' ? 'on' : ''}" data-ltab="all">${l.allList} (${R.students.length})</button><button class="${st.listTab === 'missing' ? 'on' : ''}" data-ltab="missing">${l.remainShort} (${miss.length})</button><button class="${st.listTab === 'done' ? 'on' : ''}" data-ltab="done">${l.boardedShort} (${done.length})</button></div>
-  <div style="max-height:340px;overflow:auto;margin-top:8px">${(rows => rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span></span><span style="display:flex;gap:6px;align-items:center">${s.state === 'boarded' ? `<span class="pill ok">${s.via === 'guardian' ? '🚗' : '✓'} ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>${canUndoAny() ? `<button class="chip" data-undoid="${esc(s.id)}">${l.undoRow}</button>` : ''}` : s.state === 'on_trip' || s.state === 'departed' ? `<span class="pill">${s.state === 'on_trip' ? l.stTrip : l.stLeft}${s.at ? ' · ' + esc(s.at) : ''}${s.pending ? ' ⏳' : ''}</span>` : s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}${s.at ? ' · ' + esc(s.at) : ''}</span>` : `<span class="pill warn">${l.notYet}</span>`}</span></div>`).join('') : `<div class="muted">${st.listTab === 'done' ? l.noneBoarded : l.allIn}</div>`)(R.students.filter(s => st.listTab === 'all' || (st.listTab === 'missing' ? (s.state !== 'boarded' && s.state !== 'withdrawn') : s.state === 'boarded')).slice().sort((a, b) => st.listTab === 'done' ? String(b.at).localeCompare(String(a.at)) : a.name.localeCompare(b.name, 'ar')))}</div></section>
-  <div id="trackBox"${canPick ? ' hidden' : ''}><section class="card"><h2 class="h2" style="margin-bottom:8px">${l.tracking}</h2>
+  ${listCard(R, l)}
+  <div id="trackBox"${canPick || MODE === 'counter' ? ' hidden' : ''}><section class="card"><h2 class="h2" style="margin-bottom:8px">${l.tracking}</h2>
   <button class="tick ${st.loc ? 'on' : ''}" onclick="toggleLoc()"><span class="sq">✓</span><span style="flex:1">${l.shareLoc}</span><span class="pill ${st.loc ? 'ok' : (st.locDenied ? 'bad' : '')}">${st.loc ? l.locOn : l.locOff}</span></button>
   ${st.locDenied ? `<div class="banner bad">${/iPhone|iPad|iPod/.test(navigator.userAgent) ? l.locIos : /Android/.test(navigator.userAgent) ? l.locAndroid : l.locDenied}</div><button class="btn alt full" style="margin-top:8px" onclick="retryLoc()">${l.retry}</button>` : ''}${st.lastSent ? `<div class="muted" style="font-size:12.5px;margin-top:6px">${l.lastSent(st.lastSent)}</div>` : ''}<div class="muted" style="font-size:12.5px;margin-top:6px">${l.trackNote}</div></section></div>
-  ${canPick ? '' : tripCard()}
+  ${canPick || MODE === 'counter' ? '' : tripCard()}
+  ${modeSwitch()}
   <div class="muted" style="font-size:12.5px;text-align:center;padding:4px 0 16px">${l.paper}</div>
   ${myReportsCard()}
   <section class="card"><button class="btn alt full" onclick="reportCase()">${l.report}</button></section>`;
@@ -524,6 +559,132 @@ function roundView() {
   const list = `<section class="card"><div style="max-height:320px;overflow:auto">${r.list.map((x, k) => `<div class="row" onclick="roundGo(${k})" style="cursor:pointer;${k === r.i && !r.done ? 'background:var(--soft);border-radius:10px' : ''}"><span>${esc(x.name)}</span><span class="pill ${x.mark === 'yes' ? 'ok' : x.mark === 'no' ? 'bad' : ''}">${x.mark === 'yes' ? '✓' : x.mark === 'no' ? '✗' : '…'}</span></div>`).join('')}</div></section>`;
   return top + main + list;
 }
+/* ---------- reception before the bus (the first supervisor, MODE 'counter') and what the bus door adds:
+   the reception marks, the refusal of a student who skipped reception (override by permission), the temporary exit and the return ---------- */
+const K = {
+ ar: { deskRole: b => 'وضع الاستلام' + (b ? ' · طاولة باص ' + b : ''), arrived: 'وصلوا وسُلّموا الجواز', notArrived: n => 'لم يصلوا ' + n, allTab: 'الكل', notTab: 'لم يصلوا', doneTab: 'وصلوا', arrivedPill: t => 'وصل ' + t, notPill: 'لم يصل',
+  phoneYes: 'استُلم الجهاز', phoneNo: 'بلا جهاز', passport: 'سُلّم جواز المخيم', confirm: 'تأكيد الوصول', needBoth: 'اختر حالة الجهاز، وأكّد تسليم الجواز.',
+  otherDesk: b => 'طالب باص ' + b + '. يمكنك استلامه هنا، ثم وجّهه إلى باص ' + b + '.', already: (t, p) => 'تم استلامه الساعة ' + t + ' · ' + (p ? 'الجهاز ✓' : 'بلا جهاز'), goBus: b => 'اتجه إلى باص ' + b,
+  cfmC: 'تم الاستلام', done: 'تم استلام', undoC: 'تراجع عن الاستلام', undoneC: 'أُلغي الاستلام', noneDone: 'لم يصل أحد بعد', allArrived: 'وصل الجميع',
+  mArr: 'وصل ✓', mPhone: 'الجهاز ✓', mNoPhone: 'بلا جهاز', mPass: 'الجواز ✓', mNo: 'لم يمرّ على الاستلام',
+  noCounter: 'لم يمرّ على الاستلام. أرسله إلى مشرف الاستلام أولًا.', noCounterName: n => n + ': لم يمرّ على الاستلام، لم يُسجَّل صعوده.',
+  ovTitle: 'تجاوز (بصلاحيتك)', ovGo: 'تجاوز وسجّل الصعود', ovReasons: ['أُبلغ القائد', 'استُلم جهازه ولم يُسجَّل', 'لا يحمل جهازًا', 'حالة خاصة'],
+  tempOut: 'خروج مؤقت من الباص', tempBack: n => 'تأكيد رجوع ' + n, notHim: 'ليس هو (إلغاء)', outSince: (n, t) => n + ' خارج الباص منذ ' + t, outDone: n => 'خروج مؤقت: ' + n, backDone: n => 'رجع: ' + n,
+  outTab: 'خارج', outPill: t => 'خارج ' + t, outNow: n => 'خارج مؤقتًا ' + n,
+  cantGo: names => 'لا يمكن الانطلاق. طالب خارج الباص: ' + names, ovDepReasons: ['عاد لولي أمره', 'سيلحق بباص آخر', 'أُبلغ القائد'], ovDepGo: 'تجاوز وانطلق', toCounter: 'وضع الاستلام', toBus: 'وضع الباص' },
+ en: { deskRole: b => 'Reception mode' + (b ? ' · bus ' + b + ' desk' : ''), arrived: 'Arrived, passport handed', notArrived: n => n + ' not arrived', allTab: 'All', notTab: 'Not arrived', doneTab: 'Arrived', arrivedPill: t => 'Arrived ' + t, notPill: 'Not yet',
+  phoneYes: 'Phone received', phoneNo: 'No phone', passport: 'Camp passport handed', confirm: 'Confirm arrival', needBoth: 'Choose the phone status and confirm the passport.',
+  otherDesk: b => 'Bus ' + b + ' student. You can receive him here, then send him to bus ' + b + '.', already: (t, p) => 'Received at ' + t + ' · ' + (p ? 'phone ✓' : 'no phone'), goBus: b => 'Go to bus ' + b,
+  cfmC: 'Received', done: 'Received', undoC: 'Undo reception', undoneC: 'Reception undone', noneDone: 'Nobody has arrived yet', allArrived: 'Everyone has arrived',
+  mArr: 'Arrived ✓', mPhone: 'Phone ✓', mNoPhone: 'No phone', mPass: 'Passport ✓', mNo: 'Did not pass reception',
+  noCounter: 'Did not pass reception. Send him to the reception supervisor first.', noCounterName: n => n + ': did not pass reception, not boarded.',
+  ovTitle: 'Override (your permission)', ovGo: 'Override and board', ovReasons: ['Leader informed', 'Phone received, not recorded', 'Has no phone', 'Special case'],
+  tempOut: 'Temporary exit from the bus', tempBack: n => 'Confirm ' + n + ' is back', notHim: 'Not him (cancel)', outSince: (n, t) => n + ' has been off the bus since ' + t, outDone: n => 'Temporary exit: ' + n, backDone: n => 'Back: ' + n,
+  outTab: 'Out', outPill: t => 'Out ' + t, outNow: n => n + ' out for a moment',
+  cantGo: names => 'The bus cannot leave. Off the bus: ' + names, ovDepReasons: ['Went back to his guardian', 'Will take another bus', 'Leader informed'], ovDepGo: 'Override and leave', toCounter: 'Reception mode', toBus: 'Bus mode' }
+};
+const LK = () => K[st.lang];
+const nowHM = () => new Date().toTimeString().slice(0, 5);
+// The bus door asks for the reception step only on an arrival stage (into the camp), and only once the camp has a reception supervisor (the server says so).
+function needCounter(stg) { return !!(st.roster && st.roster.counterOn && stg && stg.dir === 'in' && !stg.tripOnly); }
+const outsOf = () => (st.roster ? st.roster.students : []).filter(s => s.out);
+function stuHead(c) {
+  const l = L();
+  return `<div style="display:flex;gap:14px;align-items:center"><div class="photo">${safeUrl(c.photo) ? `<img src="${esc(safeUrl(c.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${l.student}</span></div><div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}${c.bus ? `<span class="pill ${c.mine ? 'ok' : 'warn'}">${l.bus(c.bus)}</span>` : ''}</div></div></div>`;
+}
+function marks(c) {
+  const k = LK();
+  if (c.counter) return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="pill ok">${k.mArr}</span><span class="pill ${c.counter.phone ? 'ok' : ''}">${c.counter.phone ? k.mPhone : k.mNoPhone}</span><span class="pill ok">${k.mPass}</span></div>`;
+  return `<div style="margin-top:10px"><span class="pill bad">${k.mNo}</span></div>`;
+}
+function counterCard(c) {
+  const l = L(), k = LK();
+  if (c.notFound) return `<div class="card"><div class="banner bad">${l.notFound} (${esc(c.id)})</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
+  if (c.offlineOther) return `<div class="card"><div class="banner warn">${l.otherOffline}</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
+  const pick = v => st.cPhone === v ? 'background:#A8D285;color:#2B3A1C;border:2px solid #7FA85E' : '';
+  let act;
+  if (c.state === 'withdrawn') act = `<div class="banner bad" style="margin-top:12px">${l.withdrawn}</div>`;
+  else if (c.counter) act = `<div class="banner ok" style="margin-top:12px">${esc(k.already(c.counter.at, c.counter.phone))}</div><div class="big2" style="margin-top:6px">${esc(k.goBus(c.bus))}</div>`;
+  else act = `${c.mine ? '' : `<div class="banner warn" style="margin-top:12px">${esc(k.otherDesk(c.bus))}</div>`}
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ${st.cPhone === 'yes' ? '' : 'alt'}" style="flex:1;${pick('yes')}" onclick="setCPhone('yes')">${k.phoneYes}</button><button class="btn ${st.cPhone === 'no' ? '' : 'alt'}" style="flex:1;${pick('no')}" onclick="setCPhone('no')">${k.phoneNo}</button></div>
+    <button class="tick ${st.cPass ? 'on' : ''}" style="margin-top:10px" onclick="toggleCPass()"><span class="sq">✓</span><span style="flex:1">${k.passport}</span></button>
+    <button class="btn full" style="margin-top:12px" ${st.cPhone && st.cPass ? '' : 'disabled'} onclick="counterGo()">${k.confirm}</button>${st.cPhone && st.cPass ? '' : `<div class="muted" style="font-size:12.5px;margin-top:6px">${k.needBoth}</div>`}`;
+  return `<div class="card" style="border-color:var(--brand)">${stuHead(c)}${act}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
+}
+function setCPhone(v) { st.cPhone = v; render(); }
+function toggleCPass() { st.cPass = !st.cPass; render(); }
+function counterGo() {
+  const c = st.cur, k = LK(); if (!c || !st.cPhone || !st.cPass || c.counter || c.state === 'withdrawn') return;
+  const phone = st.cPhone, s = rosterFind(c.id);
+  if (s) { s.counter = { phone: phone === 'yes', at: nowHM(), pending: true }; store.set('roster', st.roster); }
+  enqueue('counter', { action: 'counter', op: 'arrive', studentId: c.id, phone: phone, passport: true });
+  feedback('ok');
+  showConfirm({ ok: true, pending: !navigator.onLine, head: k.cfmC, name: c.name || c.id, sub: k.goBus(c.bus) + ' · ' + (phone === 'yes' ? k.mPhone : k.mNoPhone), photo: c.photo, mode: 'popup', undo: 'counterUndo()' });
+  st.lastC = { id: c.id, name: c.name || c.id, bus: c.bus, at: Date.now() }; st.cur = null; st.cPhone = ''; st.cPass = false; st.q = ''; st.remote = [];
+  render();
+}
+function counterUndo() {
+  const x = st.lastC; if (!x) return; const s = rosterFind(x.id); if (s) s.counter = null;
+  enqueue('counter', { action: 'counter', op: 'undo', studentId: x.id });
+  st.lastC = null; st.banner = { cls: 'ok', msg: LK().undoneC }; render();
+}
+function lastCCard() {
+  const l = L(), k = LK(), x = st.lastC;
+  return `<div class="card ok-b"><span class="pill ok">${esc(k.done)} ${esc(x.name)}</span><div class="big2" style="margin-top:8px">${esc(k.goBus(x.bus))}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="st.lastC=null; resetCur()">${l.next}</button>${(canUndoAny() || Date.now() - x.at < UNDO_MS) ? `<button class="btn alt" style="flex:1" onclick="counterUndo()">${k.undoC}</button>` : ''}</div></div>`;
+}
+function ovBlock() {
+  const k = LK();
+  return `<div class="card" style="margin-top:10px;border-style:dashed"><div class="kl">${k.ovTitle}</div><select id="ovReason" style="margin-top:6px">${k.ovReasons.map(r => `<option>${esc(r)}</option>`).join('')}</select><button class="btn full" style="margin-top:8px" onclick="board(false, document.getElementById('ovReason').value)">${k.ovGo}</button></div>`;
+}
+function tempOut(id) {
+  const s = rosterFind(id), k = LK(); if (!s) return;
+  s.out = nowHM(); store.set('roster', st.roster);
+  enqueue('temp', { action: 'tempExit', op: 'out', studentId: id });
+  feedback('ok'); st.banner = { cls: 'warn', msg: k.outDone(s.name) }; st.cur = null; st.q = ''; st.remote = []; render();
+}
+function tempBack(id) {
+  const s = rosterFind(id), k = LK(); if (!s) return;
+  s.out = ''; store.set('roster', st.roster);
+  enqueue('temp', { action: 'tempExit', op: 'back', studentId: id });
+  feedback('ok'); st.banner = { cls: 'ok', msg: k.backDone(s.name) }; st.cur = null; st.q = ''; st.remote = []; render();
+}
+function countCard(c, left, l) {
+  const k = LK(), R = st.roster;
+  if (MODE === 'counter') {
+    const t = R.students.length, d = R.students.filter(s => s.counter).length;
+    return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="kl">${k.arrived}</div><div class="kv">${d} <span class="muted" style="font-size:16px;font-weight:500">/ ${t}</span></div></div><span class="pill ${t - d > 0 ? 'warn' : 'ok'}">${k.notArrived(t - d)}</span></div><div class="bar"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></div></section>`;
+  }
+  const o = outsOf().length;
+  return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="kl">${l.boarded}</div><div class="kv">${c.b} <span class="muted" style="font-size:16px;font-weight:500">/ ${c.t}</span></div></div><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${o ? `<span class="pill bad">${esc(k.outNow(o))}</span>` : ''}<span class="pill ${left > 0 ? 'warn' : 'ok'}">${l.remaining(left)}</span></span></div><div class="bar"><i style="width:${c.t ? Math.round(c.b / c.t * 100) : 0}%"></i></div></section>`;
+}
+function listCard(R, l) {
+  const k = LK();
+  if (MODE === 'counter') {
+    const miss = R.students.filter(s => !s.counter && s.state !== 'withdrawn'), done = R.students.filter(s => s.counter);
+    const tab = ['all', 'missing', 'done'].indexOf(st.listTab) === -1 ? 'all' : st.listTab;
+    const rows = (tab === 'all' ? R.students : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? String(b.counter.at).localeCompare(String(a.counter.at)) : a.name.localeCompare(b.name, 'ar'));
+    return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, R.students.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
+    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
+  }
+  const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
+  const done = R.students.filter(s => s.state === 'boarded'), outs = outsOf();
+  const tab = st.listTab === 'out' && !outs.length ? 'all' : st.listTab;
+  const pick = s => tab === 'all' || (tab === 'out' ? !!s.out : tab === 'missing' ? (s.state !== 'boarded' && s.state !== 'withdrawn') : s.state === 'boarded');
+  const tabs = [['all', l.allList, R.students.length], ['missing', l.remainShort, miss.length], ['done', l.boardedShort, done.length]].concat(outs.length ? [['out', k.outTab, outs.length]] : []);
+  const pillOf = s => s.state === 'boarded' ? (s.out ? `<span class="pill bad">${esc(k.outPill(s.out))}${s.pending ? ' ⏳' : ''}</span>` : `<span class="pill ok">${s.via === 'guardian' ? '🚗' : '✓'} ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>`) + (canUndoAny() ? `<button class="chip" data-undoid="${esc(s.id)}">${l.undoRow}</button>` : '')
+    : s.state === 'on_trip' || s.state === 'departed' ? `<span class="pill">${s.state === 'on_trip' ? l.stTrip : l.stLeft}${s.at ? ' · ' + esc(s.at) : ''}${s.pending ? ' ⏳' : ''}</span>`
+    : s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}${s.at ? ' · ' + esc(s.at) : ''}</span>` : `<span class="pill warn">${l.notYet}</span>`;
+  const rows = R.students.filter(pick).slice().sort((a, b) => tab === 'done' ? String(b.at).localeCompare(String(a.at)) : a.name.localeCompare(b.name, 'ar'));
+  return `<section class="card" id="lists"><div class="tabs" role="tablist">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
+  <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span></span><span style="display:flex;gap:6px;align-items:center">${pillOf(s)}</span></div>`).join('') : `<div class="muted">${tab === 'done' ? l.noneBoarded : l.allIn}</div>`}</div></section>`;
+}
+// The admin holds both permissions: a small link switches between the two modes (the page reloads in the other one).
+function modeSwitch() {
+  if (!(HAS_COUNTER && HAS_BUS)) return '';
+  const k = LK();
+  return `<div style="text-align:center"><a class="tlink" href="${MODE === 'counter' ? '#bus' : '#counter'}">${MODE === 'counter' ? k.toBus : k.toCounter}</a></div>`;
+}
+
 function resList() {
   const l = L(), q = st.q.trim().toLowerCase(); if (!q) return '';
   const num = st.method === 'num';
@@ -544,19 +705,23 @@ const safeUrl = u => (/^https?:\/\//i.test(String(u || '')) ? u : '');
 function pickRes(id, mine) { if (mine) identify(id); else pickRemote(st.remote.find(r => r.id === id)); }
 function curCard() {
   const l = L(), c = st.cur;
+  if (MODE === 'counter') return counterCard(c);
   if (c.notFound) return `<div class="card"><div class="banner bad">${l.notFound} (${esc(c.id)})</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
   if (c.offlineOther) return `<div class="card"><div class="banner warn">${l.otherOffline}</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
   const chk = stageCheck(c), stg = chk.stage || null, anyBusOk = !c.mine && !!(stg && stg.anyBus);
-  const dup = isDup(c, stg), wd = c.state === 'withdrawn';
+  const dup = isDup(c, stg), wd = c.state === 'withdrawn', k = LK(), needC = needCounter(stg);
   let act;
   if (!c.mine && !anyBusOk) act = `<div class="banner bad">${esc(l.other(c.bus, c.supervisor))}</div><button class="btn full" style="margin-top:12px" disabled>${l.board}</button>`;
   else if (wd) act = `<div class="banner bad">${l.withdrawn}</div><button class="btn full" style="margin-top:12px" disabled>${l.board}</button>`;
+  else if (c.mine && c.state === 'boarded' && c.out) act = `<div class="banner warn">${esc(k.outSince(c.name, c.out))}</div><button class="btn full" style="margin-top:12px;background:#A8D285;color:#2B3A1C" onclick="tempBack('${esc(c.id)}')">${esc(k.tempBack(c.name))}</button><button class="btn alt full" style="margin-top:8px" onclick="resetCur()">${k.notHim}</button>`;
+  else if (dup && c.mine && c.state === 'boarded' && c.via !== 'guardian') act = `<div class="banner warn">${l.dup(c.at)}</div><button class="btn full" style="margin-top:12px" onclick="tempOut('${esc(c.id)}')">${k.tempOut}</button>`;
   else if (dup) act = `<div class="banner warn">${l.dup(c.at)}</div><button class="btn full" style="margin-top:12px" disabled>${l.board}</button>`;
   else if (!chk.ok) act = `<div class="banner bad">${esc(chk.msg)}</div><button class="btn full" style="margin-top:12px" disabled>${l.board}</button>`;
+  else if (needC && c.mine && !c.counter) act = `<div class="banner bad" style="margin-top:12px">${k.noCounter}</div>${canOverride() ? ovBlock() : ''}`;
   else act = `<button class="btn full" style="margin-top:14px;position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)" onclick="board()">${l.board}</button>`;
   const exp = c.bagsExpected || 0;
   const bags = ''; // the bag count step is switched off (the bags team works outside the system)
-  return `<div class="card" style="border-color:${c.mine && !dup && !wd ? 'var(--brand)' : 'var(--line)'}"><div style="display:flex;gap:14px;align-items:center"><div class="photo">${safeUrl(c.photo) ? `<img src="${esc(safeUrl(c.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${L().student}</span></div><div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}<span class="pill ${c.mine ? 'ok' : 'bad'}">${l.bus(c.bus)}</span></div></div></div>${act}${bags}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
+  return `<div class="card" style="border-color:${c.mine && !dup && !wd ? 'var(--brand)' : 'var(--line)'}"><div style="display:flex;gap:14px;align-items:center"><div class="photo">${safeUrl(c.photo) ? `<img src="${esc(safeUrl(c.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${L().student}</span></div><div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}<span class="pill ${c.mine ? 'ok' : 'bad'}">${l.bus(c.bus)}</span></div></div></div>${c.mine && (needC || c.counter) ? marks(c) : ''}${act}${bags}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
 }
 // My reports: only what THIS supervisor sent, with the status the leader gave it.
 async function loadMyReports() { if (!navigator.onLine) return; try { const r = await api({ action: 'myCases' }); if (r.success) { st.myRep = r.cases; store.set('myrep', r.cases); render(); } } catch (e) {} }
@@ -583,7 +748,7 @@ setInterval(() => { if (queue.length) flush(); }, 15000);
 setInterval(() => { if (navigator.onLine) refreshRoster(true).then(render); }, 120000); // every 2 min (each refresh costs the server several Sheets calls)
 if ((store.get('myrep', []) || []).length) loadMyReports(); setInterval(() => { if ((st.myRep || store.get('myrep', []) || []).length) loadMyReports(); }, 300000); // only for a supervisor who has sent a report; also right after he sends one
 render();
-if (!canPick && !locOffByUser()) startLoc();
+if (!canPick && MODE !== 'counter' && !locOffByUser()) startLoc();
 st.pick = store.get('pick', '') || ''; if (st.pick) { /* restored */ }
 refreshRoster().then(() => { render(); flush(); postStatus('', false).then(render); });
 </script>

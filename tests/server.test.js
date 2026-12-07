@@ -935,4 +935,69 @@ srow('S2')[scol('Date')]='2027-01-01';win('S1',-HR,HR);win('S6',-HR,HR);r=post({
 delete book.Stages;run('Object.keys(SHEET_MEMO_).forEach(function(k){delete SHEET_MEMO_[k];})');for(const k of Object.keys(cache))delete cache[k];
 r=post({action:'scan',token:t1,studentId:'7004',op:'board',clientId:'s18'});assert(r.success&&r.student.state==='boarded'&&!r.stage,'no Stages tab: scanning works as before');
 }
+
+// ==== Reception before the bus (the first supervisor) + temporary exit from the bus ====
+{
+run('SETUP_createStages')();run('Object.keys(SHEET_MEMO_).forEach(function(k){delete SHEET_MEMO_[k];})');for(const k of Object.keys(cache))delete cache[k];
+const SH2=book.Stages.rows[0],srow2=id=>book.Stages.rows.find(x=>x[0]===id),c2=n=>SH2.indexOf(n);
+const HR2=3600e3,mus2=ms=>new Date(ms+4*HR2).toISOString();
+function win2(id,a,b){const t=Date.now(),s0=mus2(t+a),e0=mus2(t+b),r=srow2(id);r[c2('Date')]=s0.slice(0,10);r[c2('From')]=s0.slice(11,16);r[c2('To')]=e0.slice(11,16);delete cache.stages_v2;}
+['S1','S2','S3','S4','S5','S6'].forEach(i=>win2(i,-30*HR2,-29*HR2));win2('S1',-HR2,HR2);
+book.Bus.rows.push(['7','ط7101','1','7101','أزرق','99990201',''],['8','ط7102','1','7102','أزرق','99990202',''],['9','ط7103','2','7103','أحمر','99990203',''],['9','ط7104','2','7104','أحمر','99990204',''],['10','ط7105','1','7105','أخضر','99990205','']);
+for(const k of Object.keys(cache))delete cache[k];
+const nScans=()=>book.Scans.rows.length;
+let r=post({action:'scan',token:t1,studentId:'7101',op:'board',clientId:'rc-c0'});assert(r.success&&r.student.state==='boarded','no reception supervisor yet: the bus door works exactly as before');
+r=post({action:'scan',token:t1,studentId:'7101',op:'undo'});assert(r.success,'(undo)');
+r=post({action:'roster',token:t1});assert(r.counterOn===false,'roster says the reception step is not in use yet');
+r=post({action:'createUser',token:T,username:'desk1',password:'d1-12345',fullName:'مشرف استلام 1',role:'supervisor',assignedBus:'1',permissions:['counter'],committees:[]});assert(r.success,'a reception supervisor (permission «counter», desk of bus 1) is created from the app');
+const td=post({action:'login',username:'desk1',password:'d1-12345'}).token;
+let n0=nScans();r=post({action:'scan',token:t1,studentId:'7102',op:'board',clientId:'rc-c1'});assert(!r.success&&r.code==='NO_COUNTER'&&/الاستلام/.test(r.error)&&nScans()===n0,'now the bus door refuses a student who did not pass reception (nothing written)');
+r=post({action:'roster',token:td});assert(r.success&&r.counterOn===true&&r.bus==='1'&&r.students.find(x=>x.id==='7102').counter===null,'the reception supervisor gets the list of his desk (bus 1), nobody received yet');
+r=post({action:'scan',token:td,studentId:'7102',op:'board'});assert(!r.success,'the reception supervisor cannot record a boarding');
+r=post({action:'counter',token:t1,studentId:'7102',op:'arrive',phone:'yes',passport:true});assert(!r.success,'a bus supervisor cannot record the reception step');
+r=post({action:'counter',token:td,studentId:'7102',op:'arrive',phone:'yes'});assert(!r.success&&r.code==='BAD_REQUEST'&&/جواز/.test(r.error),'the passport must be confirmed');
+r=post({action:'counter',token:td,studentId:'7102',op:'arrive',phone:'yes',passport:true,clientId:'rc-k1'});assert(r.success&&r.counter.phone===true&&/^\d\d:\d\d$/.test(r.counter.at)&&r.bus==='1','reception: arrived, phone received, passport handed');
+r=post({action:'counter',token:td,studentId:'7102',op:'arrive',phone:'yes',passport:true,clientId:'rc-k1'});assert(r.success&&r.repeated,'the same request sent twice is applied once');
+r=post({action:'counter',token:td,studentId:'7102',op:'arrive',phone:'no',passport:true});assert(!r.success&&r.code==='DUPLICATE'&&r.counter.phone===true,'reception twice is refused, and says what was recorded');
+r=post({action:'counter',token:td,studentId:'7103',op:'arrive',phone:'no',passport:true});assert(r.success&&r.counter.phone===false&&r.bus==='2','any student may come to any desk (bus 2 at desk 1): «no phone» kept');
+r=post({action:'lookup',token:td,q:'7103'});assert(r.success&&r.results[0].counter&&r.results[0].counter.phone===false,'search shows the reception record too');
+const before=post({action:'roster',token:t1}).boarded;
+r=post({action:'roster',token:t1});assert(r.students.find(x=>x.id==='7102').counter.phone===true,'the bus supervisor sees: arrived, phone received');
+r=post({action:'scan',token:t1,studentId:'7102',op:'board',clientId:'rc-c2'});assert(r.success&&r.student.state==='boarded','after reception, one scan boards him (no extra button)');
+r=post({action:'roster',token:t1});assert(r.boarded===before+1,'reception records never change the boarded count; only the boarding does');
+// override at the bus door
+n0=nScans();r=post({action:'scan',token:t2,studentId:'7104',op:'board',override:true,overrideReason:'أُبلغ القائد'});assert(!r.success&&r.code==='NO_COUNTER'&&nScans()===n0,'without the «override» permission the reason is not enough');
+post({action:'updateUserAccess',token:T,targetUsername:'sup2',permissions:['checkin','override'],committees:[]});
+const t2b=post({action:'login',username:'sup2',password:'p2-12345'}).token;
+r=post({action:'scan',token:t2b,studentId:'7104',op:'board'});assert(!r.success&&r.code==='NO_COUNTER','holding «override» is not automatic: he must choose to override');
+r=post({action:'scan',token:t2b,studentId:'7104',op:'board',override:true,overrideReason:'  '});assert(!r.success&&r.code==='NO_COUNTER','an override needs a reason');
+r=post({action:'scan',token:t2b,studentId:'7104',op:'board',override:true,overrideReason:'أُبلغ القائد',clientId:'rc-c3'});assert(r.success&&r.student.state==='boarded','override with a reason: boarded');
+{const H=book.Scans.rows[0],last=book.Scans.rows[book.Scans.rows.length-1];assert(String(last[H.indexOf('Notes')]).includes('تجاوز الاستلام: أُبلغ القائد'),'the override and its reason are written with the record');}
+// temporary exit
+r=post({action:'tempExit',token:t1,studentId:'7101',op:'out'});assert(!r.success&&r.code==='NOT_BOARDED','temporary exit only for a student on the bus');
+r=post({action:'tempExit',token:t1,studentId:'7104',op:'out'});assert(!r.success&&r.code==='OTHER_BUS','temporary exit only for his own bus');
+r=post({action:'tempExit',token:t1,studentId:'7102',op:'out',clientId:'rc-o1'});assert(r.success&&/^\d\d:\d\d$/.test(r.out),'temporary exit recorded with the time');
+r=post({action:'roster',token:t1});{const x=r.students.find(y=>y.id==='7102');assert(x.state==='boarded'&&/^\d\d:\d\d$/.test(x.out)&&r.boarded===before+1,'he stays counted on the bus, marked out since HH:MM');}
+r=post({action:'busStatus',token:t1,status:'departed'});assert(!r.success&&r.code==='STUDENT_OUT'&&/ط7102/.test(r.error),'«the bus is leaving» is refused while he is out (names him)');
+r=post({action:'leaderSummary',token:T});{const b1=r.perBus.find(p=>p.bus==='1');assert(b1.out===1&&b1.counter>=1&&r.alerts.some(a=>a.type==='temp_out'&&a.bus==='1'&&a.count===1),'the leader sees: bus 1, one student out for a moment');}
+r=post({action:'tempExit',token:t1,studentId:'7102',op:'back',clientId:'rc-o2'});assert(r.success&&r.out==='','return recorded');
+r=post({action:'roster',token:t1});assert(r.students.find(x=>x.id==='7102').out==='','back on the bus');
+r=post({action:'tempExit',token:t1,studentId:'7105',op:'back'});assert(r.success&&r.already,'a return without an exit changes nothing');
+// leaving with someone out: only «override» with a reason
+post({action:'tempExit',token:t2b,studentId:'7104',op:'out'});
+r=post({action:'busStatus',token:t2b,status:'departed'});assert(!r.success&&r.code==='STUDENT_OUT','bus 2: refused while 7104 is out');
+r=post({action:'busStatus',token:t2b,status:'departed',override:true,overrideReason:'سيلحق بباص آخر'});assert(r.success,'override with a reason lets the bus go, and it is audited');
+r=post({action:'busStatus',token:t1,status:'departed'});assert(r.success,'bus 1 (nobody out) leaves normally');
+// undo of a reception
+r=post({action:'counter',token:td,studentId:'7102',op:'undo'});assert(!r.success&&r.code==='ALREADY_BOARDED','a reception cannot be undone once the student is on the bus');
+r=post({action:'counter',token:td,studentId:'7103',op:'undo'});assert(r.success&&r.counter===null,'his own reception, within two minutes: undone');
+r=post({action:'counter',token:td,studentId:'7103',op:'undo'});assert(!r.success&&r.code==='NOTHING_TO_UNDO','nothing left to undo');
+// trips and departures do not need the reception step
+win2('S1',-30*HR2,-29*HR2);win2('S6',-HR2,HR2);
+r=post({action:'scan',token:t1,studentId:'7105',op:'board',clientId:'rc-c9'});assert(r.success&&r.student.state==='departed','a departure stage does not ask for the reception step');
+// switching the reception supervisor off brings back the old behaviour
+win2('S6',-30*HR2,-29*HR2);win2('S1',-HR2,HR2);
+r=post({action:'setUserActive',token:T,targetUsername:'desk1',active:false});assert(r.success,'the reception account is switched off from the app');
+r=post({action:'scan',token:t1,studentId:'7101',op:'board',clientId:'rc-c10'});assert(r.success,'no active reception supervisor: the bus door no longer asks for it');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

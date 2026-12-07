@@ -97,7 +97,7 @@ $('fgSend').onclick = async () => {
 $('showPw').onclick = () => { const p = $('password'); p.type = p.type === 'password' ? 'text' : 'password'; paint(); p.focus(); };
 paint();
 // One screen only (check-in) -> straight to it; otherwise the home menu of that person's screens.
-function destOf(p) { return (p.length === 1 && p[0] === 'checkin') ? 'supervisor.html' : (p.length === 1 && p[0] === 'gate') ? 'gate.html' : 'hub.html'; }
+function destOf(p) { return (p.length === 1 && (p[0] === 'checkin' || p[0] === 'counter')) ? 'supervisor.html' : (p.length === 1 && p[0] === 'gate') ? 'gate.html' : 'hub.html'; }
 // Already signed in (a tab that came back with Back, or a second visit): go on to the screens instead of showing the form.
 // If the session has really ended, the screen sends him back here and clears it, so this cannot loop.
 function resume() {
