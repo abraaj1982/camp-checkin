@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-07.3';
+const BUILD = '2026-12-08.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -488,7 +488,7 @@ function handleScan_(data) {
         // The bus door checks the reception step (phone received + passport handed). Only a holder of «override» may let him on, with a reason.
         if (needsCounter_(stage) && String(data.method || '') !== 'guardian' && !sc.counter[student.id] && !(cur && cur.state === 'boarded')) {
           const why = overrideOk_(user, data);
-          if (!why) return { success: false, code: 'NO_COUNTER', error: 'لم يمرّ على الاستلام قبل الباص', student: publicStudent_(student, cur, false) };
+          if (!why) return { success: false, code: 'NO_COUNTER', error: 'لم يمرّ على نقطة الاستلام', student: publicStudent_(student, cur, false) };
           overrideNote = 'تجاوز الاستلام: ' + why;
         }
         if (!stage || stage.dir === 'in') {

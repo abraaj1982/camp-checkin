@@ -563,26 +563,26 @@ function roundView() {
 /* ---------- reception before the bus (the first supervisor, MODE 'counter') and what the bus door adds:
    the reception marks, the refusal of a student who skipped reception (override by permission), the temporary exit and the return ---------- */
 const K = {
- ar: { deskRole: b => 'وضع الاستلام' + (b ? ' · طاولة باص ' + b : ''), arrived: 'وصلوا وسُلّموا الجواز', notArrived: n => 'لم يصلوا ' + n, allTab: 'الكل', notTab: 'لم يصلوا', doneTab: 'وصلوا', arrivedPill: t => 'وصل ' + t, notPill: 'لم يصل',
+ ar: { deskRole: b => 'نقطة الاستلام' + (b ? ' · باص ' + b : ''), arrived: 'وصلوا وسُلّموا الجواز', notArrived: n => 'لم يصلوا ' + n, allTab: 'الكل', notTab: 'لم يصلوا', doneTab: 'وصلوا', arrivedPill: t => 'وصل ' + t, notPill: 'لم يصل',
   phoneYes: 'استُلم الجهاز', phoneNo: 'بلا جهاز', passport: 'سُلّم جواز المخيم', confirm: 'تأكيد الوصول', needBoth: 'اختر حالة الجهاز، وأكّد تسليم الجواز.',
   otherDesk: b => 'طالب باص ' + b + '. يمكنك استلامه هنا، ثم وجّهه إلى باص ' + b + '.', already: (t, p) => 'تم استلامه الساعة ' + t + ' · ' + (p ? 'الجهاز ✓' : 'بلا جهاز'), goBus: b => 'اتجه إلى باص ' + b,
   cfmC: 'تم الاستلام', done: 'تم استلام', undoC: 'تراجع عن الاستلام', undoneC: 'أُلغي الاستلام', noneDone: 'لم يصل أحد بعد', allArrived: 'وصل الجميع',
-  mArr: 'وصل ✓', mPhone: 'الجهاز ✓', mNoPhone: 'بلا جهاز', mPass: 'الجواز ✓', mNo: 'لم يمرّ على الاستلام',
-  noCounter: 'لم يمرّ على الاستلام. أرسله إلى مشرف الاستلام أولًا.', noCounterName: n => n + ': لم يمرّ على الاستلام، لم يُسجَّل صعوده.',
+  mArr: 'وصل ✓', mPhone: 'الجهاز ✓', mNoPhone: 'بلا جهاز', mPass: 'الجواز ✓', mNo: 'لم يمرّ على نقطة الاستلام',
+  noCounter: 'لم يمرّ على نقطة الاستلام. أرسله إليها أولًا.', noCounterName: n => n + ': لم يمرّ على نقطة الاستلام، لم يُسجَّل صعوده.',
   ovTitle: 'تجاوز (بصلاحيتك)', ovGo: 'تجاوز وسجّل الصعود', ovReasons: ['أُبلغ القائد', 'استُلم جهازه ولم يُسجَّل', 'لا يحمل جهازًا', 'حالة خاصة'],
   tempOut: 'خروج مؤقت من الباص', tempBack: n => 'تأكيد رجوع ' + n, notHim: 'ليس هو (إلغاء)', outSince: (n, t) => n + ' خارج الباص منذ ' + t, outDone: n => 'خروج مؤقت: ' + n, backDone: n => 'رجع: ' + n,
   outTab: 'خارج', outPill: t => 'خارج ' + t, outNow: n => 'خارج مؤقتًا ' + n,
-  cantGo: names => 'لا يمكن الانطلاق. طالب خارج الباص: ' + names, ovDepReasons: ['عاد لولي أمره', 'سيلحق بباص آخر', 'أُبلغ القائد'], ovDepGo: 'تجاوز وانطلق', toCounter: 'وضع الاستلام', toBus: 'وضع الباص' },
- en: { deskRole: b => 'Reception mode' + (b ? ' · bus ' + b + ' desk' : ''), arrived: 'Arrived, passport handed', notArrived: n => n + ' not arrived', allTab: 'All', notTab: 'Not arrived', doneTab: 'Arrived', arrivedPill: t => 'Arrived ' + t, notPill: 'Not yet',
+  cantGo: names => 'لا يمكن الانطلاق. طالب خارج الباص: ' + names, ovDepReasons: ['عاد لولي أمره', 'سيلحق بباص آخر', 'أُبلغ القائد'], ovDepGo: 'تجاوز وانطلق', toCounter: 'نقطة الاستلام', toBus: 'وضع الباص' },
+ en: { deskRole: b => 'Reception point' + (b ? ' · bus ' + b : ''), arrived: 'Arrived, passport handed', notArrived: n => n + ' not arrived', allTab: 'All', notTab: 'Not arrived', doneTab: 'Arrived', arrivedPill: t => 'Arrived ' + t, notPill: 'Not yet',
   phoneYes: 'Phone received', phoneNo: 'No phone', passport: 'Camp passport handed', confirm: 'Confirm arrival', needBoth: 'Choose the phone status and confirm the passport.',
   otherDesk: b => 'Bus ' + b + ' student. You can receive him here, then send him to bus ' + b + '.', already: (t, p) => 'Received at ' + t + ' · ' + (p ? 'phone ✓' : 'no phone'), goBus: b => 'Go to bus ' + b,
   cfmC: 'Received', done: 'Received', undoC: 'Undo reception', undoneC: 'Reception undone', noneDone: 'Nobody has arrived yet', allArrived: 'Everyone has arrived',
-  mArr: 'Arrived ✓', mPhone: 'Phone ✓', mNoPhone: 'No phone', mPass: 'Passport ✓', mNo: 'Did not pass reception',
-  noCounter: 'Did not pass reception. Send him to the reception supervisor first.', noCounterName: n => n + ': did not pass reception, not boarded.',
+  mArr: 'Arrived ✓', mPhone: 'Phone ✓', mNoPhone: 'No phone', mPass: 'Passport ✓', mNo: 'Did not pass the reception point',
+  noCounter: 'Did not pass the reception point. Send him there first.', noCounterName: n => n + ': did not pass the reception point, not boarded.',
   ovTitle: 'Override (your permission)', ovGo: 'Override and board', ovReasons: ['Leader informed', 'Phone received, not recorded', 'Has no phone', 'Special case'],
   tempOut: 'Temporary exit from the bus', tempBack: n => 'Confirm ' + n + ' is back', notHim: 'Not him (cancel)', outSince: (n, t) => n + ' has been off the bus since ' + t, outDone: n => 'Temporary exit: ' + n, backDone: n => 'Back: ' + n,
   outTab: 'Out', outPill: t => 'Out ' + t, outNow: n => n + ' out for a moment',
-  cantGo: names => 'The bus cannot leave. Off the bus: ' + names, ovDepReasons: ['Went back to his guardian', 'Will take another bus', 'Leader informed'], ovDepGo: 'Override and leave', toCounter: 'Reception mode', toBus: 'Bus mode' }
+  cantGo: names => 'The bus cannot leave. Off the bus: ' + names, ovDepReasons: ['Went back to his guardian', 'Will take another bus', 'Leader informed'], ovDepGo: 'Override and leave', toCounter: 'Reception point', toBus: 'Bus mode' }
 };
 const LK = () => K[st.lang];
 const nowHM = () => new Date().toTimeString().slice(0, 5);
