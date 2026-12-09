@@ -429,8 +429,8 @@ async function photoOpen() {
   box.style.cssText = 'position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px';
   box.innerHTML = `<div style="position:relative;width:min(78vw,340px);aspect-ratio:4/5;border-radius:18px;overflow:hidden;border:3px solid #EBBA4E;background:#111"><video id="pcv" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video></div>
     <div id="pcmsg" style="color:#fff;font-size:14px;text-align:center;min-height:18px;max-width:340px">${esc(st.cur ? st.cur.name || '' : '')}</div>
-    <button class="btn" style="width:min(78vw,340px);min-height:60px;font-size:19px" onclick="photoShot()">${k.shot}</button>
-    <div style="display:flex;gap:10px;width:min(78vw,340px)"><button class="btn alt" style="flex:1" onclick="photoFlip()">${k.flip}</button><button class="btn alt" style="flex:1" onclick="photoClose()">${L().cancel}</button></div>`;
+    <button class="btn" style="width:min(78vw,340px);min-height:60px;font-size:19px;background:#EBBA4E;color:#2B1D14" onclick="photoShot()">📷 ${k.shot}</button>
+    <div style="display:flex;gap:10px;width:min(78vw,340px)"><button class="btn" style="flex:1;background:#3A2F2A;color:#fff;border:1px solid #8B7B70" onclick="photoFlip()">${k.flip}</button><button class="btn" style="flex:1;background:#3A2F2A;color:#fff;border:1px solid #8B7B70" onclick="photoClose()">${L().cancel}</button></div>`;
   document.body.appendChild(box);
   await photoStart();
 }
