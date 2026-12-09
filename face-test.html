@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تجربة التعرّف على الوجه — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+/* A LOCAL experiment page. Nothing here is sent anywhere: faces, descriptors and results stay in THIS browser (IndexedDB), and one button erases them. */
+.cam{position:relative;width:100%;max-width:520px;margin:0 auto;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam video{transform:scaleX(-1)}.cam canvas{transform:scaleX(-1)}
+.res{border-radius:16px;padding:14px;text-align:center;font-weight:800;font-size:20px;margin-top:10px}
+.res small{display:block;font-weight:600;font-size:13.5px;margin-top:4px}
+.res.g{background:#A8D285;color:#2B3A1C}.res.y{background:#F8E2BF;color:#372A25}.res.r{background:#FBE3E0;color:#B3261E;border:2px solid #B3261E}.res.n{background:var(--soft);color:var(--muted)}
+.shots{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.shots canvas{width:84px;height:84px;object-fit:cover;border-radius:12px;border:2px solid var(--line)}
+.ppl{display:flex;flex-direction:column;gap:6px;margin-top:8px}.ppl .p{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card)}
+.ppl .p canvas{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}table.t td,table.t th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:start}
+.sev{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:800}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1;min-width:140px}
+.lbl2{font-size:13px;color:var(--muted);font-weight:700;margin:10px 0 4px;display:block}
+.warn2{background:#FFF1D6;border:1px solid #EBBA4E;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.7}
+</style>
+<script src="ui.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+<header class="hdr"><div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div><div class="tools"><a class="tool" href="hub.html">الرئيسية</a></div></header>
+<section class="hero compact"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/binoculars-dark.png" alt=""></div><div><h1>تجربة التعرّف على الوجه</h1><p>على عشرة أشخاص بالغين فقط، قبل أي قرار</p></div></section>
+<main id="app" style="display:flex;flex-direction:column;gap:12px">
+
+<section class="card warn2" id="consent">
+  <b>قبل أن تبدأ</b>
+  <ul style="margin:6px 0 0;padding-inline-start:20px">
+    <li>هذه الصفحة <b>تجريبية ومحلية</b>: الوجوه والنتائج تُحفظ في هذا المتصفح فقط، ولا تُرسَل لأي خادم ولا لأي جهة.</li>
+    <li>للمشاركين <b>البالغين</b> الذين وافقوا بأنفسهم. <b>لا تُصوَّر أي طالب</b>.</li>
+    <li>زر «احذف كل البيانات» يمسح كل شيء من هذا الجهاز.</li>
+  </ul>
+  <button class="tick" id="okConsent" style="margin-top:10px" type="button"><span class="sq">✓</span><span style="flex:1">أؤكد أن كل مشارك بالغ ووافق على التجربة</span></button>
+</section>
+
+<section class="card" id="stCard"><div class="kl">حالة التحميل</div><div id="stTxt" class="muted" style="margin-top:6px">لم يبدأ بعد.</div></section>
+
+<section class="card" id="cardCam">
+  <div class="cam"><video id="v" autoplay muted playsinline></video><canvas id="ov"></canvas></div>
+  <div class="row2" style="margin-top:10px"><button class="btn" id="camBtn" disabled>تشغيل الكاميرا</button><button class="btn alt" id="flipBtn" disabled>تبديل الكاميرا</button></div>
+  <div class="row2">
+    <div><label class="lbl2" for="det">كاشف الوجه</label><select id="det"><option value="ssd">دقيق (أبطأ قليلًا)</option><option value="tiny">سريع (أقل دقة)</option></select></div>
+    <div><label class="lbl2" for="thr">حدّ المسافة: <b id="thrV">0.50</b> (أصغر = أدق وأصرم)</label><input type="range" id="thr" min="0.30" max="0.70" step="0.01" value="0.50"></div>
+  </div>
+</section>
+
+<section class="card" id="regCard">
+  <h2 class="h2" style="margin-bottom:6px">١ تسجيل شخص (٣ صور)</h2>
+  <label class="lbl2" for="pname">الاسم</label><input id="pname" type="text" maxlength="40" placeholder="مثال: أحمد (موظف)" autocomplete="off">
+  <div class="row2" style="margin-top:10px"><button class="btn" id="capBtn" disabled>التقاط صورة (<span id="capN">0</span>/3)</button><button class="btn alt" id="clrShots" disabled>مسح الصور</button></div>
+  <div class="shots" id="shots"></div>
+  <div class="muted" style="font-size:13px;margin-top:6px">تُرفض الصورة التي لا يظهر فيها وجه، أو يظهر فيها أكثر من وجه. غيّر الوضعية قليلًا بين الصور.</div>
+  <button class="btn g" id="saveP" style="margin-top:10px;background:#A8D285;color:#2B3A1C" disabled>حفظ الشخص</button>
+  <div id="regMsg" style="margin-top:8px"></div>
+  <div class="ppl" id="ppl"></div>
+</section>
+
+<section class="card" id="matchCard">
+  <h2 class="h2" style="margin-bottom:6px">٢ التجربة الحيّة</h2>
+  <div class="res n" id="res">وجّه الكاميرا إلى وجه</div>
+  <div class="row2">
+    <div><label class="lbl2" for="who">من الشخص أمام الكاميرا فعلًا؟</label><select id="who"></select></div>
+    <div><label class="lbl2" for="cond">الحالة</label><select id="cond"><option>عادي</option><option>إضاءة قوية / شمس</option><option>ظل أو إضاءة خافتة</option><option>غطاء رأس</option><option>نظارة</option><option>كمامة</option><option>من بعيد</option><option>حركة</option><option>صورة على جوال</option></select></div>
+  </div>
+  <button class="btn" id="logBtn" style="margin-top:10px" disabled>سجّل هذه النتيجة</button>
+</section>
+
+<section class="card" id="sumCard">
+  <h2 class="h2" style="margin-bottom:6px">٣ النتائج</h2>
+  <div id="sum" class="muted">لا نتائج بعد.</div>
+  <div class="row2" style="margin-top:10px"><button class="btn alt" id="copyBtn">نسخ النتائج</button><button class="btn alt" id="delBtn" style="border-color:#B3261E;color:#B3261E">احذف كل البيانات</button></div>
+  <div id="delMsg" style="margin-top:8px"></div>
+</section>
+</main>
+</div>
+
+<script src="lib/face/face-api.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MODELS = 'lib/face';
+const st = { loaded: false, stream: null, facing: 'user', shots: [], people: [], log: [], last: null, loop: null, busy: false };
+
+/* ---------- local storage (IndexedDB): people (name + descriptors + one small photo) and the result log ---------- */
+let dbp = null;
+function db() { if (dbp) return dbp; dbp = new Promise((res, rej) => { const r = indexedDB.open('mk_face_test', 1); r.onupgradeneeded = () => { r.result.createObjectStore('people', { keyPath: 'id' }); r.result.createObjectStore('log', { autoIncrement: true }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return dbp; }
+const tx = (store, mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction(store, mode), s = t.objectStore(store), r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }));
+const allOf = store => db().then(d => new Promise((res, rej) => { const r = d.transaction(store).objectStore(store).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const clearAll = () => db().then(d => new Promise((res, rej) => { const t = d.transaction(['people', 'log'], 'readwrite'); t.objectStore('people').clear(); t.objectStore('log').clear(); t.oncomplete = res; t.onerror = () => rej(t.error); }));
+
+/* ---------- models ---------- */
+async function loadModels() {
+  $('stTxt').textContent = 'جارٍ تحميل النماذج (نحو ١٤ ميغابايت، مرة واحدة)…';
+  try {
+    await faceapi.nets.ssdMobilenetv1.loadFromUri(MODELS); await faceapi.nets.tinyFaceDetector.loadFromUri(MODELS);
+    await faceapi.nets.faceLandmark68Net.loadFromUri(MODELS); await faceapi.nets.faceRecognitionNet.loadFromUri(MODELS);
+    st.loaded = true; $('stTxt').innerHTML = '<span class="pill ok">النماذج جاهزة</span> تعمل داخل المتصفح بلا إنترنت بعد التحميل.';
+    $('camBtn').disabled = false;
+  } catch (e) { $('stTxt').innerHTML = '<span class="pill bad">تعذّر تحميل النماذج</span> ' + esc(e.message || e); }
+}
+const detOpts = () => $('det').value === 'tiny' ? new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }) : new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
+const detect = el => faceapi.detectAllFaces(el, detOpts()).withFaceLandmarks().withFaceDescriptors();
+
+/* ---------- camera ---------- */
+async function startCam() {
+  if (!st.consent) { $('stTxt').innerHTML = '<span class="pill bad">أكّد موافقة المشاركين أولًا</span>'; return; }
+  stopCam();
+  try {
+    st.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: st.facing, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    $('v').srcObject = st.stream; await $('v').play();
+    $('camBtn').textContent = 'إيقاف الكاميرا'; $('flipBtn').disabled = false; $('capBtn').disabled = false; $('v').style.transform = st.facing === 'user' ? 'scaleX(-1)' : 'none'; $('ov').style.transform = $('v').style.transform;
+    loopMatch();
+  } catch (e) { $('stTxt').innerHTML = '<span class="pill bad">لم تعمل الكاميرا</span> يلزم HTTPS وإذن الكاميرا. ' + esc(e.name || ''); }
+}
+function stopCam() { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); st.stream = null; clearTimeout(st.loop); $('camBtn').textContent = 'تشغيل الكاميرا'; $('flipBtn').disabled = true; $('capBtn').disabled = true; const c = $('ov'); c.getContext('2d').clearRect(0, 0, c.width, c.height); }
+
+/* ---------- registration: ~3 photos, one face each ---------- */
+async function capture() {
+  if (st.busy || !st.stream || st.shots.length >= 3) return; st.busy = true;
+  const v = $('v'); $('regMsg').innerHTML = '<span class="muted">جارٍ الفحص…</span>';
+  try {
+    const found = await detect(v);
+    if (found.length === 0) $('regMsg').innerHTML = '<div class="banner bad">لا يظهر وجه في الصورة. اقترب، وأضئ الوجه، وأعد المحاولة.</div>';
+    else if (found.length > 1) $('regMsg').innerHTML = '<div class="banner bad">يظهر أكثر من وجه. ليظهر شخص واحد فقط.</div>';
+    else {
+      const d = found[0], box = d.detection.box, c = document.createElement('canvas'); const pad = box.width * 0.25, sx = Math.max(0, box.x - pad), sy = Math.max(0, box.y - pad), sw = Math.min(v.videoWidth - sx, box.width + pad * 2), sh = Math.min(v.videoHeight - sy, box.height + pad * 2);
+      c.width = 96; c.height = 96; c.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, 96, 96);
+      st.shots.push({ desc: Array.from(d.descriptor), thumb: c.toDataURL('image/jpeg', 0.7), score: Math.round(d.detection.score * 100) / 100 }); renderShots();
+      $('regMsg').innerHTML = '<div class="banner ok">تم التقاط صورة سليمة (' + st.shots.length + '/3).</div>';
+    }
+  } catch (e) { $('regMsg').innerHTML = '<div class="banner bad">خطأ: ' + esc(e.message || e) + '</div>'; }
+  st.busy = false;
+}
+function renderShots() {
+  const box = $('shots'); box.innerHTML = ''; st.shots.forEach(s => { const i = new Image(); i.src = s.thumb; i.style.cssText = 'width:84px;height:84px;object-fit:cover;border-radius:12px;border:2px solid #A8D285'; box.appendChild(i); });
+  $('capN').textContent = st.shots.length; $('clrShots').disabled = !st.shots.length; $('saveP').disabled = st.shots.length < 3 || !$('pname').value.trim(); $('capBtn').disabled = !st.stream || st.shots.length >= 3;
+}
+async function savePerson() {
+  const name = $('pname').value.trim(); if (!name || st.shots.length < 3) return;
+  const p = { id: 'p' + Date.now(), name: name, descs: st.shots.map(s => s.desc), thumb: st.shots[0].thumb, at: new Date().toISOString() };
+  await tx('people', 'readwrite', s => s.put(p)); st.shots = []; $('pname').value = ''; renderShots();
+  $('regMsg').innerHTML = '<div class="banner ok" style="font-size:18px;font-weight:800;text-align:center">تم تسجيل «' + esc(name) + '»</div>'; await refreshPeople();
+}
+async function refreshPeople() {
+  st.people = await allOf('people'); const box = $('ppl'); box.innerHTML = '';
+  st.people.forEach(p => { const d = document.createElement('div'); d.className = 'p'; const i = new Image(); i.src = p.thumb; i.style.cssText = 'width:44px;height:44px;border-radius:10px;object-fit:cover'; const t = document.createElement('span'); t.style.flex = '1'; t.textContent = p.name; const b = document.createElement('button'); b.className = 'chip'; b.textContent = 'حذف'; b.onclick = async () => { await tx('people', 'readwrite', s => s.delete(p.id)); refreshPeople(); }; d.append(i, t, b); box.appendChild(d); });
+  $('who').innerHTML = '<option value="">غير مسجَّل (شخص غريب)</option>' + st.people.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  $('ppl').insertAdjacentHTML('beforeend', st.people.length ? '' : '<div class="muted">لم يُسجَّل أحد بعد.</div>');
+}
+
+/* ---------- live matching ---------- */
+function bestOf(desc) {
+  let best = { id: '', name: '', dist: 9, second: 9 }; const per = {};
+  st.people.forEach(p => { let m = 9; p.descs.forEach(d => { const x = faceapi.euclideanDistance(desc, d); if (x < m) m = x; }); per[p.id] = m; });
+  const rows = st.people.map(p => ({ p: p, d: per[p.id] })).sort((a, b) => a.d - b.d);
+  if (rows.length) { best = { id: rows[0].p.id, name: rows[0].p.name, dist: rows[0].d, second: rows[1] ? rows[1].d : 9 }; }
+  return best;
+}
+const THR = () => Number($('thr').value);
+// green: a clear match (distance under the limit AND clearly better than the second person); yellow: close to the limit or a near tie; red: no match.
+function verdict(b) {
+  const t = THR();
+  if (!st.people.length || b.dist > t + 0.08) return 'r';
+  if (b.dist <= t && b.second - b.dist >= 0.06 && b.dist <= t - 0.05) return 'g';
+  if (b.dist <= t + 0.08) return 'y';
+  return 'r';
+}
+function paintRes(faces) {
+  const r = $('res'); st.last = null; $('logBtn').disabled = true;
+  if (!faces.length) { r.className = 'res n'; r.innerHTML = 'لا يظهر وجه'; return; }
+  if (faces.length > 1) { r.className = 'res y'; r.innerHTML = 'يظهر أكثر من وجه<small>ليبقَ شخص واحد أمام الكاميرا</small>'; return; }
+  const b = bestOf(faces[0].descriptor), v = verdict(b);
+  st.last = { best: b, v: v };
+  const nm = esc(b.name || '—');
+  if (v === 'g') { r.className = 'res g'; r.innerHTML = nm + '<small>تطابق واثق · المسافة ' + b.dist.toFixed(3) + '</small>'; }
+  else if (v === 'y') { r.className = 'res y'; r.innerHTML = 'غير متأكد (' + nm + '؟)<small>امسح الباركود · المسافة ' + b.dist.toFixed(3) + '</small>'; }
+  else { r.className = 'res r'; r.innerHTML = 'لا تطابق<small>غير مسجَّل · أقرب مسافة ' + (b.dist < 9 ? b.dist.toFixed(3) : '—') + '</small>'; }
+  $('logBtn').disabled = false;
+}
+async function loopMatch() {
+  clearTimeout(st.loop); if (!st.stream) return;
+  const v = $('v'), c = $('ov');
+  if (!st.busy && v.videoWidth) {
+    try {
+      const faces = await detect(v); c.width = v.videoWidth; c.height = v.videoHeight; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+      faces.forEach(f => { const b = f.detection.box; g.strokeStyle = '#EBBA4E'; g.lineWidth = 4; g.strokeRect(b.x, b.y, b.width, b.height); });
+      paintRes(faces);
+    } catch (e) { /* skip a frame */ }
+  }
+  st.loop = setTimeout(loopMatch, 350);
+}
+
+/* ---------- results log + summary (the distance is kept, so the summary can be recomputed at any limit) ---------- */
+async function logResult() {
+  if (!st.last) return; const who = $('who').value, w = st.people.find(p => p.id === who);
+  const rec = { at: new Date().toISOString(), truth: who, truthName: w ? w.name : '', best: st.last.best.id, bestName: st.last.best.name, dist: Math.round(st.last.best.dist * 1000) / 1000, second: Math.round(Math.min(st.last.best.second, 9) * 1000) / 1000, cond: $('cond').value, det: $('det').value, thr: THR(), v: st.last.v };
+  await tx('log', 'readwrite', s => s.add(rec)); await renderSum();
+}
+// Outcome at the CURRENT limit: a registered person → «correct» (green, himself), «second look» (yellow), «missed» (red) or «WRONG PERSON» (green but someone else: the dangerous one).
+// A stranger → «rejected» (red) or «let in» (green/yellow at a wrong name).
+function outcome(r) {
+  const t = THR(), v = verdict({ dist: r.dist, second: r.second, id: r.best });
+  if (r.truth) { if (v === 'g') return r.best === r.truth ? 'ok' : 'wrong'; if (v === 'y') return 'yellow'; return 'miss'; }
+  return v === 'g' ? 'letin' : v === 'y' ? 'yellowstranger' : 'rejected';
+}
+async function renderSum() {
+  st.log = await allOf('log'); const box = $('sum');
+  if (!st.log.length) { box.innerHTML = 'لا نتائج بعد.'; return; }
+  const groups = {}; st.log.forEach(r => { (groups[r.cond] = groups[r.cond] || []).push(r); }); const tot = { ok: 0, wrong: 0, yellow: 0, miss: 0, letin: 0, yellowstranger: 0, rejected: 0 };
+  const rows = Object.keys(groups).map(k => { const c = { ok: 0, wrong: 0, yellow: 0, miss: 0, letin: 0, yellowstranger: 0, rejected: 0 }; groups[k].forEach(r => { const o = outcome(r); c[o]++; tot[o]++; }); return `<tr><td>${esc(k)}</td><td>${groups[k].length}</td><td>${c.ok}</td><td>${c.yellow}</td><td>${c.miss}</td><td style="color:#B3261E;font-weight:800">${c.wrong + c.letin}</td></tr>`; }).join('');
+  const reg = tot.ok + tot.wrong + tot.yellow + tot.miss;
+  box.innerHTML = `<div class="muted" style="font-size:13px;margin-bottom:6px">الحدّ الحالي ${THR().toFixed(2)} (غيّره من الشريط فتُعاد الحسابات على النتائج المسجَّلة نفسها).</div>
+  <div style="overflow-x:auto"><table class="t"><tr><th>الحالة</th><th>عدد</th><th>صحيح</th><th>غير متأكد</th><th>لم يتعرّف</th><th>خطأ خطير</th></tr>${rows}</table></div>
+  <div style="margin-top:10px;line-height:1.9">• <b>${tot.ok}</b> من ${reg} مسجَّلين عُرفوا بثقة وبشكل صحيح${reg ? ' (' + Math.round(tot.ok / reg * 100) + '٪)' : ''}<br>• <b style="color:#B3261E">${tot.wrong}</b> أخضر لكن بشخص خاطئ، و<b style="color:#B3261E">${tot.letin}</b> غريب دخل بالأخضر: هذان الخطأن يجب أن يكونا صفرًا<br>• ${tot.yellow + tot.yellowstranger} أصفر، ${tot.rejected} غريب رُفض بشكل صحيح</div>`;
+}
+async function copyResults() {
+  const lines = ['الحدّ ' + THR().toFixed(2), 'الشخص الحقيقي | الأقرب | المسافة | الثاني | الحالة | الكاشف | النتيجة'];
+  st.log.forEach(r => lines.push([r.truthName || 'غريب', r.bestName || '-', r.dist, r.second, r.cond, r.det, outcome(r)].join(' | ')));
+  try { await navigator.clipboard.writeText(lines.join('\n')); $('delMsg').innerHTML = '<div class="banner ok">نُسخت النتائج.</div>'; } catch (e) { $('delMsg').innerHTML = '<div class="banner warn">تعذّر النسخ. انسخ الجدول يدويًا.</div>'; }
+}
+async function deleteAll() {
+  if (!confirm('حذف كل الوجوه والنتائج من هذا الجهاز؟')) return;
+  await clearAll(); st.shots = []; st.people = []; st.log = []; renderShots(); await refreshPeople(); await renderSum(); $('delMsg').innerHTML = '<div class="banner ok">حُذفت كل البيانات من هذا الجهاز.</div>';
+}
+
+/* ---------- wiring ---------- */
+st.consent = false; $('okConsent').onclick = () => { st.consent = !st.consent; $('okConsent').classList.toggle('on', st.consent); };
+$('camBtn').onclick = () => st.stream ? stopCam() : startCam();
+$('flipBtn').onclick = () => { st.facing = st.facing === 'user' ? 'environment' : 'user'; startCam(); };
+$('capBtn').onclick = capture; $('clrShots').onclick = () => { st.shots = []; renderShots(); $('regMsg').innerHTML = ''; };
+$('pname').addEventListener('input', renderShots); $('saveP').onclick = savePerson;
+$('thr').addEventListener('input', () => { $('thrV').textContent = Number($('thr').value).toFixed(2); renderSum(); });
+$('logBtn').onclick = logResult; $('copyBtn').onclick = copyResults; $('delBtn').onclick = deleteAll;
+refreshPeople().then(renderSum); loadModels();
+</script>
+</body></html>

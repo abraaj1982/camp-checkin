@@ -218,3 +218,6 @@ HTML5 + CSS3 + JavaScript (بلا أطر) · Google Apps Script · Google Sheets
 
 ## 📄 الترخيص
 جميع الحقوق محفوظة © 2026.
+
+## Face-recognition experiment (not part of the camp flow)
+`face-test.html` is a LOCAL test page (adults only, with their consent): it registers about ten people, then shows green / yellow / red matches and logs the result per condition (light, cap, glasses, mask, strangers). Faces and results stay in the browser (IndexedDB), nothing is sent anywhere, and one button deletes them. It uses the maintained fork of face-api.js (`lib/face/`, MIT) with its models; it is not linked from the hub and is never used for students.
