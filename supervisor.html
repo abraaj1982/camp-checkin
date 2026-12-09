@@ -94,7 +94,7 @@ async function api(payload) {
 }
 const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
 let queue = store.get('queue', []);
-const saveQueue = () => store.set('queue', queue);
+const saveQueue = () => { try { localStorage.setItem(NS + 'queue', JSON.stringify(queue)); } catch (e) { try { localStorage.setItem(NS + 'queue', JSON.stringify(queue.filter(op => op.kind !== 'photo'))); } catch (e2) {} } }; // phone storage full: the records are kept, only waiting photos are not
 const RETRY_MS = [5000, 15000, 30000, 60000];
 // Next record to send: the first one that is not waiting for a retry, and never ahead of an earlier record of the SAME student
 // (a board and its undo must reach the server in the order they were made).
@@ -131,6 +131,7 @@ function applyServerResult(op, r) {
   if (!r) return;
   if (op.kind === 'counter' && !r.success && r.code !== 'DUPLICATE' && r.code !== 'NOTHING_TO_UNDO') { st.banner = { cls: 'bad', msg: r.error || L().error || '' }; feedback('bad'); return; }
   if (op.kind === 'temp' && !r.success) { st.banner = { cls: 'bad', msg: r.error || '' }; return; }
+  if (op.kind === 'photo' && !r.success) { st.banner = { cls: 'bad', msg: LK().photoFail + (r.error ? ' (' + r.error + ')' : '') }; return; }
   if (op.kind === 'scan' && op.body.op === 'board') {
     const who = rosterFind(op.body.studentId), nm = who ? who.name : op.body.studentId;
     if (!r.success && ['NOT_IN_STAGE', 'NO_STAGE', 'STAGE_ENDED'].indexOf(r.code) !== -1) { // refused by the stage rules: undo what the screen showed, and say why
@@ -161,6 +162,7 @@ function rosterFind(id) { return st.roster && st.roster.students.find(s => s.id 
 // (boarded ⏳ / undone), otherwise a refresh makes students he already recorded look "not boarded" and he records them again.
 function withQueue(r) {
   queue.forEach(op => {
+    if (op.kind === 'photo') { const s = r.students.find(x => x.id === String(op.body.studentId)); const sid = String(op.body.studentId); if (s) s.hasPhoto = true; if (!PH.map[sid]) PH.map[sid] = op.body.image; return; }
     if (op.kind === 'counter' || op.kind === 'temp') {
       const s = r.students.find(x => x.id === String(op.body.studentId)); if (!s) return;
       if (op.kind === 'counter') s.counter = op.body.op === 'arrive' ? { phone: op.body.phone === 'yes', at: op.at || '', pending: true } : null;
@@ -182,7 +184,7 @@ async function refreshRoster(silent) {
     const r = await api(body);
     if (r.success && r.buses) st.buses = r.buses;
     if (r.success && r.needBus) { st.roster = null; st.loadErr = ''; paintHero(); }
-    else if (r.success) { st.roster = withQueue(r); store.set('roster', st.roster); if (r.bus) { if (!canPick) me.bus = r.bus; paintHero(); } }
+    else if (r.success) { phEpoch(r.photoEpoch); st.roster = withQueue(r); store.set('roster', st.roster); if (r.bus) { if (!canPick) me.bus = r.bus; paintHero(); } if (MODE === 'bus') prefetchPhotos(); }
     else if (r.code && AUTH_ERR.test(r.code)) { endSession(r.code); }
     else { st.loadErr = r.error || 'تعذّر تحميل القائمة'; render(); }
   } catch (e) { /* offline: keep cached roster */ }
@@ -209,6 +211,8 @@ async function identify(idOrObj) {
     }
     catch (e) { st.cur = blindTrip(id); }
   } else st.cur = blindTrip(id);
+  st.cPhoto = ''; st.cNoPhoto = false;
+  if (st.cur && st.cur.id && !photoOf(st.cur.id) && (st.cur.hasPhoto || (MODE === 'bus' && st.cur.mine && st.cur.counter))) fetchPhotos([st.cur.id]);
   if (MODE === 'bus' && cardRefused(st.cur) && !(st.cur && st.cur.mine && st.cur.state === 'boarded')) feedback('bad'); // the success "ting" plays when the boarding is recorded (board), not when the card appears
   render();
 }
@@ -225,7 +229,7 @@ function board(auto, ovr) {
     if (!(stg && stg.anyBus)) return;
     enqueue('scan', { action: 'scan', op: 'board', studentId: c.id, method: st.method, stageId: stg ? stg.id : undefined }, { optState: optState });
     feedback('ok');
-    showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: c.photo, mode: auto ? 'banner' : 'popup' });
+    showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: photoOf(c.id) || c.photo, mode: auto ? 'banner' : 'popup' });
     st.last = { id: c.id, name: c.name || c.id, canUndo: true, at: Date.now() }; st.cur = null; st.q = ''; st.remote = [];
     return render();
   }
@@ -233,7 +237,7 @@ function board(auto, ovr) {
   s.state = optState; s.stagesDone = (s.stagesDone || []).concat(stg ? [stg.id] : []); s.at = new Date().toTimeString().slice(0, 5); s.pending = true; store.set('roster', st.roster);
   enqueue('scan', Object.assign({ action: 'scan', op: 'board', studentId: c.id, method: st.method, stageId: stg ? stg.id : undefined }, ovr ? { override: true, overrideReason: ovr } : {}), { optState: optState });
   feedback('ok');
-  showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: c.photo, mode: auto ? 'banner' : 'popup' });
+  showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: photoOf(c.id) || c.photo, mode: auto ? 'banner' : 'popup' });
   st.last = { id: c.id, name: c.name, canUndo: true, at: Date.now() }; st.cur = null; st.q = ''; st.remote = [];
   render();
 }
@@ -255,7 +259,7 @@ function showConfirm(o) {
   const colors = `background:var(--${tone}bg);color:var(--${tone});border:2px solid var(--${tone})`;
   if (o.mode === 'popup') {
     e.innerHTML = `<div style="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:20px" onclick="hideConfirm()"><div style="width:100%;max-width:420px;background:var(--card);color:var(--ink);border-radius:26px;padding:24px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)" onclick="event.stopPropagation()">
-      <div style="width:84px;height:84px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;font-size:44px;font-weight:800;overflow:hidden;${colors}">${pic}</div>
+      <div style="width:${o.photo ? '120px;height:150px;border-radius:18px' : '84px;height:84px;border-radius:50%'};margin:0 auto 12px;display:grid;place-items:center;font-size:44px;font-weight:800;overflow:hidden;${colors}">${pic}</div>
       <div style="font-size:14px;color:var(--${tone});font-weight:700">${head}</div>
       <div style="font-size:26px;font-weight:800;line-height:1.3;margin:6px 0 4px">${esc(o.name)}</div>
       <div class="muted" style="font-size:14px">${esc(o.sub || '')}</div>${o.reason ? `<div class="banner bad" style="margin-top:10px">${esc(o.reason)}</div>` : ''}
@@ -263,9 +267,9 @@ function showConfirm(o) {
     if (ok) cfmTimer = setTimeout(hideConfirm, 4000);
   } else {
     e.innerHTML = `<div style="position:fixed;top:10px;inset-inline:10px;z-index:60;max-width:520px;margin:0 auto;${colors};border-radius:20px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35)" onclick="hideConfirm()">
-      <div style="display:flex;gap:12px;align-items:center"><div style="width:56px;height:56px;border-radius:16px;flex:none;display:grid;place-items:center;font-size:30px;font-weight:800;overflow:hidden;background:var(--card);color:var(--${tone})">${pic}</div>
+      <div style="display:flex;gap:12px;align-items:center"><div style="width:${o.photo ? '84px;height:104px' : '56px;height:56px'};border-radius:16px;flex:none;display:grid;place-items:center;font-size:30px;font-weight:800;overflow:hidden;background:var(--card);color:var(--${tone})">${pic}</div>
       <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:700">${head}</div><div style="font-size:21px;font-weight:800;line-height:1.25">${esc(o.name)}</div><div style="font-size:12.5px;opacity:.9">${esc(o.reason || o.sub || '')}</div></div></div>${undoBtn}</div>`;
-    cfmTimer = setTimeout(hideConfirm, ok ? 2600 : 6000);
+    cfmTimer = setTimeout(hideConfirm, ok ? (o.photo ? 4000 : 2600) : 6000);
   }
 }
 /* ---------- feedback: a short high beep + buzz when accepted, a low double beep + long buzz when refused ---------- */
@@ -343,7 +347,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-ltab]'); if (!b) return;
   st.listTab = b.dataset.ltab; render();
 });
-function resetCur() { st.cur = null; st.banner = null; st.q = ''; st.remote = []; render(); }
+function resetCur() { st.cur = null; st.banner = null; st.q = ''; st.remote = []; st.cPhoto = ''; st.cNoPhoto = false; render(); }
 window.__onScanText = identify; // used by tests
 // A QR scan IS the check-in: the student is recorded at once (if the stage accepts him) and the camera stays on for the next one.
 // The same code is ignored while it stays in front of the camera (re-read only after it has left the view for 3 s); a refusal shows its reason and a low beep.
@@ -386,6 +390,73 @@ async function startCam() {
   }
 }
 async function stopCam() { try { if (scanner) { await scanner.stop(); scanner.clear(); } } catch (e) {} scanner = null; st.cam = false; st.torch = false; render(); }
+
+/* ---------- student photos: taken at the reception point, seen by the bus supervisor (a human check, no face recognition) ----------
+   Kept in memory; on a bus phone also on the phone (only his bus), and dropped when the administration deletes all photos (epoch). */
+let PH = { epoch: '', map: {} };
+if (MODE === 'bus') { const s0 = store.get('photos', null); if (s0 && s0.map) PH = s0; }
+const phSave = () => { if (MODE === 'bus') store.set('photos', PH); };
+const photoOf = id => (id && PH.map[String(id)]) || '';
+function phEpoch(e) { if (e === undefined) return; e = String(e || ''); if (e !== PH.epoch) { PH = { epoch: e, map: {} }; phSave(); } }
+const phTried = {};
+async function fetchPhotos(ids) {
+  const now = Date.now(); ids = ids.map(String).filter(id => !PH.map[id] && !(phTried[id] > now - 60000));
+  if (!ids.length || !navigator.onLine) return;
+  let got = false;
+  for (let i = 0; i < ids.length; i += 15) {
+    const part = ids.slice(i, i + 15); part.forEach(id => { phTried[id] = now; });
+    try { const r = await api({ action: 'photoGet', ids: part }); if (!r || !r.success) break; phEpoch(r.epoch); Object.keys(r.photos || {}).forEach(id => { PH.map[id] = r.photos[id]; got = true; }); } catch (e) { break; }
+  }
+  if (got) { phSave(); softRender(); }
+}
+let prefetching = false;
+async function prefetchPhotos() { // his bus only; those not on the bus yet first
+  if (prefetching || !st.roster) return; prefetching = true;
+  try { const s = st.roster.students.filter(x => x.hasPhoto && !PH.map[x.id]); await fetchPhotos(s.filter(x => x.state !== 'boarded').concat(s.filter(x => x.state === 'boarded')).map(x => x.id)); } finally { prefetching = false; }
+}
+function softRender() { const a = document.activeElement; if (a && a.id === 'q') { const e = $('qres'); if (e) e.innerHTML = resList(); } else render(); } // never steal the search box while he types
+function savePhoto(id, img) {
+  PH.map[String(id)] = img; const s = rosterFind(id); if (s) { s.hasPhoto = true; store.set('roster', st.roster); }
+  enqueue('photo', { action: 'photoSave', studentId: String(id), image: img });
+}
+// The camera for the photo: a full-screen layer outside the page (the page re-draws itself; the video must not be lost).
+let pcStream = null, pcFacing = 'environment';
+async function photoOpen() {
+  if (st.cam) await stopCam(); // the QR camera and the photo camera cannot run together
+  photoClose();
+  const k = LK(), box = document.createElement('div'); box.id = 'pcam';
+  box.style.cssText = 'position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px';
+  box.innerHTML = `<div style="position:relative;width:min(78vw,340px);aspect-ratio:4/5;border-radius:18px;overflow:hidden;border:3px solid #EBBA4E;background:#111"><video id="pcv" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video></div>
+    <div id="pcmsg" style="color:#fff;font-size:14px;text-align:center;min-height:18px;max-width:340px">${esc(st.cur ? st.cur.name || '' : '')}</div>
+    <button class="btn" style="width:min(78vw,340px);min-height:60px;font-size:19px" onclick="photoShot()">${k.shot}</button>
+    <div style="display:flex;gap:10px;width:min(78vw,340px)"><button class="btn alt" style="flex:1" onclick="photoFlip()">${k.flip}</button><button class="btn alt" style="flex:1" onclick="photoClose()">${L().cancel}</button></div>`;
+  document.body.appendChild(box);
+  await photoStart();
+}
+async function photoStart() {
+  photoStopStream();
+  try {
+    pcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: pcFacing, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    const v = $('pcv'); if (!v) return photoStopStream(); v.srcObject = pcStream; v.style.transform = pcFacing === 'user' ? 'scaleX(-1)' : '';
+  } catch (e) { const m = $('pcmsg'); if (m) m.textContent = /NotAllowed|Permission|denied/i.test(String(e && (e.name + ' ' + e.message))) ? L().camDenied : L().noCam; }
+}
+function photoStopStream() { if (pcStream) { pcStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); pcStream = null; } }
+function photoFlip() { pcFacing = pcFacing === 'environment' ? 'user' : 'environment'; photoStart(); }
+function photoClose() { photoStopStream(); const b = $('pcam'); if (b) b.remove(); }
+// A small portrait (240 x 300, the middle of the picture), JPEG about 15-30 KB: light for the sheet and for the bus phones.
+function photoShot() {
+  const v = $('pcv'), k = LK(); if (!v || !v.videoWidth) return;
+  const W = 240, H = 300, vw = v.videoWidth, vh = v.videoHeight; let sw = vw, sh = vw * H / W; if (sh > vh) { sh = vh; sw = vh * W / H; }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  cv.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
+  let q = 0.72, d = cv.toDataURL('image/jpeg', q); while (d.length > 30000 && q > 0.35) { q -= 0.1; d = cv.toDataURL('image/jpeg', q); }
+  photoClose();
+  const c = st.cur;
+  if (!/^data:image\/jpeg;base64,/.test(d) || d.length > 44000 || !c) { st.banner = { cls: 'bad', msg: k.photoBad }; return render(); }
+  if (c.counter) { savePhoto(c.id, d); st.banner = { cls: 'ok', msg: k.photoSaved(c.name || c.id) }; } // already received: the photo is saved at once
+  else { st.cPhoto = d; st.cNoPhoto = false; }
+  render();
+}
 
 /* ---------- trip status + location ---------- */
 let watchId = null, lastPost = 0, lastPos = null, wake = null;
@@ -510,6 +581,7 @@ function render() {
   ${MODE === 'counter' ? '' : stageCard()}
   ${countCard(c, left, l)}
   ${card}
+  ${MODE === 'bus' ? waitGrid() : ''}
   
   <section class="card"><div class="kl" style="margin-bottom:8px">${l.how}</div><div class="methods" style="grid-template-columns:repeat(3,1fr)">${methods.map(m => `<button class="m ${st.method === m[0] ? 'on' : ''}" ${m[0] === 'face' ? '' : ''} onclick="setMethod('${m[0]}')"><span aria-hidden="true" style="font-size:16px">${m[2]}</span>${m[1]}</button>`).join('')}</div><div style="margin-top:12px">${body}</div><button class="tick ${soundOn() ? 'on' : ''}" style="margin-top:12px" onclick="toggleSound()"><span class="sq">✓</span><span style="flex:1">${l.snd}</span></button></section>
   ${listCard(R, l)}
@@ -564,7 +636,9 @@ function roundView() {
    the reception marks, the refusal of a student who skipped reception (override by permission), the temporary exit and the return ---------- */
 const K = {
  ar: { deskRole: b => 'نقطة الاستلام' + (b ? ' · باص ' + b : ''), arrived: 'وصلوا وسُلّموا الجواز', notArrived: n => 'لم يصلوا ' + n, allTab: 'الكل', notTab: 'لم يصلوا', doneTab: 'وصلوا', arrivedPill: t => 'وصل ' + t, notPill: 'لم يصل',
-  phoneYes: 'استُلم الجهاز', phoneNo: 'بلا جهاز', passport: 'سُلّم جواز المخيم', confirm: 'تأكيد الوصول', needBoth: 'اختر حالة الجهاز، وأكّد تسليم الجواز.',
+  phoneYes: 'استُلم الجهاز', phoneNo: 'بلا جهاز', passport: 'سُلّم جواز المخيم', confirm: 'تأكيد الوصول', needBoth: 'التقط الصورة، واختر حالة الجهاز، وأكّد تسليم الجواز.',
+  takePhoto: '📷 التقاط صورة الطالب', retake: '📷 إعادة التصوير', noPhoto: 'بلا صورة', addPhoto: '📷 إضافة صورة', shot: 'التقاط', flip: 'تبديل الكاميرا', photoSaved: n => 'حُفظت صورة ' + n, photoFail: 'لم تُحفظ الصورة', photoBad: 'تعذّر التقاط الصورة. حاول مرة أخرى.',
+  waitTitle: n => 'مرّوا على نقطة الاستلام ولم يصعدوا (' + n + ')', waitHint: 'اضغط على صورة الطالب لتسجيل صعوده.',
   otherDesk: b => 'طالب باص ' + b + '. يمكنك استلامه هنا، ثم وجّهه إلى باص ' + b + '.', already: (t, p) => 'تم استلامه الساعة ' + t + ' · ' + (p ? 'الجهاز ✓' : 'بلا جهاز'), goBus: b => 'اتجه إلى باص ' + b,
   cfmC: 'تم الاستلام', done: 'تم استلام', undoC: 'تراجع عن الاستلام', undoneC: 'أُلغي الاستلام', noneDone: 'لم يصل أحد بعد', allArrived: 'وصل الجميع',
   mArr: 'وصل ✓', mPhone: 'الجهاز ✓', mNoPhone: 'بلا جهاز', mPass: 'الجواز ✓', mNo: 'لم يمرّ على نقطة الاستلام',
@@ -574,7 +648,9 @@ const K = {
   outTab: 'خارج', outPill: t => 'خارج ' + t, outNow: n => 'خارج مؤقتًا ' + n,
   cantGo: names => 'لا يمكن الانطلاق. طالب خارج الباص: ' + names, ovDepReasons: ['عاد لولي أمره', 'سيلحق بباص آخر', 'أُبلغ القائد'], ovDepGo: 'تجاوز وانطلق', toCounter: 'نقطة الاستلام', toBus: 'وضع الباص' },
  en: { deskRole: b => 'Reception point' + (b ? ' · bus ' + b : ''), arrived: 'Arrived, passport handed', notArrived: n => n + ' not arrived', allTab: 'All', notTab: 'Not arrived', doneTab: 'Arrived', arrivedPill: t => 'Arrived ' + t, notPill: 'Not yet',
-  phoneYes: 'Phone received', phoneNo: 'No phone', passport: 'Camp passport handed', confirm: 'Confirm arrival', needBoth: 'Choose the phone status and confirm the passport.',
+  phoneYes: 'Phone received', phoneNo: 'No phone', passport: 'Camp passport handed', confirm: 'Confirm arrival', needBoth: 'Take the photo, choose the phone status and confirm the passport.',
+  takePhoto: '📷 Take the student photo', retake: '📷 Retake', noPhoto: 'No photo', addPhoto: '📷 Add a photo', shot: 'Take', flip: 'Switch camera', photoSaved: n => 'Photo saved: ' + n, photoFail: 'The photo was not saved', photoBad: 'Could not take the photo. Try again.',
+  waitTitle: n => 'Passed reception, not on the bus yet (' + n + ')', waitHint: 'Tap the student photo to record the boarding.',
   otherDesk: b => 'Bus ' + b + ' student. You can receive him here, then send him to bus ' + b + '.', already: (t, p) => 'Received at ' + t + ' · ' + (p ? 'phone ✓' : 'no phone'), goBus: b => 'Go to bus ' + b,
   cfmC: 'Received', done: 'Received', undoC: 'Undo reception', undoneC: 'Reception undone', noneDone: 'Nobody has arrived yet', allArrived: 'Everyone has arrived',
   mArr: 'Arrived ✓', mPhone: 'Phone ✓', mNoPhone: 'No phone', mPass: 'Passport ✓', mNo: 'Did not pass the reception point',
@@ -589,9 +665,13 @@ const nowHM = () => new Date().toTimeString().slice(0, 5);
 // The bus door asks for the reception step only on an arrival stage (into the camp), and only once the camp has a reception supervisor (the server says so).
 function needCounter(stg) { return !!(st.roster && st.roster.counterOn && stg && stg.dir === 'in' && !stg.tripOnly); }
 const outsOf = () => (st.roster ? st.roster.students : []).filter(s => s.out);
-function stuHead(c) {
+function photoBox(c, pic) {
+  const u = safeUrl(pic || photoOf(c.id) || c.photo);
+  return `<div class="photo"${u && !/^https?:/i.test(u) ? ' style="width:120px;height:150px"' : ''}>${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${L().student}</span></div>`;
+}
+function stuHead(c, pic) {
   const l = L();
-  return `<div style="display:flex;gap:14px;align-items:center"><div class="photo">${safeUrl(c.photo) ? `<img src="${esc(safeUrl(c.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${l.student}</span></div><div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}${c.bus ? `<span class="pill ${c.mine ? 'ok' : 'warn'}">${l.bus(c.bus)}</span>` : ''}</div></div></div>`;
+  return `<div style="display:flex;gap:14px;align-items:center">${photoBox(c, pic)}<div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}${c.bus ? `<span class="pill ${c.mine ? 'ok' : 'warn'}">${l.bus(c.bus)}</span>` : ''}</div></div></div>`;
 }
 function marks(c) {
   const k = LK();
@@ -605,24 +685,29 @@ function counterCard(c) {
   const pick = v => st.cPhone === v ? 'background:#A8D285;color:#2B3A1C;border:2px solid #7FA85E' : '';
   let act;
   if (c.state === 'withdrawn') act = `<div class="banner bad" style="margin-top:12px">${l.withdrawn}</div>`;
-  else if (c.counter) act = `<div class="banner ok" style="margin-top:12px">${esc(k.already(c.counter.at, c.counter.phone))}</div><div class="big2" style="margin-top:6px">${esc(k.goBus(c.bus))}</div>`;
+  else if (c.counter) act = `<div class="banner ok" style="margin-top:12px">${esc(k.already(c.counter.at, c.counter.phone))}</div><div class="big2" style="margin-top:6px">${esc(k.goBus(c.bus))}</div>${photoOf(c.id) || c.hasPhoto ? '' : `<button class="btn alt full" style="margin-top:10px" onclick="photoOpen()">${k.addPhoto}</button>`}`;
   else act = `${c.mine ? '' : `<div class="banner warn" style="margin-top:12px">${esc(k.otherDesk(c.bus))}</div>`}
-    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ${st.cPhone === 'yes' ? '' : 'alt'}" style="flex:1;${pick('yes')}" onclick="setCPhone('yes')">${k.phoneYes}</button><button class="btn ${st.cPhone === 'no' ? '' : 'alt'}" style="flex:1;${pick('no')}" onclick="setCPhone('no')">${k.phoneNo}</button></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ${st.cPhoto || photoOk(c) ? 'alt' : ''}" style="flex:2" onclick="photoOpen()">${st.cPhoto || photoOf(c.id) ? k.retake : k.takePhoto}</button>${st.cPhoto || photoOf(c.id) ? '' : `<button class="btn alt" style="flex:1;${st.cNoPhoto ? 'background:#F3D9A4;border:2px solid #EBBA4E' : ''}" onclick="toggleNoPhoto()">${k.noPhoto}</button>`}</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ${st.cPhone === 'yes' ? '' : 'alt'}" style="flex:1;${pick('yes')}" onclick="setCPhone('yes')">${k.phoneYes}</button><button class="btn ${st.cPhone === 'no' ? '' : 'alt'}" style="flex:1;${pick('no')}" onclick="setCPhone('no')">${k.phoneNo}</button></div>
     <button class="tick ${st.cPass ? 'on' : ''}" style="margin-top:10px" onclick="toggleCPass()"><span class="sq">✓</span><span style="flex:1">${k.passport}</span></button>
-    <button class="btn full" style="margin-top:12px" ${st.cPhone && st.cPass ? '' : 'disabled'} onclick="counterGo()">${k.confirm}</button>${st.cPhone && st.cPass ? '' : `<div class="muted" style="font-size:12.5px;margin-top:6px">${k.needBoth}</div>`}`;
-  return `<div class="card" style="border-color:var(--brand)">${stuHead(c)}${act}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
+    <button class="btn full" style="margin-top:12px" ${counterReady(c) ? '' : 'disabled'} onclick="counterGo()">${k.confirm}</button>${counterReady(c) ? '' : `<div class="muted" style="font-size:12.5px;margin-top:6px">${k.needBoth}</div>`}`;
+  return `<div class="card" style="border-color:var(--brand)">${stuHead(c, st.cPhoto)}${act}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
 }
 function setBusFilter(b) { st.busFilter = b; render(); }
 function setCPhone(v) { st.cPhone = v; render(); }
 function toggleCPass() { st.cPass = !st.cPass; render(); }
+function toggleNoPhoto() { st.cNoPhoto = !st.cNoPhoto; render(); }
+const photoOk = c => !!(st.cPhoto || st.cNoPhoto || photoOf(c.id) || c.hasPhoto); // a photo now, an older one, or «no photo» chosen
+const counterReady = c => !!(st.cPhone && st.cPass && photoOk(c));
 function counterGo() {
-  const c = st.cur, k = LK(); if (!c || !st.cPhone || !st.cPass || c.counter || c.state === 'withdrawn') return;
+  const c = st.cur, k = LK(); if (!c || !counterReady(c) || c.counter || c.state === 'withdrawn') return;
   const phone = st.cPhone, s = rosterFind(c.id);
   if (s) { s.counter = { phone: phone === 'yes', at: nowHM(), pending: true }; store.set('roster', st.roster); }
+  if (st.cPhoto) savePhoto(c.id, st.cPhoto); // sent before the reception record (same student: the queue keeps the order)
   enqueue('counter', { action: 'counter', op: 'arrive', studentId: c.id, phone: phone, passport: true });
   feedback('ok');
-  showConfirm({ ok: true, pending: !navigator.onLine, head: k.cfmC, name: c.name || c.id, sub: k.goBus(c.bus) + ' · ' + (phone === 'yes' ? k.mPhone : k.mNoPhone), photo: c.photo, mode: 'popup', undo: 'counterUndo()' });
-  st.lastC = { id: c.id, name: c.name || c.id, bus: c.bus, at: Date.now() }; st.cur = null; st.cPhone = ''; st.cPass = false; st.q = ''; st.remote = [];
+  showConfirm({ ok: true, pending: !navigator.onLine, head: k.cfmC, name: c.name || c.id, sub: k.goBus(c.bus) + ' · ' + (phone === 'yes' ? k.mPhone : k.mNoPhone), photo: photoOf(c.id) || c.photo, mode: 'popup', undo: 'counterUndo()' });
+  st.lastC = { id: c.id, name: c.name || c.id, bus: c.bus, at: Date.now() }; st.cur = null; st.cPhone = ''; st.cPass = false; st.cPhoto = ''; st.cNoPhoto = false; st.q = ''; st.remote = [];
   render();
 }
 function counterUndo() {
@@ -681,8 +766,19 @@ function listCard(R, l) {
     : s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}${s.at ? ' · ' + esc(s.at) : ''}</span>` : `<span class="pill warn">${l.notYet}</span>`;
   const rows = R.students.filter(pick).slice().sort((a, b) => tab === 'done' ? String(b.at).localeCompare(String(a.at)) : a.name.localeCompare(b.name, 'ar'));
   return `<section class="card" id="lists"><div class="tabs" role="tablist">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
-  <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span></span><span style="display:flex;gap:6px;align-items:center">${pillOf(s)}</span></div>`).join('') : `<div class="muted">${tab === 'done' ? l.noneBoarded : l.allIn}</div>`}</div></section>`;
+  <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span></span></span><span style="display:flex;gap:6px;align-items:center">${pillOf(s)}</span></div>`).join('') : `<div class="muted">${tab === 'done' ? l.noneBoarded : l.allIn}</div>`}</div></section>`;
 }
+const thumb = id => { const u = photoOf(id); return u ? `<img src="${esc(u)}" alt="" style="width:34px;height:42px;object-fit:cover;border-radius:8px;flex:none">` : ''; };
+// The airport idea: the students who passed the reception point and are not on the bus yet, with their photos (latest first). A tap opens his card.
+function waitGrid() {
+  const R = st.roster, k = LK(); if (!R || !R.counterOn || st.cur) return '';
+  const w = R.students.filter(s => s.counter && ['boarded', 'withdrawn'].indexOf(s.state) === -1).sort((a, b) => (b.counter.ts || 0) - (a.counter.ts || 0));
+  if (!w.length) return '';
+  return `<section class="card"><div class="kl">${esc(k.waitTitle(w.length))}</div><div class="muted" style="font-size:12.5px;margin:2px 0 8px">${k.waitHint}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:420px;overflow:auto">${w.map(s => { const u = photoOf(s.id);
+      return `<button data-pid="${esc(s.id)}" style="border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:6px;cursor:pointer;font:inherit"><div style="aspect-ratio:4/5;border-radius:9px;overflow:hidden;background:var(--soft);display:grid;place-items:center;color:var(--muted);font-size:22px">${u ? `<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '👤'}</div><div style="font-size:12.5px;font-weight:700;margin-top:4px;line-height:1.25">${esc(String(s.name).split(' ').slice(0, 2).join(' '))}</div></button>`; }).join('')}</div></section>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pid]'); if (!b) return; identify(b.dataset.pid).then(() => { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (x) {} }); });
 // The admin holds both permissions: a small link switches between the two modes (the page reloads in the other one).
 function modeSwitch() {
   if (!(HAS_COUNTER && HAS_BUS)) return '';
@@ -697,7 +793,7 @@ function resList() {
   const others = st.remote.filter(r => !mine.find(m => m.id === r.id));
   const all = mine.map(s => Object.assign({ mine: true }, s)).concat(others.map(s => Object.assign({ mine: false }, s)));
   if (!all.length) return `<div class="muted" style="margin-top:8px">${l.none}</div>`;
-  return all.map(s => `<button class="res" data-id="${esc(s.id)}" data-mine="${s.mine ? 1 : 0}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}</span><span style="display:flex;gap:6px;align-items:center">${s.via === 'guardian' ? '<span class="pill">🚗</span>' : s.state === 'boarded' ? '<span class="pill ok">✓</span>' : ''}<span class="pill ${s.mine ? 'ok' : 'bad'}">${l.bus(s.bus)}</span></span></button>`).join('');
+  return all.map(s => `<button class="res" data-id="${esc(s.id)}" data-mine="${s.mine ? 1 : 0}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}</span><span style="display:flex;gap:6px;align-items:center">${thumb(s.id)}${s.via === 'guardian' ? '<span class="pill">🚗</span>' : s.state === 'boarded' ? '<span class="pill ok">✓</span>' : ''}<span class="pill ${s.mine ? 'ok' : 'bad'}">${l.bus(s.bus)}</span></span></button>`).join('');
 }
 let qTimer = null;
 function onQ(v) {
@@ -706,7 +802,7 @@ function onQ(v) {
   if (v.trim().length >= 2 && navigator.onLine) qTimer = setTimeout(async () => { try { const r = await api({ action: 'lookup', q: v.trim() }); if (r.success && st.q === v) { st.remote = r.results; const e2 = $('qres'); if (e2) e2.innerHTML = resList(); } } catch (e) {} }, 350);
 }
 document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('.res'); if (el) pickRes(el.dataset.id, el.dataset.mine === '1'); });
-const safeUrl = u => (/^https?:\/\//i.test(String(u || '')) ? u : '');
+const safeUrl = u => (/^https?:\/\//i.test(String(u || '')) || /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(String(u || '')) ? u : ''); // a link, or a photo taken at reception
 function pickRes(id, mine) { if (mine) identify(id); else pickRemote(st.remote.find(r => r.id === id)); }
 function curCard() {
   const l = L(), c = st.cur;
@@ -726,7 +822,7 @@ function curCard() {
   else act = `<button class="btn full" style="margin-top:14px;position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)" onclick="board()">${l.board}</button>`;
   const exp = c.bagsExpected || 0;
   const bags = ''; // the bag count step is switched off (the bags team works outside the system)
-  return `<div class="card" style="border-color:${c.mine && !dup && !wd ? 'var(--brand)' : 'var(--line)'}"><div style="display:flex;gap:14px;align-items:center"><div class="photo">${safeUrl(c.photo) ? `<img src="${esc(safeUrl(c.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${L().student}</span></div><div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}<span class="pill ${c.mine ? 'ok' : 'bad'}">${l.bus(c.bus)}</span></div></div></div>${c.mine && (needC || c.counter) ? marks(c) : ''}${act}${bags}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
+  return `<div class="card" style="border-color:${c.mine && !dup && !wd ? 'var(--brand)' : 'var(--line)'}"><div style="display:flex;gap:14px;align-items:center">${photoBox(c)}<div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}<span class="pill ${c.mine ? 'ok' : 'bad'}">${l.bus(c.bus)}</span></div></div></div>${c.mine && (needC || c.counter) ? marks(c) : ''}${act}${bags}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
 }
 // My reports: only what THIS supervisor sent, with the status the leader gave it.
 async function loadMyReports() { if (!navigator.onLine) return; try { const r = await api({ action: 'myCases' }); if (r.success) { st.myRep = r.cases; store.set('myrep', r.cases); render(); } } catch (e) {} }

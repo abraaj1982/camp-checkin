@@ -1027,4 +1027,28 @@ const sh=book.Users.rows[0].indexOf('AssignedBus'),ur=book.Users.rows.find(x=>x[
 const tg=post({action:'login',username:'gone1',password:'g1-12345'}).token;
 r=post({action:'roster',token:tg});assert(r.success&&r.busMissing===true&&r.bus==='33'&&r.students.length===0,'a bus that is not in the student sheet: told so (not a silent empty list)');
 }
+// ==== Photos taken at the reception point: shown to the bus supervisor (no face recognition) ====
+{
+for(const k of Object.keys(cache))delete cache[k];
+const IMG='data:image/jpeg;base64,'+'A'.repeat(8000);
+post({action:'createUser',token:T,username:'deskp',password:'dp-12345',fullName:'استلام صور',role:'supervisor',permissions:['counter'],committees:[]});
+const tdp=post({action:'login',username:'deskp',password:'dp-12345'}).token;
+const bus1=run('readStudents_()').students.find(x=>x.bus==='1'),bus2=run('readStudents_()').students.find(x=>x.bus==='2');
+let r=post({action:'photoSave',token:t1,studentId:bus1.id,image:IMG});assert(!r.success,'a bus supervisor cannot save photos (reception only)');
+r=post({action:'photoSave',token:tdp,studentId:bus1.id,image:'data:image/png;base64,AAAA'});assert(!r.success&&r.code==='BAD_IMAGE','only a small JPEG is accepted');
+r=post({action:'photoSave',token:tdp,studentId:bus1.id,image:'data:image/jpeg;base64,'+'A'.repeat(50000)});assert(!r.success&&r.code==='BAD_IMAGE','a photo that is too big is refused');
+r=post({action:'photoSave',token:tdp,studentId:bus1.id,image:IMG});assert(r.success&&book.Photos&&book.Photos.rows.length===2,'reception saves the photo (one row in the Photos tab)');
+r=post({action:'photoSave',token:tdp,studentId:bus1.id,image:IMG.replace('AAAA','BBBB')});assert(r.success&&book.Photos.rows.length===2,'a new photo of the same student replaces the old one');
+r=post({action:'photoSave',token:tdp,studentId:bus2.id,image:IMG});assert(r.success,'a student of another bus (any desk)');
+r=post({action:'roster',token:t1});assert(r.students.find(x=>x.id===bus1.id).hasPhoto===true&&r.photoEpoch!==undefined,'the bus roster says who has a photo');
+r=post({action:'photoGet',token:t1,ids:[bus1.id,bus2.id]});assert(r.success&&/BBBB/.test(r.photos[bus1.id])&&!r.photos[bus2.id],'the bus supervisor gets the photos of HIS bus only');
+r=post({action:'photoGet',token:tdp,ids:[bus1.id,bus2.id]});assert(r.success&&r.photos[bus1.id]&&r.photos[bus2.id],'reception may see any photo');
+r=post({action:'roster',token:tdp,mode:'counter'});assert(r.students.filter(x=>x.hasPhoto).length===2,'the reception list marks who has a photo');
+r=post({action:'photosDeleteAll',token:t1});assert(!r.success,'only users managers may delete all photos');
+const e0=post({action:'roster',token:t1}).photoEpoch;
+r=post({action:'photosDeleteAll',token:T});assert(r.success&&r.deleted===2,'«delete all photos»: 2 deleted');
+assert(!book.Photos.rows.slice(1).some(x=>String(x[3]||'').length>0),'no image is left in the sheet');
+r=post({action:'roster',token:t1});assert(r.photoEpoch!==e0&&!r.students.some(x=>x.hasPhoto),'the epoch changed (phones drop their copies) and nobody has a photo');
+r=post({action:'photoGet',token:t1,ids:[bus1.id]});assert(r.success&&!r.photos[bus1.id],'nothing to fetch after the deletion');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

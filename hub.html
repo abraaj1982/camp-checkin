@@ -179,6 +179,13 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
       <div class="report" id="sheetReport"></div>
     </div>
 
+    <div class="card" id="photosCard" hidden>
+      <h2>صور الطلاب</h2>
+      <div class="hint">تُلتقط في نقطة الاستلام ويراها مشرف الباص. بعد انتهاء المخيم احذفها كلها من هنا (تُحذف من الشيت ومن جوالات المشرفين).</div>
+      <button type="button" class="btn secondary" id="photosDelBtn">احذف كل صور الطلاب</button>
+      <div class="msg" id="photosMsg"></div>
+    </div>
+
   </div>
 </div>
 </div>
@@ -749,6 +756,15 @@ async function unlockAccountFor(username) {
 
 // ---------------- student sheet check ----------------
 
+document.getElementById('photosCard').hidden = !can('manage');
+document.getElementById('photosDelBtn').addEventListener('click', async () => {
+  const m = document.getElementById('photosMsg');
+  if (!confirm('سيتم حذف كل صور الطلاب نهائيًا من الشيت ومن جوالات المشرفين. هل أنت متأكد؟')) return;
+  if (prompt('للتأكيد اكتب كلمة: حذف') !== 'حذف') { setMsg(m, 'لم يُحذف شيء.', 'error'); return; }
+  setMsg(m, 'جاري الحذف...', 'ok');
+  try { const d = await api({ action: 'photosDeleteAll' }); setMsg(m, d.success ? 'حُذفت ' + d.deleted + ' صورة.' : (d.error || 'فشل الحذف'), d.success ? 'ok' : 'error'); }
+  catch (e) { setMsg(m, 'تعذّر الاتصال', 'error'); }
+});
 document.getElementById('checkSheetBtn').addEventListener('click', async () => {
   const out = document.getElementById('sheetReport');
   out.textContent = 'جاري الفحص...';

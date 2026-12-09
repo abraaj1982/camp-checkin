@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-08.1';
+const BUILD = '2026-12-09.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -48,6 +48,9 @@ const ACTIONS_ = {
   scan: function(d) { return handleScan_(d); },
   counter: function(d) { return handleCounter_(d); },
   busOptions: function(d) { return handleBusOptions_(d); },
+  photoSave: function(d) { return handlePhotoSave_(d); },
+  photoGet: function(d) { return handlePhotoGet_(d); },
+  photosDeleteAll: function(d) { return handlePhotosDeleteAll_(d); },
   tempExit: function(d) { return handleTempExit_(d); },
   busState: function(d) { return handleBusState_(d); },
   busStatus: function(d) { return handleBusStatus_(d); },
@@ -395,8 +398,9 @@ function buildRoster_(user, data) {
     // The reception supervisor sees EVERY student (a student comes to any desk), with who has already been received. No bus needed.
     if (data.mode === 'counter' && hasPerm_(user, 'counter')) {
       const sc0 = scanStates_(), states0 = sc0.states;
-      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.out = outView_(sc0, s.id); return o; });
-      return { success: true, desk: true, students: list0, total: list0.length, boarded: list0.filter(function(x) { return x.state === 'boarded'; }).length, buses: busList(), counterOn: counterInUse_() };
+      const pids0 = photoIds_();
+      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.out = outView_(sc0, s.id); o.hasPhoto = !!pids0[s.id]; return o; });
+      return { success: true, desk: true, students: list0, total: list0.length, boarded: list0.filter(function(x) { return x.state === 'boarded'; }).length, buses: busList(), counterOn: counterInUse_(), photoEpoch: photoEpoch_() };
     }
     if (bus && !students.some(function(s) { return s.bus === bus; })) return { success: true, busMissing: true, bus: bus, students: [], total: 0, boarded: 0, counterOn: counterInUse_() }; // his bus is not in the student sheet: say so instead of an empty list
     if (!bus) { // the admin / a general supervisor without a bus of his own: he picks the bus to look at (and record for)
@@ -405,13 +409,14 @@ function buildRoster_(user, data) {
     }
     const sc = scanStates_(), states = sc.states;
     const stages = readStages_(), nowMs = Date.now(), open = stages ? openStages_(stages, nowMs) : [];
+    const pids = photoIds_();
     const list = students.filter(function(s) { return s.bus === bus; }).map(function(s) {
-      const o = publicStudent_(s, states[s.id], false); o.photo = s.photo; o.bagsExpected = s.bags; o.counter = counterView_(sc, s.id); o.out = outView_(sc, s.id);
+      const o = publicStudent_(s, states[s.id], false); o.photo = s.photo; o.bagsExpected = s.bags; o.counter = counterView_(sc, s.id); o.out = outView_(sc, s.id); o.hasPhoto = !!pids[s.id];
       if (stages) { o.inStage = open.some(function(x) { return stageIncludes_(x, s); }); o.stageDone = open.some(function(x) { return !!stageRec_(sc, s.id, x); }); o.stagesOk = stagesOf_(stages, s); o.stagesDone = stages.filter(function(x) { return !!stageRec_(sc, s.id, x); }).map(function(x) { return x.id; }); }
       return o;
     });
     const c = busCounts_(bus, students, states);
-    const out = { success: true, bus: bus, students: list, total: c.total, boarded: c.boarded, lastRound: null, counterOn: counterInUse_() }; if (all) out.buses = busList(); // (the round check is switched off: its tab is no longer read here, one Sheets call less)
+    const out = { success: true, bus: bus, students: list, total: c.total, boarded: c.boarded, lastRound: null, counterOn: counterInUse_(), photoEpoch: photoEpoch_() }; if (all) out.buses = busList(); // (the round check is switched off: its tab is no longer read here, one Sheets call less)
     // What the supervisor is doing NOW, from the clock: the stages open at this moment (movement, who is accepted, his share) and the next one.
     if (stages) {
       out.stages = true;
@@ -431,9 +436,9 @@ function handleLookup_(data) {
     const q = String(data.q === undefined ? '' : data.q).trim().toLowerCase();
     if (q.length < 1 || q.length > 60) return { success: true, results: [] };
     const students = readStudents_().students;
-    const sc = scanStates_(), states = sc.states, stages = readStages_();
+    const sc = scanStates_(), states = sc.states, stages = readStages_(), pids = photoIds_();
     const res = students.filter(function(s) { return s.id.toLowerCase() === q || s.id.indexOf(q) === 0 || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); })
-      .slice(0, 8).map(function(s) { const o = publicStudent_(s, states[s.id], true); if (stages) o.stagesOk = stagesOf_(stages, s); o.counter = counterView_(sc, s.id); o.out = outView_(sc, s.id); return o; });
+      .slice(0, 8).map(function(s) { const o = publicStudent_(s, states[s.id], true); if (stages) o.stagesOk = stagesOf_(stages, s); o.counter = counterView_(sc, s.id); o.out = outView_(sc, s.id); o.hasPhoto = !!pids[s.id]; return o; });
     return { success: true, results: res };
   });
 }
@@ -1069,6 +1074,89 @@ function handleTempExit_(data) {
       const now = new Date();
       appendSafe_(sheet, [now, student.id, op === 'out' ? 'tempout' : 'tempback', student.bus, user.Username, 'temp', clientId, '']);
       return { success: true, out: op === 'out' ? fmtTime_(now) : '' };
+    } finally {
+      lock.releaseLock();
+    }
+  });
+}
+
+// ---------------- Student photos taken at the reception point ----------------
+// For the bus supervisor's EYES only (he compares the face himself): no face recognition, no face data.
+// One row per student in the «Photos» tab: StudentID | Time | By | Image (a small JPEG as a data URL, about 10 KB).
+// Photos live in the private sheet only, never in the repository; «delete all» wipes them and tells every phone to drop its copies.
+const PHOTO_MAX_ = 45000;
+const PHOTO_RE_ = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+function photosSheet_() {
+  try { return getSheetByName_('Photos'); } catch (e) { /* created below */ }
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  let sh = ss.getSheetByName('Photos');
+  if (!sh) { sh = ss.insertSheet('Photos'); sh.getRange(1, 1, 1, 4).setValues([['StudentID', 'Time', 'By', 'Image']]); }
+  SHEET_MEMO_['Photos'] = sh;
+  return sh;
+}
+// Which students have a photo, and on which row: the ID column only (cheap), kept 60 s.
+function photoIds_(fresh) {
+  const cache = CacheService.getScriptCache();
+  if (!fresh) { try { const hit = cache.get('photo_ids'); if (hit) return JSON.parse(hit); } catch (e) { /* read it */ } }
+  const sh = photosSheet_(), n = sh.getLastRow(), out = {};
+  if (n >= 2) sh.getRange(2, 1, n - 1, 1).getValues().forEach(function(r, i) { const id = String(r[0] === undefined || r[0] === null ? '' : r[0]).trim(); if (id) out[id] = i + 2; });
+  try { cache.put('photo_ids', JSON.stringify(out), 60); } catch (e) { /* ignore */ }
+  return out;
+}
+function photoEpoch_() { return String(getSetting_('PhotosEpoch') || ''); }
+
+function handlePhotoSave_(data) {
+  return withAuth_(data, requirePerm_('counter'), function(user) {
+    const student = findStudent_(data.studentId);
+    if (!student) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+    const img = String(data.image || '');
+    if (img.length > PHOTO_MAX_ || !PHOTO_RE_.test(img)) return { success: false, code: 'BAD_IMAGE', error: 'الصورة غير صالحة أو كبيرة' };
+    const sh = photosSheet_();
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const row = photoIds_(true)[student.id];
+      if (row) sh.getRange(row, 2, 1, 3).setValues([[new Date(), user.Username, img]]); // a new photo replaces the old one
+      else appendSafe_(sh, [student.id, new Date(), user.Username, img]);
+      try { CacheService.getScriptCache().remove('photo_ids'); } catch (e) { /* ignore */ }
+      return { success: true };
+    } finally {
+      lock.releaseLock();
+    }
+  });
+}
+
+// Up to 15 photos per call. A bus supervisor gets only the students of HIS bus; reception / all-buses accounts get any.
+function handlePhotoGet_(data) {
+  return withAuth_(data, requireAnyPerm_(['checkin', 'counter']), function(user) {
+    const want = (Array.isArray(data.ids) ? data.ids : []).map(String).slice(0, 15);
+    const ids = photoIds_(), out = {};
+    if (!want.length || !Object.keys(ids).length) return { success: true, photos: out, epoch: photoEpoch_() };
+    const sh = photosSheet_(), any = hasPerm_(user, 'counter') || hasPerm_(user, 'allbuses'), myBus = String(user.AssignedBus || '').trim();
+    const students = any ? null : readStudents_().students;
+    want.forEach(function(id) {
+      const row = ids[id]; if (!row) return;
+      if (!any) { const s = students.filter(function(x) { return x.id === id; })[0]; if (!s || s.bus !== myBus) return; }
+      const v = String(sh.getRange(row, 4, 1, 1).getValues()[0][0] || '');
+      if (PHOTO_RE_.test(v)) out[id] = v;
+    });
+    return { success: true, photos: out, epoch: photoEpoch_() };
+  });
+}
+
+// After the camp: wipes every photo (the cells are emptied) and changes the epoch, so every phone drops its copies at its next refresh.
+function handlePhotosDeleteAll_(data) {
+  return withAuth_(data, requirePerm_('manage'), function(user) {
+    const sh = photosSheet_();
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const n = sh.getLastRow(), count = Object.keys(photoIds_(true)).length;
+      if (n >= 2) { const blank = []; for (let i = 0; i < n - 1; i++) blank.push(['', '', '', '']); sh.getRange(2, 1, n - 1, 4).setValues(blank); }
+      try { CacheService.getScriptCache().remove('photo_ids'); } catch (e) { /* ignore */ }
+      setSetting_('PhotosEpoch', String(Date.now()));
+      writeAudit_(user.Username, 'PHOTOS_DELETED', '', count + ' photos');
+      return { success: true, deleted: count };
     } finally {
       lock.releaseLock();
     }
