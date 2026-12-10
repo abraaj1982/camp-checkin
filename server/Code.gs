@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-10.1';
+const BUILD = '2026-12-10.2';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -149,6 +149,7 @@ function doPost(e) {
     return json_(out);
   } catch (error) {
     Logger.log('doPost error: ' + error + '\n' + (error && error.stack));
+    noteServerError_(); // counted for the leader screen («server health»)
     return json_({ success: false, error: 'Server error' }); // never leak internals
   }
 }
@@ -394,6 +395,7 @@ function handleRoster_(data) {
 }
 // The roster of the caller's bus. Also used by the login (so a supervisor's screen needs no second request right after he signs in).
 function buildRoster_(user, data) {
+  if (data.pending !== undefined) noteQueue_(user, data); // what this phone still has to send (server health)
   {
     const students = readStudents_().students;
     const all = hasPerm_(user, 'allbuses');
@@ -987,6 +989,7 @@ function handleLeaderAll_(data) {
       out.extra = ex;
     }
     out.canSetCamp = hasPerm_(user, 'manage');
+    if (hasPerm_(user, 'dashboard')) out.health = serverHealth_();
     return out;
   });
 }
@@ -1202,7 +1205,7 @@ function handleResetEventData_(data) {
       const name = 'MUKHAYYAM أرشيف قبل إعادة الضبط ' + Utilities.formatDate(stamp, 'Asia/Muscat', 'yyyy-MM-dd HH:mm');
       let copy;
       try { copy = ss.copy(name); } catch (e) { return { success: false, code: 'BACKUP_FAILED', error: 'تعذّر إنشاء النسخة الاحتياطية، فلم يُمسح شيء' }; }
-      try { const cp = copy.getSheetByName('Photos'); if (cp && cp.getLastRow() >= 2) cp.getRange(2, 1, cp.getLastRow() - 1, Math.max(1, cp.getLastColumn())).clearContent(); } catch (e) { /* the archive keeps no photos */ }
+      emptyCopyPhotos_(copy);
       // 2) the records (headers stay)
       const counts = {};
       want.forEach(function(t) {
@@ -1228,6 +1231,62 @@ function handleResetEventData_(data) {
       lock.releaseLock();
     }
   });
+}
+
+function emptyCopyPhotos_(copy) { // copies of the sheet never keep the students' photos
+  try { const cp = copy.getSheetByName('Photos'); if (cp && cp.getLastRow() >= 2) cp.getRange(2, 1, cp.getLastRow() - 1, Math.max(1, cp.getLastColumn())).clearContent(); } catch (e) { /* ignore */ }
+}
+
+// ---------------- Server health (leader screen): errors in the last 10 minutes, records stuck on phones, last nightly backup ----------------
+const HEALTH_MIN_ = 10;
+function cacheGetMany_(c, keys) { if (!keys.length) return {}; if (c.getAll) return c.getAll(keys) || {}; const o = {}; keys.forEach(function(k) { const v = c.get(k); if (v !== null && v !== undefined) o[k] = v; }); return o; }
+function noteServerError_() { try { const c = CacheService.getScriptCache(), k = 'err_' + Math.floor(Date.now() / 60000); c.put(k, String((Number(c.get(k)) || 0) + 1), 900); } catch (e) { /* ignore */ } }
+// The phone says, with each list refresh, how many records it still has to send and since how many minutes.
+function noteQueue_(user, data) {
+  const n = Math.max(0, Math.floor(Number(data.pending) || 0)), mins = Math.max(0, Math.floor(Number(data.pendingMins) || 0));
+  try {
+    const c = CacheService.getScriptCache(); let idx = []; try { idx = JSON.parse(c.get('q_index') || '[]'); } catch (e) { idx = []; }
+    const k = 'q_' + user.Username, known = idx.indexOf(user.Username) !== -1;
+    if (n > 0) { c.put(k, JSON.stringify({ name: user.FullName || user.Username, bus: String(user.AssignedBus || ''), n: n, mins: mins, at: Date.now() }), 900); if (!known) { idx.push(user.Username); c.put('q_index', JSON.stringify(idx.slice(-80)), 21600); } }
+    else if (known) c.remove(k);
+  } catch (e) { /* ignore */ }
+}
+function serverHealth_() {
+  const c = CacheService.getScriptCache(), now = Date.now(), m = Math.floor(now / 60000), keys = [];
+  for (let i = 0; i < HEALTH_MIN_; i++) keys.push('err_' + (m - i));
+  let errors = 0; const got = cacheGetMany_(c, keys); Object.keys(got).forEach(function(k) { errors += Number(got[k]) || 0; });
+  let idx = []; try { idx = JSON.parse(c.get('q_index') || '[]'); } catch (e) { idx = []; }
+  const stuck = [], q = cacheGetMany_(c, idx.map(function(u) { return 'q_' + u; }));
+  Object.keys(q).forEach(function(k) { try { const x = JSON.parse(q[k]); if (now - x.at < 10 * 60000 && x.mins >= 3) stuck.push({ name: x.name, bus: x.bus, n: x.n, mins: x.mins }); } catch (e) { /* ignore */ } });
+  let backup = null; try { const b = getSetting_('LastBackup'); if (b) backup = JSON.parse(b); } catch (e) { backup = null; }
+  return { errors: errors, level: errors >= 10 ? 'bad' : errors >= 3 ? 'warn' : 'ok', stuck: stuck, backup: backup };
+}
+
+// ---------------- Nightly backup during the camp ----------------
+// Run SETUP_nightlyBackup ONCE from the editor: every night at 02:00 (Muscat) a full copy of the platform sheet (without photos)
+// is saved in Google Drive, only from the night before the camp until the night after it. BACKUP_now makes one at once (to try it).
+function SETUP_nightlyBackup() {
+  ScriptApp.getProjectTriggers().forEach(function(t) { if (t.getHandlerFunction() === 'nightlyBackup') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('nightlyBackup').timeBased().atHour(2).everyDays(1).inTimezone('Asia/Muscat').create();
+  Logger.log('تم: نسخة احتياطية كل ليلة الساعة 2 فجرًا خلال أيام المخيم فقط.');
+}
+function nightlyBackup() { return backupNow_(false); }
+function BACKUP_now() { const r = backupNow_(true); Logger.log(JSON.stringify(r)); return r; }
+function backupNow_(force) {
+  const now = new Date(), start = new Date(String(getSetting_('CampStart') || '2026-12-30') + 'T00:00:00+04:00').getTime(), days = Number(getSetting_('CampDays')) || 4;
+  if (!force && (isNaN(start) || now.getTime() < start - 86400000 || now.getTime() > start + (days + 1) * 86400000)) return { skipped: true };
+  const name = 'MUKHAYYAM نسخة ليلية ' + Utilities.formatDate(now, 'Asia/Muscat', 'yyyy-MM-dd HH:mm');
+  let res;
+  try {
+    const copy = SpreadsheetApp.openById(SHEET_ID).copy(name); emptyCopyPhotos_(copy);
+    res = { ok: true, at: now.toISOString(), name: name };
+    writeAudit_('system', 'NIGHTLY_BACKUP', '', name);
+  } catch (e) {
+    res = { ok: false, at: now.toISOString(), name: name, error: String((e && e.message) || e).slice(0, 120) };
+    try { writeAudit_('system', 'NIGHTLY_BACKUP_FAILED', '', res.error); } catch (e2) { /* ignore */ }
+  }
+  try { setSetting_('LastBackup', JSON.stringify(res)); } catch (e) { /* ignore */ }
+  return res;
 }
 
 // ---------------- Leader summary (read-only) ----------------

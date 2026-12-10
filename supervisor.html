@@ -181,6 +181,7 @@ async function refreshRoster(silent) {
   if (!navigator.onLine) return;
   try {
     const body = { action: 'roster' }; if (canPick && st.pick) body.bus = st.pick; if (MODE === 'counter') body.mode = 'counter';
+    body.pending = queue.length; body.pendingMins = queue.length ? Math.floor((Date.now() - Math.min.apply(null, queue.map(op => op.body.clientTime || Date.now()))) / 60000) : 0; // server health: the leader sees a phone whose records are stuck
     const r = await api(body);
     if (r.success && r.buses) st.buses = r.buses;
     if (r.success && r.needBus) { st.roster = null; st.loadErr = ''; paintHero(); }

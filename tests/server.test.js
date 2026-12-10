@@ -16,6 +16,7 @@ const ctx={console,Logger:{log:()=>{}},Date,
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})},
  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
  UrlFetchApp:{fetch:(u)=>{fetchLog.push(u);if(fetchFail)return{getResponseCode:()=>500,getContentText:()=>''};const days=[];for(let i=0;i<16;i++){days.push(new Date(Date.UTC(2026,11,25+i)).toISOString().slice(0,10));}return{getResponseCode:()=>200,getContentText:()=>JSON.stringify({daily:{time:days,weather_code:days.map(()=>2),temperature_2m_max:days.map(()=>27.4),temperature_2m_min:days.map(()=>15.6),precipitation_probability_max:days.map((d,i)=>i===7?60:5),precipitation_sum:days.map(()=>0),wind_speed_10m_max:days.map(()=>14.2)}})};}},
+ ScriptApp:{_t:[],getProjectTriggers(){return this._t.slice();},deleteTrigger(t){this._t=this._t.filter(x=>x!==t);},newTrigger(f){const self=this,o={f};const b={timeBased:()=>b,atHour:h=>(o.h=h,b),everyDays:d=>(o.d=d,b),inTimezone:z=>(o.z=z,b),create:()=>{const t={getHandlerFunction:()=>f,o};self._t.push(t);return t;}};return b;}},
  ContentService:{createTextOutput:t=>({t,setMimeType(){return this;}}),MimeType:{JSON:1}},
  Utilities:{computeHmacSha256Signature:(a,b)=>[...crypto.createHmac('sha256',Buffer.from(typeof b==='string'?b:b.map(x=>x&255))).update(typeof a==='string'?Buffer.from(a):Buffer.from(a.map(x=>x&255))).digest()].map(x=>x>127?x-256:x),
   newBlob:s=>({getBytes:()=>[...Buffer.from(s)].map(x=>x>127?x-256:x),getDataAsString:()=>Array.isArray(s)?Buffer.from(s.map(x=>x&255)).toString():s}),
@@ -1091,5 +1092,35 @@ r=post({action:'counter',token:deskT2,op:'arrive',studentId:sb.id,phone:'yes',pa
 r=post({action:'scan',token:ts1,studentId:sb.id,op:'board',method:'qr',clientId:'rs-new',clientTime:Date.now()});
 assert(r.success&&book.Scans.rows.length===3,'a new boarding after the reset works');
 r=post({action:'resetEventData',token:tA,confirm:'إعادة ضبط',tabs:['Users','Bus']});assert(!r.success&&r.code==='NOTHING'&&book.Users.rows.length===usersBefore,'only the known record tabs can ever be cleared');
+}
+
+// ---- server health on the leader screen + nightly backup during the camp
+{
+for(const k of Object.keys(cache))delete cache[k];
+const tA=post({action:'login',username:'Admin',password:'pw-12345'}).token, tL=post({action:'login',username:'lead',password:'p3-12345'}).token, tS=post({action:'login',username:'sup1',password:'p1-12345'}).token;
+let h=post({action:'leaderAll',token:tL}).health;assert(h&&h.level==='ok'&&h.errors===0&&h.stuck.length===0,'health: all OK at first');
+run("ACTIONS_.__boom=function(){ throw new Error('boom'); }");
+for(let i=0;i<3;i++){const r=post({action:'__boom'});assert(!r.success&&r.error==='Server error','a crash answers «Server error» without details');}
+h=post({action:'leaderAll',token:tL}).health;assert(h.errors===3&&h.level==='warn','3 server errors in 10 minutes -> orange');
+for(let i=0;i<7;i++)post({action:'__boom'});
+h=post({action:'leaderAll',token:tL}).health;assert(h.errors===10&&h.level==='bad','10 errors -> red');
+let r=post({action:'roster',token:tS,pending:4,pendingMins:5});assert(r.success,'roster accepts the queue report');
+h=post({action:'leaderAll',token:tL}).health;assert(h.stuck.length===1&&h.stuck[0].n===4&&h.stuck[0].mins===5&&h.stuck[0].bus==='1','a phone with records stuck for 5 min is shown (bus 1, 4 records)');
+post({action:'roster',token:tS,pending:2,pendingMins:1});h=post({action:'leaderAll',token:tL}).health;assert(h.stuck.length===0,'a short wait (1 min) is normal: not shown');
+post({action:'roster',token:tS,pending:0,pendingMins:0});h=post({action:'leaderAll',token:tL}).health;assert(h.stuck.length===0,'queue sent: the phone disappears from the list');
+r=post({action:'leaderAll',token:tS});assert(!r.success||!r.health,'a bus supervisor does not get the server health');
+run('SETUP_nightlyBackup()');run('SETUP_nightlyBackup()');
+const trg=ctx.ScriptApp._t;assert(trg.length===1&&trg[0].getHandlerFunction()==='nightlyBackup'&&trg[0].o.h===2&&trg[0].o.d===1&&trg[0].o.z==='Asia/Muscat','one nightly trigger at 02:00 Muscat (running setup twice does not double it)');
+run("setSetting_('CampStart','2099-01-01')");const nC=COPIES.length;
+let b=run('nightlyBackup()');assert(b.skipped&&COPIES.length===nC,'outside the camp days: no backup');
+run("setSetting_('CampStart','"+new Date(Date.now()+4*3600e3).toISOString().slice(0,10)+"')");
+book.Photos.rows.push(['9999',new Date(),'x','data:image/jpeg;base64,'+'C'.repeat(500)]);
+b=run('nightlyBackup()');assert(b.ok&&COPIES.length===nC+1&&/نسخة ليلية/.test(b.name),'during the camp: a full copy is saved');
+assert(!COPIES[COPIES.length-1].book.Photos.rows.slice(1).some(x=>String(x[3]||'').length>0),'the nightly copy keeps no photos');
+h=post({action:'leaderAll',token:tL}).health;assert(h.backup&&h.backup.ok&&h.backup.name===b.name,'the leader sees the last backup');
+assert(book.AuditLog.rows.some(x=>x[2]==='NIGHTLY_BACKUP'),'audit: nightly backup');
+copyFail=true;b=run('BACKUP_now()');copyFail=false;
+h=post({action:'leaderAll',token:tL}).health;assert(!b.ok&&h.backup&&h.backup.ok===false,'a failed backup is reported to the leader');
+run("setSetting_('CampStart','2026-12-30')");
 }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
