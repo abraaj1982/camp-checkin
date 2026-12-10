@@ -1136,4 +1136,11 @@ copyFail=true;b=run('BACKUP_now()');copyFail=false;
 h=post({action:'leaderAll',token:tL}).health;assert(!b.ok&&h.backup&&h.backup.ok===false,'a failed backup is reported to the leader');
 run("setSetting_('CampStart','2026-12-30')");
 }
+
+// ---- server time for the load test page (only when asked)
+{
+const tA=post({action:'login',username:'Admin',password:'pw-12345'}).token;
+let r=post({action:'roster',token:tA});assert(!('serverMs' in r),'normal requests carry no timing');
+r=post({action:'roster',token:tA,timing:true});assert(typeof r.serverMs==='number'&&r.serverMs>=0,'timing:true -> the server says how long it worked');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

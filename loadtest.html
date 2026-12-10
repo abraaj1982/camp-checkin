@@ -33,7 +33,7 @@
  </section>
  <section class="card" id="resCard" hidden><h2 class="h2">٣) النتائج</h2>
   <div id="verdict"></div>
-  <table><thead><tr><th>العملية</th><th>العدد</th><th>نجح</th><th>المتوسط</th><th>٩٥٪ أسرع من</th><th>الأبطأ</th><th>أخطاء</th></tr></thead><tbody id="tb"></tbody></table>
+  <table><thead><tr><th>العملية</th><th>العدد</th><th>نجح</th><th>المتوسط</th><th>٩٥٪ أسرع من</th><th>الأبطأ</th><th>زمن الخادم (متوسط / الأبطأ)</th><th>أخطاء</th></tr></thead><tbody id="tb"></tbody></table>
   <div style="margin-top:10px" class="muted" id="notes"></div>
   <div class="log" id="log" style="margin-top:10px"></div>
  </section>
@@ -49,16 +49,16 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + 
 const S = {}; // stats per kind
 const logLines = [];
 function log(t) { logLines.push(new Date().toTimeString().slice(0, 8) + '  ' + t); if (logLines.length > 200) logLines.shift(); $('log').textContent = logLines.slice().reverse().join('\n'); }
-function rec(kind, ms, ok, code) { const s = S[kind] = S[kind] || { n: 0, ok: 0, t: [], err: {} }; s.n++; if (ok) s.ok++; else s.err[code || 'ERR'] = (s.err[code || 'ERR'] || 0) + 1; s.t.push(ms); }
+function rec(kind, ms, ok, code, sv) { const s = S[kind] = S[kind] || { n: 0, ok: 0, t: [], sv: [], err: {} }; s.n++; if (ok) s.ok++; else s.err[code || 'ERR'] = (s.err[code || 'ERR'] || 0) + 1; s.t.push(ms); if (sv !== null && sv !== undefined) s.sv.push(sv); }
 async function call(kind, body) {
   const t0 = performance.now(); let r = null, code = '';
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
-  try { const res = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, body)), signal: ctl.signal }); r = await res.json(); }
+  try { const res = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token, timing: true }, body)), signal: ctl.signal }); r = await res.json(); }
   catch (e) { code = e.name === 'AbortError' ? 'TIMEOUT_30s' : 'NETWORK'; }
   finally { clearTimeout(tm); }
   const ms = Math.round(performance.now() - t0);
   if (r && !r.success) code = r.code || (r.error === 'Server error' ? 'SERVER_ERROR' : 'FAILED');
-  rec(kind, ms, !!(r && r.success), code);
+  rec(kind, ms, !!(r && r.success), code, r && typeof r.serverMs === 'number' ? r.serverMs : null);
   return { r, ms, code };
 }
 // A write is retried like the phone queue does (same clientId: the server never counts it twice)
@@ -77,7 +77,7 @@ const sec = ms => (ms / 1000).toFixed(1) + ' ث';
 function paint() {
   $('resCard').hidden = false;
   $('tb').innerHTML = Object.keys(S).map(k => { const s = S[k], avg = s.t.reduce((a, b) => a + b, 0) / (s.t.length || 1);
-    return `<tr><td>${k}</td><td>${s.n}</td><td>${s.ok}</td><td>${sec(avg)}</td><td>${sec(pct(s.t, 0.95))}</td><td>${sec(Math.max(0, ...s.t))}</td><td>${Object.keys(s.err).map(c => c + ': ' + s.err[c]).join('، ') || '—'}</td></tr>`; }).join('');
+    return `<tr><td>${k}</td><td>${s.n}</td><td>${s.ok}</td><td>${sec(avg)}</td><td>${sec(pct(s.t, 0.95))}</td><td>${sec(Math.max(0, ...s.t))}</td><td>${s.sv.length ? sec(s.sv.reduce((a, b) => a + b, 0) / s.sv.length) + ' / ' + sec(Math.max(...s.sv)) : '—'}</td><td>${Object.keys(s.err).map(c => c + ': ' + s.err[c]).join('، ') || '—'}</td></tr>`; }).join('');
 }
 $('loginBtn').onclick = async () => {
   if (!ALLOWED) return;
@@ -142,12 +142,16 @@ $('goBtn').onclick = async () => {
   paint();
   const writes = [].concat(...Object.keys(S).filter(k => /تسجيل|دفعة/.test(k)).map(k => S[k].t)), p95 = pct(writes, 0.95);
   const errs = Object.keys(S).reduce((a, k) => a + Object.keys(S[k].err).filter(c => /SERVER_ERROR|TIMEOUT|NETWORK|FAILED/.test(c)).reduce((x, c) => x + S[k].err[c], 0), 0);
+  const allSv = [].concat(...Object.keys(S).map(k => S[k].sv || [])), allMs = [].concat(...Object.keys(S).map(k => S[k].t));
+  const svAvg = allSv.reduce((a, b) => a + b, 0) / (allSv.length || 1), msAvg = allMs.reduce((a, b) => a + b, 0) / (allMs.length || 1);
+  const svLine = !allSv.length ? 'زمن الخادم: لم يصل (الخادم القديم؟ الصق Code.gs الجديد).' : `<b>زمن الخادم نفسه:</b> متوسط ${sec(svAvg)}، ٩٥٪ أسرع من ${sec(pct(allSv, 0.95))}، الأبطأ ${sec(Math.max(...allSv))}. الباقي من الزمن الكلي (متوسطه ${sec(msAvg)}) هو الشبكة والانتظار في جوالك: <b>${svAvg < 2.5 && msAvg > 2 * svAvg ? 'الخادم سليم، والتأخر من الشبكة' : svAvg >= 4 ? 'الخادم نفسه بطيء' : 'الخادم مقبول'}</b>`;
   const pass = fin.r && fin.r.success && lost === 0 && p95 < 5000 && dupOk !== false;
   $('verdict').innerHTML = `<div class="banner ${pass ? 'ok' : 'bad'}" style="font-size:17px;font-weight:800">${pass ? 'نجح الاختبار ✓' : 'لم ينجح الاختبار ✗'}</div>
    <ul style="line-height:1.9"><li>التسجيلات: ${writes.length}، و٩٥٪ منها أسرع من <b>${sec(p95)}</b> (المطلوب أقل من ٥ ثوانٍ) ${p95 < 5000 ? '✓' : '✗'}</li>
    <li>تسجيلات ضائعة أو مختلفة عن المتوقع: <b>${lost}</b> ${lost ? '✗ (' + bad.slice(0, 5).join('، ') + ')' : '✓'}</li>
    <li>الإرسال المكرر حُسب مرة واحدة: ${dupOk === undefined ? 'لم يُختبر (أُوقف)' : dupOk ? '✓' : '✗'}</li>
-   <li>أخطاء الخادم والمهلات (قبل إعادة المحاولة): <b>${errs}</b></li></ul>`;
+   <li>أخطاء الخادم والمهلات (قبل إعادة المحاولة): <b>${errs}</b></li>
+   <li>${svLine}</li></ul>`;
   $('notes').textContent = 'انسخ لقطة لهذه النتائج وأرسلها. ثم امسح أثر الاختبار من صفحة الإدارة («إعادة ضبط بيانات البروفة»)، أو اتركه حتى البروفة.';
   $('phase').textContent = stop ? 'أُوقف الاختبار.' : 'انتهى الاختبار.';
   log('انتهى: ضائع=' + lost + ' p95=' + p95 + 'ms');

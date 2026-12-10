@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-10.3';
+const BUILD = '2026-12-10.4';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -135,6 +135,7 @@ const ACTIONS_ = {
 };
 
 function doPost(e) {
+  const startedMs_ = Date.now();
   try {
     if (!e || !e.postData || !e.postData.contents || e.postData.contents.length > 200000) {
       return json_({ success: false, error: 'Bad request' });
@@ -145,6 +146,7 @@ function doPost(e) {
     // A record made on a phone BEFORE the rehearsal data was reset (kept offline, sent later) is refused, so the rehearsal never comes back.
     if (data.clientTime) { const resetAt = Number(getSetting_('DataResetAt')) || 0; if (resetAt && Number(data.clientTime) < resetAt) return json_({ success: false, code: 'BEFORE_RESET', error: 'سُجّل قبل إعادة ضبط البيانات، فلم يُحفظ' }); }
     const out = fn(data);
+    if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
     if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
     return json_(out);
