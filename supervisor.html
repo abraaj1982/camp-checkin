@@ -458,7 +458,7 @@ async function photoShot() {
   photoClose();
   const c = st.cur; st.cFace = fc;
   if (!/^data:image\/jpeg;base64,/.test(d) || d.length > 44000 || !c) { st.banner = { cls: 'bad', msg: k.photoBad }; return render(); }
-  if (c.counter) { savePhoto(c.id, d); st.banner = fc === 'none' ? { cls: 'warn', msg: k.photoSaved(c.name || c.id) + ' — ' + k.noFace } : { cls: 'ok', msg: k.photoSaved(c.name || c.id) }; } // already received: the photo is saved at once
+  if (c.counter) { if (fc === 'none') st.banner = { cls: 'bad', msg: k.noFaceNotSaved }; else { savePhoto(c.id, d); st.banner = { cls: 'ok', msg: k.photoSaved(c.name || c.id) }; } } // already received: the photo is saved at once (only if a face shows in it)
   else { st.cPhoto = d; st.cNoPhoto = false; }
   render();
 }
@@ -492,13 +492,23 @@ async function faceDescs() { // the prints still missing (new arrivals), one by 
     store.set('faces', { epoch: PH.epoch, map: FD });
   } catch (e) {} finally { fdBusy = false; fNote = ''; faceUi(); }
 }
-function faceMatch(desc) {
-  const list = faceCands().map(x => { const f = FD[x.id]; return f && f.d && !(fSkip[x.id] > Date.now()) ? { s: x, d: faceapi.euclideanDistance(desc, f.d) } : null; }).filter(Boolean).sort((a, b) => a.d - b.d);
-  if (!list.length) return { kind: 'none' };
-  const a = list[0], b = list[1];
-  if (a.d < 0.45 && (!b || b.d - a.d > 0.06)) return { kind: 'sure', list: [a] };
-  if (a.d < 0.58) return { kind: 'maybe', list: list.slice(0, 3).filter(x => x.d < 0.62) };
-  return { kind: 'none' };
+function faceRank(desc) { return faceCands().map(x => { const f = FD[x.id]; return f && f.d && !(fSkip[x.id] > Date.now()) ? { s: x, d: faceapi.euclideanDistance(desc, f.d) } : null; }).filter(Boolean).sort((a, b) => a.d - b.d); }
+// One camera frame is never trusted alone: the answer is a vote of the last 5 frames (a bad angle or a blink cannot decide).
+let fBuf = [], fFar = false, fDbg = null, fGap = 0;
+function faceVote(list) {
+  fBuf.push(list.length ? { top: list[0], d2: list[1] ? list[1].d : 9, list: list.slice(0, 3) } : { top: null, d2: 9, list: [] }); if (fBuf.length > 5) fBuf.shift();
+  const n = fBuf.length, cnt = {};
+  fBuf.forEach(f => { if (f.top && f.top.d < 0.45 && f.d2 - f.top.d > 0.05) cnt[f.top.s.id] = (cnt[f.top.s.id] || 0) + 1; }); // a clear vote: close AND clearly closer than the next one
+  const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  fDbg = { d: list.length ? Math.round(list[0].d * 100) / 100 : null, v: best ? cnt[best] : 0 };
+  if (best && cnt[best] >= 3) { const f = fBuf.slice().reverse().find(x => x.top && x.top.s.id === best); return { kind: 'sure', list: [f.top] }; }
+  if (n < 5) return { kind: 'wait' };                       // not enough frames yet: never decide early
+  if (best && cnt[best] >= 2) return { kind: 'wait' };      // a clear answer is forming: give it a moment
+  const near = fBuf.filter(f => f.top && f.top.d < 0.6).length;
+  if (near >= 3) { const m = {}; fBuf.forEach(f => f.list.forEach(o => { if (!m[o.s.id] || o.d < m[o.s.id].d) m[o.s.id] = o; }));
+    return { kind: 'maybe', list: Object.keys(m).map(id => m[id]).filter(o => o.d < 0.62).sort((a, b) => a.d - b.d).slice(0, 3) }; }
+  if (near === 0) return { kind: 'none' };
+  return { kind: 'wait' };
 }
 async function faceStart() {
   const k = LK(); if (st.cam) await stopCam(); photoClose(); faceStop(true);
@@ -506,12 +516,12 @@ async function faceStart() {
   const box = document.createElement('div'); box.id = 'fcam';
   box.style.cssText = 'position:fixed;inset:0;z-index:65;background:#14100E;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 14px;overflow:auto';
   box.innerHTML = `<div style="width:100%;max-width:440px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">☺ ${k.fTitle}</b><span style="display:flex;gap:8px"><button class="btn" style="width:auto;min-height:40px;padding:0 12px;font-size:13px;background:#3A2F2A;color:#fff;border:1px solid #8B7B70" onclick="faceFlip()">${k.flip}</button><button class="btn" style="width:auto;min-height:40px;padding:0 14px;background:#EBBA4E;color:#2B1D14" onclick="faceStop()">${k.fClose}</button></span></div>
-    <div style="position:relative;width:100%;max-width:440px;aspect-ratio:3/4;max-height:52vh;border-radius:18px;overflow:hidden;border:3px solid #EBBA4E;background:#000"><video id="fcv" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div id="fflash" style="position:absolute;inset:auto 0 0 0;padding:10px;text-align:center;font-weight:800;font-size:18px;display:none"></div></div>
+    <div id="fframe" style="position:relative;width:100%;max-width:440px;aspect-ratio:3/4;max-height:52vh;border-radius:18px;overflow:hidden;border:4px solid #EBBA4E;background:#000;transition:border-color .15s"><video id="fcv" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div id="fflash" style="position:absolute;inset:auto 0 0 0;padding:10px;text-align:center;font-weight:800;font-size:18px;display:none"></div></div>
     <div id="fmsg" style="font-size:14px;text-align:center;max-width:440px;min-height:20px"></div><div id="fres" style="width:100%;max-width:440px"></div>`;
   document.body.appendChild(box); faceUi();
   await faceCamera();
   try { await loadFaceNets(true); } catch (e) { fNote = k.fNoLib; faceUi(); return; }
-  fNote = ''; faceUi(); faceDescs(); faceLoop();
+  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs(); faceLoop();
 }
 async function faceCamera() {
   if (fStream) { fStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); fStream = null; }
@@ -527,13 +537,15 @@ async function faceLoop() {
     try {
       const r = await faceapi.detectSingleFace(v, faceOpts(320, 0.5)).withFaceLandmarks().withFaceDescriptor();
       if (!faceOn) return;
-      if (!r) { fMiss = 0; fSeen = { id: '', n: 0 }; }
+      const fr = $('fframe'); if (fr) fr.style.borderColor = r ? '#7FA85E' : '#EBBA4E'; // green: the camera sees a face
+      if (!r) { fMiss = 0; fFar = false; if (fBuf.length && ++fGap >= 4) { fBuf = []; fDbg = null; } }
       else {
-        const m = faceMatch(r.descriptor), top = m.list ? m.list[0].s.id : '';
-        fSeen = { id: m.kind + top, n: fSeen.id === m.kind + top ? fSeen.n + 1 : 1 };
-        if (m.kind === 'sure' && fSeen.n >= 2) { fHit = m; fMiss = 0; feedback('ok'); }       // the same answer twice in a row (about half a second)
-        else if (m.kind === 'maybe' && fSeen.n >= 3) { fHit = m; fMiss = 0; }
-        else if (m.kind === 'none') fMiss++;
+        fGap = 0; fFar = r.detection.box.width / v.videoWidth < 0.2;
+        const m = faceVote(faceRank(r.descriptor));
+        if (m.kind === 'sure') { fHit = m; fMiss = 0; fBuf = []; feedback('ok'); }
+        else if (m.kind === 'maybe') { fHit = m; fMiss = 0; fBuf = []; }
+        else if (m.kind === 'none') fMiss = 6;
+        else if (fMiss > 0 && fMiss < 6) fMiss = 0;
       }
       faceUi();
     } catch (e) {}
@@ -542,8 +554,9 @@ async function faceLoop() {
 }
 function faceUi() {
   if (!faceOn) return; const k = LK(), msg = $('fmsg'), res = $('fres'); if (!msg || !res) return;
-  const c = faceCands(), ready = c.filter(x => FD[x.id] && FD[x.id].d).length, noPrint = c.filter(x => FD[x.id] && FD[x.id].d === 0 && FD[x.id].n === photoOf(x.id).length).length;
-  msg.innerHTML = esc(fNote || (c.length ? k.fCount(ready) : k.fEmpty)) + (noPrint ? `<div style="opacity:.75;font-size:12.5px;margin-top:2px">${esc(k.fNoPrint(noPrint))}</div>` : '') + (!fHit && !fNote && fMiss >= 6 ? `<div style="color:#F2B8B5;font-weight:700;margin-top:4px">${esc(k.fUnknown)}</div>` : '') + (!fHit && !fNote && fMiss < 6 && c.length ? `<div style="opacity:.75;font-size:12.5px;margin-top:2px">${esc(k.fAim)}</div>` : '');
+  const c = faceCands(), ready = c.filter(x => FD[x.id] && FD[x.id].d).length, noPrint = c.filter(x => FD[x.id] && FD[x.id].d === 0 && FD[x.id].n === photoOf(x.id).length).map(x => String(x.name).split(' ').slice(0, 2).join(' '));
+  const hint = fFar ? k.fFar : fMiss < 6 && c.length ? k.fAim : '';
+  msg.innerHTML = esc(fNote || (c.length ? k.fCount(ready) : k.fEmpty)) + (noPrint.length ? `<div style="color:#F2D49A;font-size:13px;margin-top:3px">${esc(k.fNames(noPrint.slice(0, 4)))}</div>` : '') + (!fHit && !fNote && fMiss >= 6 ? `<div style="color:#F2B8B5;font-weight:700;margin-top:4px">${esc(k.fUnknown)}</div>` : '') + (!fHit && !fNote && hint ? `<div style="opacity:.8;font-size:13px;margin-top:2px;${fFar ? 'color:#F2D49A;font-weight:700' : ''}">${esc(hint)}</div>` : '') + (IS_ADMIN && fDbg && fDbg.d !== null ? `<div style="opacity:.55;font-size:12px;margin-top:4px;direction:ltr">${esc(k.fProx(fDbg.d, fDbg.v))}</div>` : '');
   if (!fHit) { res.innerHTML = ''; return; }
   const pic = (id, w) => `<img src="${esc(photoOf(id))}" alt="" style="width:${w}px;height:${Math.round(w * 1.25)}px;object-fit:cover;border-radius:12px;flex:none">`;
   if (fHit.kind === 'sure') { const x = fHit.list[0].s;
@@ -554,13 +567,13 @@ function faceUi() {
   }
 }
 function facePick(id) { const x = faceCands().find(y => y.id === id); if (!x) return faceReject(); fHit = { kind: 'sure', list: [{ s: x, d: 0 }] }; faceUi(); }
-function faceReject() { (fHit && fHit.list || []).forEach(o => { fSkip[o.s.id] = Date.now() + 4000; }); fHit = null; fSeen = { id: '', n: 0 }; faceUi(); }
+function faceReject() { (fHit && fHit.list || []).forEach(o => { fSkip[o.s.id] = Date.now() + 4000; }); fHit = null; fBuf = []; fMiss = 0; faceUi(); }
 async function faceBoard(id) {
   const k = LK(); fHit = null; faceUi();
   await identify(id); const c = st.cur;
   const fl = $('fflash'), show = (ok, t) => { if (!fl) return; fl.style.display = 'block'; fl.style.background = ok ? '#A8D285' : '#F2B8B5'; fl.style.color = '#2B1D14'; fl.textContent = t; setTimeout(() => { fl.style.display = 'none'; }, 2200); };
   if (!c || cardRefused(c)) { show(false, (c ? c.name + ': ' : '') + refusalText(c)); st.cur = null; render(); return; }
-  board(true); hideConfirm(); show(true, k.fBoarded(c.name || id)); fSeen = { id: '', n: 0 }; fSkip[id] = Date.now() + 5000; faceUi();
+  board(true); hideConfirm(); show(true, k.fBoarded(c.name || id)); fBuf = []; fSkip[id] = Date.now() + 5000; faceUi();
 }
 
 /* ---------- trip status + location ---------- */
@@ -747,7 +760,7 @@ const K = {
   noFace: 'لم يظهر الوجه بوضوح. أعد التصوير حتى يتعرّف عليه مشرف الباص.', faceChecking: 'جارٍ فحص الوجه…',
   faceM: 'الوجه', fTitle: 'التعرّف على الوجه', fLoading: 'جارٍ تحميل التعرّف على الوجه… (أول مرة فقط، حوالي ٨ ميغابايت)', fPrep: (a, b) => 'تجهيز الوجوه ' + a + ' / ' + b,
   fCount: n => 'يقارن مع ' + n + ' طالبًا مرّوا على نقطة الاستلام ولم يصعدوا', fEmpty: 'لا يوجد طلاب بصور ينتظرون الصعود الآن.', fAim: 'وجّه الكاميرا إلى وجه الطالب',
-  fUnknown: 'لم يُتعرَّف عليه. استخدم QR أو البحث بالاسم.', fSure: 'تطابق', fMaybe: 'غير متأكد — اختر الطالب:', fNotHim: 'ليس هو', fNoneOf: 'لا أحد منهم',
+  fUnknown: 'هذا الوجه ليس بين من مرّوا على الاستلام (أو صورته غير واضحة). استخدم QR أو البحث بالاسم.', fFar: 'اقترب قليلًا من الطالب', fSteady: 'ثبّت الجوال وانظر إلى الوجه', fNames: ns => 'صورة ' + ns.join('، ') + ' بلا وجه واضح: أعد تصويرهم عند نقطة الاستلام (أو استخدم QR)', fProx: (d, v) => 'القرب ' + d + ' · ' + v + '/5', needFace: 'لا يمكن تأكيد الوصول: لا يظهر وجه في الصورة. أعد التصوير، أو اختر «بلا صورة».', noFaceNotSaved: 'لم تُحفظ الصورة: لا يظهر فيها وجه واضح. أعد التصوير.', fSure: 'تطابق', fMaybe: 'غير متأكد — اختر الطالب:', fNotHim: 'ليس هو', fNoneOf: 'لا أحد منهم',
   fBoarded: n => '✓ صعد: ' + n, fNoLib: 'تعذّر تحميل التعرّف على الوجه. تحقق من الإنترنت ثم أعد المحاولة.', fClose: 'إغلاق', fNoPrint: n => n + ' بلا وجه واضح في صورتهم (استخدم QR أو الاسم)',
   otherDesk: b => 'طالب باص ' + b + '. يمكنك استلامه هنا، ثم وجّهه إلى باص ' + b + '.', already: (t, p) => 'تم استلامه الساعة ' + t + ' · ' + (p ? 'الجهاز ✓' : 'بلا جهاز'), goBus: b => 'اتجه إلى باص ' + b,
   cfmC: 'تم الاستلام', done: 'تم استلام', undoC: 'تراجع عن الاستلام', undoneC: 'أُلغي الاستلام', noneDone: 'لم يصل أحد بعد', allArrived: 'وصل الجميع',
@@ -764,7 +777,7 @@ const K = {
   noFace: 'The face is not clear. Retake the photo so the bus supervisor can recognise him.', faceChecking: 'Checking the face…',
   faceM: 'Face', fTitle: 'Face recognition', fLoading: 'Loading face recognition… (first time only, about 8 MB)', fPrep: (a, b) => 'Preparing faces ' + a + ' / ' + b,
   fCount: n => 'Comparing with ' + n + ' students who passed reception and are not on the bus', fEmpty: 'No photographed students are waiting to board now.', fAim: 'Point the camera at the student’s face',
-  fUnknown: 'Not recognised. Use the QR code or the name search.', fSure: 'Match', fMaybe: 'Not sure — pick the student:', fNotHim: 'Not him', fNoneOf: 'None of them',
+  fUnknown: 'This face is not among those who passed reception (or the photo is not clear). Use the QR code or the name search.', fFar: 'Come a little closer', fSteady: 'Hold the phone steady and look at the face', fNames: ns => 'The photo of ' + ns.join(', ') + ' has no clear face: retake it at reception (or use QR)', fProx: (d, v) => 'Closeness ' + d + ' · ' + v + '/5', needFace: 'Cannot confirm arrival: no face in the photo. Retake it, or choose «No photo».', noFaceNotSaved: 'The photo was not saved: no clear face in it. Retake it.', fSure: 'Match', fMaybe: 'Not sure — pick the student:', fNotHim: 'Not him', fNoneOf: 'None of them',
   fBoarded: n => '✓ Boarded: ' + n, fNoLib: 'Could not load face recognition. Check the internet and try again.', fClose: 'Close', fNoPrint: n => n + ' without a clear face in their photo (use QR or the name)',
   otherDesk: b => 'Bus ' + b + ' student. You can receive him here, then send him to bus ' + b + '.', already: (t, p) => 'Received at ' + t + ' · ' + (p ? 'phone ✓' : 'no phone'), goBus: b => 'Go to bus ' + b,
   cfmC: 'Received', done: 'Received', undoC: 'Undo reception', undoneC: 'Reception undone', noneDone: 'Nobody has arrived yet', allArrived: 'Everyone has arrived',
@@ -805,7 +818,7 @@ function counterCard(c) {
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ${st.cPhoto || photoOk(c) ? 'alt' : ''}" style="flex:2" onclick="photoOpen()">${st.cPhoto || photoOf(c.id) ? k.retake : k.takePhoto}</button>${st.cPhoto || photoOf(c.id) ? '' : `<button class="btn alt" style="flex:1;${st.cNoPhoto ? 'background:#F3D9A4;border:2px solid #EBBA4E' : ''}" onclick="toggleNoPhoto()">${k.noPhoto}</button>`}</div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ${st.cPhone === 'yes' ? '' : 'alt'}" style="flex:1;${pick('yes')}" onclick="setCPhone('yes')">${k.phoneYes}</button><button class="btn ${st.cPhone === 'no' ? '' : 'alt'}" style="flex:1;${pick('no')}" onclick="setCPhone('no')">${k.phoneNo}</button></div>
     <button class="tick ${st.cPass ? 'on' : ''}" style="margin-top:10px" onclick="toggleCPass()"><span class="sq">✓</span><span style="flex:1">${k.passport}</span></button>
-    ${st.cPhoto && st.cFace === 'none' ? `<div class="banner warn" style="margin-top:10px">${k.noFace}</div>` : ''}
+    ${st.cPhoto && st.cFace === 'none' ? `<div class="banner bad" style="margin-top:10px">${k.needFace}</div>` : ''}
     <button class="btn full" style="margin-top:12px" ${counterReady(c) ? '' : 'disabled'} onclick="counterGo()">${k.confirm}</button>${counterReady(c) ? '' : `<div class="muted" style="font-size:12.5px;margin-top:6px">${k.needBoth}</div>`}`;
   return `<div class="card" style="border-color:var(--brand)">${stuHead(c, st.cPhoto)}${act}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
 }
@@ -814,7 +827,7 @@ function setCPhone(v) { st.cPhone = v; render(); }
 function toggleCPass() { st.cPass = !st.cPass; render(); }
 function toggleNoPhoto() { st.cNoPhoto = !st.cNoPhoto; render(); }
 const photoOk = c => !!(st.cPhoto || st.cNoPhoto || photoOf(c.id) || c.hasPhoto); // a photo now, an older one, or «no photo» chosen
-const counterReady = c => !!(st.cPhone && st.cPass && photoOk(c));
+const counterReady = c => !!(st.cPhone && st.cPass && photoOk(c) && !(st.cPhoto && st.cFace === 'none'));
 function counterGo() {
   const c = st.cur, k = LK(); if (!c || !counterReady(c) || c.counter || c.state === 'withdrawn') return;
   const phone = st.cPhone, s = rosterFind(c.id);
