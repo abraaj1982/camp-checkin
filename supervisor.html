@@ -121,12 +121,16 @@ async function flush() {
         continue;
       }
       queue.splice(queue.indexOf(op), 1); saveQueue();
-      applyServerResult(op, r);
+      applyServerResult(op, r); if (!r.success) needFresh = true; // a refusal: the list must be refreshed now to show the truth
     }
   } finally { flushing = false; }
-  await refreshRoster(true);
+  // The list is refreshed after sending, but at most every 30 s (a refresh per record doubled the load on the server at the busy time).
+  const since = Date.now() - lastRosterAt;
+  if (needFresh || since >= ROSTER_MIN_MS) { needFresh = false; await refreshRoster(true); }
+  else if (!rosterSoon) rosterSoon = setTimeout(() => { rosterSoon = null; refreshRoster(true).then(render); }, ROSTER_MIN_MS - since + 200);
   render();
 }
+let lastRosterAt = 0, needFresh = false, rosterSoon = null; const ROSTER_MIN_MS = 30000;
 function applyServerResult(op, r) {
   if (!r || r.code === 'BEFORE_RESET') return; // made before the rehearsal data was reset: dropped quietly
   if (op.kind === 'counter' && !r.success && r.code !== 'DUPLICATE' && r.code !== 'NOTHING_TO_UNDO') { st.banner = { cls: 'bad', msg: r.error || L().error || '' }; feedback('bad'); return; }
@@ -182,7 +186,7 @@ async function refreshRoster(silent) {
   try {
     const body = { action: 'roster' }; if (canPick && st.pick) body.bus = st.pick; if (MODE === 'counter') body.mode = 'counter';
     body.pending = queue.length; body.pendingMins = queue.length ? Math.floor((Date.now() - Math.min.apply(null, queue.map(op => op.body.clientTime || Date.now()))) / 60000) : 0; // server health: the leader sees a phone whose records are stuck
-    const r = await api(body);
+    const r = await api(body); lastRosterAt = Date.now();
     if (r.success && r.buses) st.buses = r.buses;
     if (r.success && r.needBus) { st.roster = null; st.loadErr = ''; paintHero(); }
     else if (r.success) { phEpoch(r.photoEpoch); st.roster = withQueue(r); store.set('roster', st.roster); if (r.bus) { if (!canPick) me.bus = r.bus; paintHero(); } if (MODE === 'bus') prefetchPhotos().then(() => { if (faceOn) faceDescs(); }); }

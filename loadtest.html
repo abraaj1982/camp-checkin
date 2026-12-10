@@ -26,7 +26,8 @@
  </section>
  <section class="card" id="runCard" hidden><h2 class="h2">٢) التشغيل</h2>
   <div id="stuMsg" style="margin-bottom:8px"></div>
-  <div class="row2"><label>مدة المرحلة الأولى (دقائق) <input id="mins" type="number" min="1" max="10" value="3" style="width:80px"></label>
+  <div class="row2"><label>الحمل <select id="prof"><option value="real">واقعي: ذروة المخيم (حوالي ٢٠ تسجيلًا في الدقيقة)</option><option value="hard">قاسٍ: ضعف الذروة وأكثر (للحدود القصوى)</option></select></label>
+   <label>مدة المرحلة الأولى (دقائق) <input id="mins" type="number" min="1" max="10" value="3" style="width:80px"></label>
    <button class="btn" style="width:auto;padding:0 18px" id="goBtn">ابدأ الاختبار</button><button class="btn alt" style="width:auto;padding:0 18px" id="stopBtn" disabled>إيقاف</button></div>
   <div id="phase" class="big" style="margin-top:12px"></div>
  </section>
@@ -90,7 +91,7 @@ $('loginBtn').onclick = async () => {
     if (r.role !== 'admin' && perms.indexOf('*') === -1) { $('loginMsg').textContent = 'يلزم حساب الأدمن.'; token = ''; return; }
     const ro = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ token: token, action: 'roster', mode: 'counter' }) })).json();
     if (!ro.success) { $('loginMsg').textContent = ro.error || 'تعذّر تحميل الطلاب'; return; }
-    students = ro.students.filter(s => /تجرب|تجريب/.test(s.name) && s.state !== 'withdrawn');
+    students = ro.students.filter(s => /تجرب|تجريب/.test(s.name) && ['withdrawn', 'boarded', 'on_trip', 'departed'].indexOf(s.state) === -1); // those who already boarded in earlier tests cannot be undone: skipped
     $('loginCard').hidden = true; $('runCard').hidden = false;
     $('stuMsg').innerHTML = students.length >= 8 ? `سيُستخدم <b>${students.length}</b> طالبًا تجريبيًا فقط (من ${ro.students.length} في الكشف). ${students.filter(s => s.counter).length ? 'منهم ' + students.filter(s => s.counter).length + ' عليهم «استلام» الآن: سيُبدأ بالتراجع لهم.' : ''}` : `<div class="banner bad">يلزم ٨ طلاب تجريبيين على الأقل (وجدت ${students.length}).</div>`;
     $('goBtn').disabled = students.length < 8;
@@ -104,6 +105,8 @@ $('goBtn').onclick = async () => {
   const want = {}; students.forEach(s => { want[s.id] = !!s.counter; }); // what each student SHOULD be at the end (arrived or not)
   const toggle = async (s, kind) => { const op = want[s.id] ? 'undo' : 'arrive'; const x = await write(kind, { action: 'counter', op: op, studentId: s.id, phone: 'yes', passport: true });
     if (x.r && x.r.success) want[s.id] = op === 'arrive'; else if (x.r) log(kind + ' ' + s.id + ': ' + (x.r.code || x.r.error)); return x; };
+  const GAP = $('prof').value === 'hard' ? { min: 6000, span: 4000 } : { min: 20000, span: 12000 }; // real: each of the 8 devices records every ~20-32 s (about 20 a minute together)
+  log('الحمل: ' + ($('prof').value === 'hard' ? 'قاسٍ' : 'واقعي'));
   const t0 = Date.now(), mins = Math.max(1, Math.min(10, Number($('mins').value) || 3)), until = t0 + mins * 60000;
   const tick = setInterval(() => { paint(); if (!stop) $('phase').textContent = 'المرحلة ١: ذروة مستمرة — ' + Math.max(0, Math.round((until - Date.now()) / 1000)) + ' ثانية متبقية'; }, 1000);
   log('بدأ الاختبار: ' + students.length + ' طالبًا، ' + mins + ' دقيقة');
@@ -111,7 +114,10 @@ $('goBtn').onclick = async () => {
   const groups = Array.from({ length: 8 }, (_, i) => students.filter((_, j) => j % 8 === i));
   const dev = async (i) => { const mine = groups[i]; let k = 0;
     await new Promise(r => setTimeout(r, i * 900));
-    while (!stop && Date.now() < until) { const s = mine[k++ % mine.length]; await toggle(s, 'تسجيل'); await call('تحديث القائمة', { action: 'roster', mode: 'counter' }); await new Promise(r => setTimeout(r, 6000 + Math.random() * 4000)); } };
+    let lastList = 0; // like the phone now: the list is refreshed at most every 30 s
+    while (!stop && Date.now() < until) { const s = mine[k++ % mine.length]; await toggle(s, 'تسجيل');
+      if (Date.now() - lastList >= 30000) { lastList = Date.now(); await call('تحديث القائمة', { action: 'roster', mode: 'counter' }); }
+      await new Promise(r => setTimeout(r, GAP.min + Math.random() * GAP.span)); } };
   const leader = async (i) => { await new Promise(r => setTimeout(r, i * 7000)); while (!stop && Date.now() < until) { await call('لوحة القائد', { action: 'leaderAll' }); await new Promise(r => setTimeout(r, 15000)); } };
   await Promise.all([...groups.map((_, i) => dev(i)), leader(0), leader(1)]);
   // phase 2: 20 records in the same second, then 20 list refreshes
