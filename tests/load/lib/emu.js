@@ -30,6 +30,8 @@ function createEmu(seedOut, cfg) {
       case 'append': return later(L.append, () => { book[a[0]].rows.push(a[1]); return true; });
       case 'setValues': return later(L.set, () => { const [n, r, c, vs] = a, rows = book[n].rows; vs.forEach((row, i) => { rows[r - 1 + i] = rows[r - 1 + i] || []; row.forEach((v, j) => rows[r - 1 + i][c - 1 + j] = v); }); return true; });
       case 'getRange': return later(L.getRange, () => { const [n, r, c, nr, nc] = a, rows = book[n].rows, o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push((rows[r - 1 + i] || [])[c - 1 + j] ?? ''); o.push(row); } return o; });
+      case 'clear': return later(L.set, () => { const [n, r, c, nr, nc] = a, rows = book[n].rows; for (let i = 0; i < nr; i++) { const row = rows[r - 1 + i]; if (row) for (let j = 0; j < nc; j++) row[c - 1 + j] = ''; } while (rows.length > 1 && rows[rows.length - 1].every(v => v === '' || v === undefined || v === null)) rows.pop(); return true; });
+      case 'copy': return later(L.open, () => { (book.__copies = book.__copies || []).push(a[0]); return true; });
       case 'cget': return later(L.cache, () => { const e = cache[a[0]]; return e && e.exp > Date.now() ? e.v : null; });
       case 'cput': return later(L.cache, () => { if (a[1].length > 100 * 1024) throw new Error('Argument too large: value'); cache[a[0]] = { v: a[1], exp: Date.now() + (a[2] || 600) * 1000 * S }; return true; });
       case 'cdel': return later(L.cache, () => { a[0].forEach(k => delete cache[k]); return true; });

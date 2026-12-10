@@ -128,7 +128,7 @@ async function flush() {
   render();
 }
 function applyServerResult(op, r) {
-  if (!r) return;
+  if (!r || r.code === 'BEFORE_RESET') return; // made before the rehearsal data was reset: dropped quietly
   if (op.kind === 'counter' && !r.success && r.code !== 'DUPLICATE' && r.code !== 'NOTHING_TO_UNDO') { st.banner = { cls: 'bad', msg: r.error || L().error || '' }; feedback('bad'); return; }
   if (op.kind === 'temp' && !r.success) { st.banner = { cls: 'bad', msg: r.error || '' }; return; }
   if (op.kind === 'photo' && !r.success) { st.banner = { cls: 'bad', msg: LK().photoFail + (r.error ? ' (' + r.error + ')' : '') }; return; }

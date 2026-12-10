@@ -15,11 +15,11 @@ function rpc(op, a) {
 function sheetProxy(n) {
   return { getDataRange: () => ({ getValues: () => rpc('read', [n]) }), getLastRow: () => rpc('lastRow', [n]), getLastColumn: () => rpc('lastCol', [n]),
     appendRow: r => rpc('append', [n, r]), getName: () => n, setFrozenRows() {},
-    getRange: (r, c, nr = 1, nc = 1) => ({ setValue: v => rpc('setValues', [n, r, c, [[v]]]), setValues: vs => rpc('setValues', [n, r, c, vs]), getValues: () => rpc('getRange', [n, r, c, nr, nc]), getValue: () => rpc('getRange', [n, r, c, 1, 1])[0][0] }) };
+    getRange: (r, c, nr = 1, nc = 1) => ({ setValue: v => rpc('setValues', [n, r, c, [[v]]]), setValues: vs => rpc('setValues', [n, r, c, vs]), getValues: () => rpc('getRange', [n, r, c, nr, nc]), getValue: () => rpc('getRange', [n, r, c, 1, 1])[0][0], clearContent: () => rpc('clear', [n, r, c, nr, nc]) }) };
 }
 
 const svc = {
-  SpreadsheetApp: { openById: () => { rpc('open', []); return { getSheetByName: n => rpc('has', [n]) ? sheetProxy(n) : null, getName: () => 'x' }; } },
+  SpreadsheetApp: { openById: () => { rpc('open', []); return { getSheetByName: n => rpc('has', [n]) ? sheetProxy(n) : null, getName: () => 'x', copy: name => { rpc('copy', [name]); return { getSheetByName: () => null, getUrl: () => 'https://docs.google.com/spreadsheets/d/emulated-copy' }; } }; } },
   CacheService: { getScriptCache: () => ({ get: k => rpc('cget', [k]), put: (k, v, t) => rpc('cput', [k, v, t]), remove: k => rpc('cdel', [[k]]), removeAll: ks => rpc('cdel', [ks]) }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => rpc('pget', [k]), setProperty: (k, v) => rpc('pset', [k, v]), deleteProperty: k => rpc('pset', [k, null]) }) },
   LockService: { getScriptLock: () => ({ waitLock: ms => { rpc('lock', [ms, curAction]); held = true; }, tryLock: ms => { try { rpc('lock', [ms, curAction]); held = true; return true; } catch (e) { return false; } }, releaseLock: () => { if (held) { held = false; rpc('unlock', []); } } }) }

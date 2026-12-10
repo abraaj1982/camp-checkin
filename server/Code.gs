@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-09.1';
+const BUILD = '2026-12-10.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -51,6 +51,8 @@ const ACTIONS_ = {
   photoSave: function(d) { return handlePhotoSave_(d); },
   photoGet: function(d) { return handlePhotoGet_(d); },
   photosDeleteAll: function(d) { return handlePhotosDeleteAll_(d); },
+  resetPreview: function(d) { return handleResetPreview_(d); },
+  resetEventData: function(d) { return handleResetEventData_(d); },
   tempExit: function(d) { return handleTempExit_(d); },
   busState: function(d) { return handleBusState_(d); },
   busStatus: function(d) { return handleBusStatus_(d); },
@@ -139,6 +141,8 @@ function doPost(e) {
     const data = JSON.parse(e.postData.contents);
     const fn = Object.prototype.hasOwnProperty.call(ACTIONS_, data.action) ? ACTIONS_[data.action] : null;
     if (!fn) return json_({ success: false, error: 'Invalid action' });
+    // A record made on a phone BEFORE the rehearsal data was reset (kept offline, sent later) is refused, so the rehearsal never comes back.
+    if (data.clientTime) { const resetAt = Number(getSetting_('DataResetAt')) || 0; if (resetAt && Number(data.clientTime) < resetAt) return json_({ success: false, code: 'BEFORE_RESET', error: 'سُجّل قبل إعادة ضبط البيانات، فلم يُحفظ' }); }
     const out = fn(data);
     if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
@@ -1157,6 +1161,69 @@ function handlePhotosDeleteAll_(data) {
       setSetting_('PhotosEpoch', String(Date.now()));
       writeAudit_(user.Username, 'PHOTOS_DELETED', '', count + ' photos');
       return { success: true, deleted: count };
+    } finally {
+      lock.releaseLock();
+    }
+  });
+}
+
+// ---------------- Reset after the rehearsals (admin only) ----------------
+// Clears the records of what HAPPENED (scans, photos, buses, cases...), keeps what was SET UP (students, users, settings, stages,
+// program, committees, shirt stock) and the audit log. A copy of the whole platform sheet is made first (its photos are emptied).
+// Everyone is signed out, and records made on a phone before the reset are refused when they arrive (see doPost).
+const RESET_TABS_ = [
+  ['Scans', 'الوصول والاستلام والصعود والخروج المؤقت'], ['Photos', 'صور الطلاب'], ['BusLive', 'حالة الباصات ومواقعها'], ['Rounds', 'جولات التحقق'],
+  ['Bags', 'الحقائب'], ['Cases', 'البلاغات'], ['MedicalCases', 'الحالات الطبية'], ['MedClearances', 'إذن الطبيب'], ['Withdrawals', 'الانسحابات'],
+  ['Custody', 'الأمانات'], ['LostItems', 'المفقودات'], ['Announcements', 'الإعلانات'], ['Results', 'النتائج'], ['ShirtLog', 'سجل توزيع القمصان']
+];
+const RESET_WORD_ = 'إعادة ضبط';
+const isAdmin_ = function(u) { return u && u.Role === 'admin'; };
+function resetCounts_() {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  return RESET_TABS_.map(function(t) { const sh = ss.getSheetByName(t[0]); return { tab: t[0], label: t[1], rows: sh ? Math.max(0, sh.getLastRow() - 1) : 0, exists: !!sh }; }).filter(function(x) { return x.exists; });
+}
+function handleResetPreview_(data) {
+  return withAuth_(data, isAdmin_, function() {
+    const at = Number(getSetting_('DataResetAt')) || 0;
+    return { success: true, tabs: resetCounts_().map(function(x) { return { tab: x.tab, label: x.label, rows: x.rows }; }), lastResetAt: at ? new Date(at).toISOString() : '', word: RESET_WORD_ };
+  });
+}
+function handleResetEventData_(data) {
+  return withAuth_(data, isAdmin_, function(user) {
+    if (String(data.confirm || '').trim() !== RESET_WORD_) return { success: false, code: 'CONFIRM', error: 'اكتب «' + RESET_WORD_ + '» للتأكيد' };
+    const known = RESET_TABS_.map(function(t) { return t[0]; });
+    const want = (Array.isArray(data.tabs) ? data.tabs : known).map(String).filter(function(t) { return known.indexOf(t) !== -1; });
+    if (!want.length) return { success: false, code: 'NOTHING', error: 'لم تختر أي بيانات' };
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      const ss = SpreadsheetApp.openById(SHEET_ID), stamp = new Date();
+      // 1) the archive copy first: if it cannot be made, nothing is deleted
+      const name = 'MUKHAYYAM أرشيف قبل إعادة الضبط ' + Utilities.formatDate(stamp, 'Asia/Muscat', 'yyyy-MM-dd HH:mm');
+      let copy;
+      try { copy = ss.copy(name); } catch (e) { return { success: false, code: 'BACKUP_FAILED', error: 'تعذّر إنشاء النسخة الاحتياطية، فلم يُمسح شيء' }; }
+      try { const cp = copy.getSheetByName('Photos'); if (cp && cp.getLastRow() >= 2) cp.getRange(2, 1, cp.getLastRow() - 1, Math.max(1, cp.getLastColumn())).clearContent(); } catch (e) { /* the archive keeps no photos */ }
+      // 2) the records (headers stay)
+      const counts = {};
+      want.forEach(function(t) {
+        const sh = ss.getSheetByName(t); if (!sh) return;
+        const n = sh.getLastRow(); counts[t] = Math.max(0, n - 1);
+        if (n >= 2) sh.getRange(2, 1, n - 1, Math.max(1, sh.getLastColumn())).clearContent();
+      });
+      // 3) the reset moment (old offline records are refused after it) + every phone drops its photos
+      setSetting_('DataResetAt', String(stamp.getTime()));
+      if (want.indexOf('Photos') !== -1) setSetting_('PhotosEpoch', String(stamp.getTime()));
+      // 4) everyone signs in again
+      let signedOut = 0;
+      if (data.signOutAll !== false) {
+        const us = getSheetByName_(USERS_SHEET), uv = us.getDataRange().getValues(), ie = uv[0].indexOf('TokenEpoch');
+        if (ie !== -1 && uv.length > 1) { const col = uv.slice(1).map(function(r) { return [(Number(r[ie]) || 0) + 1]; }); us.getRange(2, ie + 1, col.length, 1).setValues(col); signedOut = col.length; }
+        clearUsersCache_();
+      }
+      // 5) the server's short memories
+      try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1', 'counter_on', 'photo_ids', 'lost_v1']); } catch (e) { /* ignore */ }
+      writeAudit_(user.Username, 'RESET_EVENT_DATA', '', JSON.stringify(counts) + ' · archive: ' + name);
+      return { success: true, counts: counts, archive: name, archiveUrl: copy.getUrl ? copy.getUrl() : '', signedOut: signedOut };
     } finally {
       lock.releaseLock();
     }

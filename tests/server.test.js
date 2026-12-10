@@ -5,8 +5,9 @@ const book={};
 const FORMULAS=[];
 function cellIn(v){if(typeof v!=='string')return v;if(v[0]==="'")return v.slice(1);if(/^[=+\-@]/.test(v)&&!/^[-+]?\d+(\.\d+)?$/.test(v))FORMULAS.push(v);return v;}
 function mkSheet(rows){return{rows,getDataRange:()=>({getValues:()=>rows.map(r=>r.slice())}),getLastRow:()=>rows.length,getLastColumn:()=>Math.max(...rows.map(r=>r.length),1),appendRow:(r)=>rows.push(r.map(cellIn)),
- getRange:(r,c,nr=1,nc=1)=>({setValue:(v)=>{rows[r-1]=rows[r-1]||[];rows[r-1][c-1]=cellIn(v);},setValues:(vs)=>vs.forEach((row,i)=>{rows[r-1+i]=rows[r-1+i]||[];row.forEach((v,j)=>rows[r-1+i][c-1+j]=cellIn(v));}),getValues:()=>{const o=[];for(let i=0;i<nr;i++){const row=[];for(let j=0;j<nc;j++)row.push((rows[r-1+i]||[])[c-1+j]??'');o.push(row);}return o;}})};}
-const ss={getSheetByName:n=>book[n]||null,insertSheet:n=>(book[n]=mkSheet([[]]))};
+ getRange:(r,c,nr=1,nc=1)=>({setValue:(v)=>{rows[r-1]=rows[r-1]||[];rows[r-1][c-1]=cellIn(v);},setValues:(vs)=>vs.forEach((row,i)=>{rows[r-1+i]=rows[r-1+i]||[];row.forEach((v,j)=>rows[r-1+i][c-1+j]=cellIn(v));}),getValues:()=>{const o=[];for(let i=0;i<nr;i++){const row=[];for(let j=0;j<nc;j++)row.push((rows[r-1+i]||[])[c-1+j]??'');o.push(row);}return o;},clearContent:()=>{for(let i=0;i<nr;i++){const row=rows[r-1+i];if(row)for(let j=0;j<nc;j++)row[c-1+j]='';}while(rows.length>1&&rows[rows.length-1].every(v=>v===''||v===undefined||v===null))rows.pop();}})};}
+const COPIES=[];let copyFail=false;
+const ss={getSheetByName:n=>book[n]||null,insertSheet:n=>(book[n]=mkSheet([[]])),copy:n=>{if(copyFail)throw new Error('quota');const snap={};for(const k of Object.keys(book))snap[k]=mkSheet(book[k].rows.map(r=>r.slice()));COPIES.push({name:n,book:snap});return{getSheetByName:k=>snap[k]||null,getUrl:()=>'https://docs.google.com/spreadsheets/d/copy'};}};
 let fetchFail=false;const fetchLog=[];
 const props={},cache={};
 const ctx={console,Logger:{log:()=>{}},Date,
@@ -1050,5 +1051,45 @@ r=post({action:'photosDeleteAll',token:T});assert(r.success&&r.deleted===2,'«de
 assert(!book.Photos.rows.slice(1).some(x=>String(x[3]||'').length>0),'no image is left in the sheet');
 r=post({action:'roster',token:t1});assert(r.photoEpoch!==e0&&!r.students.some(x=>x.hasPhoto),'the epoch changed (phones drop their copies) and nobody has a photo');
 r=post({action:'photoGet',token:t1,ids:[bus1.id]});assert(r.success&&!r.photos[bus1.id],'nothing to fetch after the deletion');
+}
+
+// ---- reset after the rehearsals (admin only): archive copy, records cleared, setup kept, everyone signed out, old offline records refused
+{
+for(const k of Object.keys(cache))delete cache[k];
+let tA=post({action:'login',username:'Admin',password:'pw-12345'}).token, ts1=post({action:'login',username:'sup1',password:'p1-12345'}).token;
+post({action:'createUser',token:tA,username:'mgr1',password:'m1-12345',fullName:'مدير مستخدمين',role:'secretariat',permissions:['manage'],committees:[]});
+const tm=post({action:'login',username:'mgr1',password:'m1-12345'}).token;
+const IMG2='data:image/jpeg;base64,'+'B'.repeat(6000), deskT=post({action:'login',username:'deskp',password:'dp-12345'}).token;
+const sb=run('readStudents_()').students.find(x=>x.bus==='1');
+post({action:'photoSave',token:deskT,studentId:sb.id,image:IMG2});
+const before=Date.now()-1000;
+post({action:'createCase',token:ts1,type:'other',text:'بلاغ بروفة',clientId:'rs-case1'});
+const usersBefore=book.Users.rows.length, studentsBefore=book.Bus.rows.length, auditBefore=book.AuditLog.rows.length;
+assert(book.Scans.rows.length>1&&book.Photos.rows.length>1,'there is rehearsal data to clear');
+let r=post({action:'resetPreview',token:tm});assert(!r.success,'only the admin role may reset (a users manager may not)');
+r=post({action:'resetPreview',token:ts1});assert(!r.success,'a supervisor may not reset');
+r=post({action:'resetPreview',token:tA});assert(r.success&&r.tabs.find(x=>x.tab==='Scans').rows>0&&r.word==='إعادة ضبط','preview lists what will be cleared, with counts');
+r=post({action:'resetEventData',token:tA,confirm:'نعم'});assert(!r.success&&r.code==='CONFIRM'&&book.Scans.rows.length>1,'wrong confirmation word: nothing cleared');
+copyFail=true;r=post({action:'resetEventData',token:tA,confirm:'إعادة ضبط'});copyFail=false;
+assert(!r.success&&r.code==='BACKUP_FAILED'&&book.Scans.rows.length>1&&book.Photos.rows.length>1,'no archive copy -> nothing cleared');
+const scansN=book.Scans.rows.length-1;
+r=post({action:'resetEventData',token:tA,confirm:'إعادة ضبط'});
+assert(r.success&&r.counts.Scans===scansN&&r.signedOut===usersBefore-1&&/أرشيف/.test(r.archive),'reset done: counts, archive name, everyone signed out');
+const cp=COPIES[COPIES.length-1];
+assert(cp&&cp.book.Scans.rows.length-1===scansN,'the archive copy holds the rehearsal records');
+assert(!cp.book.Photos.rows.slice(1).some(x=>String(x[3]||'').length>0),'the archive copy keeps NO photos');
+for(const t of ['Scans','Photos','Cases','BusLive','Rounds'])if(book[t])assert(book[t].rows.length===1&&book[t].rows[0].length>1,t+' cleared, header kept');
+assert(book.Users.rows.length===usersBefore&&book.Bus.rows.length===studentsBefore,'users and students kept');
+assert(book.AuditLog.rows.length>auditBefore&&book.AuditLog.rows.some(x=>x[2]==='RESET_EVENT_DATA'),'the audit log is kept and records the reset');
+r=post({action:'roster',token:ts1});assert(!r.success&&r.code==='REVOKED','old sessions are signed out');
+tA=post({action:'login',username:'Admin',password:'pw-12345'}).token; ts1=post({action:'login',username:'sup1',password:'p1-12345'}).token;
+r=post({action:'roster',token:ts1});assert(r.success&&r.students.every(x=>x.state!=='boarded'&&!x.counter&&!x.hasPhoto),'after the reset every student is «not arrived», no photo');
+r=post({action:'scan',token:ts1,studentId:sb.id,op:'board',method:'qr',clientId:'rs-old',clientTime:before});
+assert(!r.success&&r.code==='BEFORE_RESET'&&book.Scans.rows.length===1,'a record made on a phone before the reset is refused');
+const deskT2=post({action:'login',username:'deskp',password:'dp-12345'}).token;
+r=post({action:'counter',token:deskT2,op:'arrive',studentId:sb.id,phone:'yes',passport:true,clientId:'rs-c',clientTime:Date.now()});assert(r.success,'reception works again after the reset');
+r=post({action:'scan',token:ts1,studentId:sb.id,op:'board',method:'qr',clientId:'rs-new',clientTime:Date.now()});
+assert(r.success&&book.Scans.rows.length===3,'a new boarding after the reset works');
+r=post({action:'resetEventData',token:tA,confirm:'إعادة ضبط',tabs:['Users','Bus']});assert(!r.success&&r.code==='NOTHING'&&book.Users.rows.length===usersBefore,'only the known record tabs can ever be cleared');
 }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
