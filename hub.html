@@ -191,6 +191,12 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
       <div class="hint">بعد البروفات، مساء اليوم السابق للمخيم: يمسح ما حدث في البروفة، فيرجع كل طالب «لم يصل».
         <b>يبقى:</b> كشف الطلاب، المستخدمون والصلاحيات، الإعدادات والمراحل والبرنامج، مخزون القمصان، وسجل التدقيق.
         قبل المسح تُحفظ نسخة كاملة من الشيت في Google Drive (بدون الصور). ويُسجَّل خروج الجميع، وأي تسجيل قديم بقي في جوال يُرفض.</div>
+      <div id="pinBox" style="margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:12px">
+        <div id="pinState" style="font-weight:700"></div>
+        <input type="password" inputmode="numeric" autocomplete="off" id="pinOld" placeholder="الرمز الحالي" style="margin-top:8px" hidden>
+        <input type="password" inputmode="numeric" autocomplete="off" id="pinNew" placeholder="رمز جديد: أرقام فقط، من ٦ إلى ١٢" style="margin-top:8px">
+        <button type="button" class="btn secondary" id="pinSaveBtn" style="margin-top:8px">حفظ الرمز</button>
+      </div>
       <button type="button" class="btn secondary" id="resetLoadBtn">عرض ما سيُمسح</button>
       <div id="resetBox"></div>
       <div class="msg" id="resetMsg"></div>
@@ -768,28 +774,43 @@ async function unlockAccountFor(username) {
 
 document.getElementById('photosCard').hidden = !can('manage');
 document.getElementById('resetCard').hidden = role !== 'admin';
+function showPinState(has) {
+  document.getElementById('pinState').textContent = has ? 'رمز إعادة الضبط: معيَّن ✓ (لا يمكن استرجاعه، يمكن تغييره فقط)' : 'رمز إعادة الضبط: لم يُعيَّن بعد';
+  document.getElementById('pinOld').hidden = !has; document.getElementById('pinSaveBtn').textContent = has ? 'تغيير الرمز' : 'تعيين الرمز';
+}
+document.getElementById('pinSaveBtn').addEventListener('click', async () => {
+  const m = document.getElementById('resetMsg'), o = document.getElementById('pinOld'), n = document.getElementById('pinNew');
+  try {
+    const r = await api({ action: 'setResetPin', newPin: n.value, oldPin: o.value });
+    if (r.success) { n.value = ''; o.value = ''; showPinState(true); setMsg(m, 'حُفظ رمز إعادة الضبط. احفظه عندك: لا يمكن استرجاعه.', 'ok'); }
+    else setMsg(m, r.error || 'تعذّر الحفظ', 'error');
+  } catch (e) { setMsg(m, 'تعذّر الاتصال', 'error'); }
+});
+(async () => { try { if (role === 'admin') { const d = await api({ action: 'resetPreview' }); if (d.success) showPinState(d.hasPin); } } catch (e) {} })();
 document.getElementById('resetLoadBtn').addEventListener('click', async () => {
   const box = document.getElementById('resetBox'), m = document.getElementById('resetMsg');
   setMsg(m, 'جاري التحميل...', 'ok');
   try {
     const d = await api({ action: 'resetPreview' });
     if (!d.success) { setMsg(m, d.error || 'تعذّر التحميل', 'error'); return; }
+    showPinState(d.hasPin);
+    if (!d.hasPin) { box.innerHTML = ''; setMsg(m, 'عيّن رمز إعادة الضبط أولًا (في الأعلى)، ثم اضغط «عرض ما سيُمسح» من جديد.', 'error'); return; }
     setMsg(m, d.lastResetAt ? 'آخر إعادة ضبط: ' + new Date(d.lastResetAt).toLocaleString('ar') : 'لم تُعمل إعادة ضبط من قبل.', 'ok');
     box.innerHTML = '';
     const list = document.createElement('div'); list.style.cssText = 'margin:10px 0;display:grid;gap:6px';
     d.tabs.forEach(t => { const l = document.createElement('label'); l.style.cssText = 'display:flex;gap:8px;align-items:center'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = true; c.value = t.tab; c.className = 'resetTab'; const sp = document.createElement('span'); sp.textContent = t.label + ' (' + t.rows + ')'; l.append(c, sp); list.appendChild(l); });
     const so = document.createElement('label'); so.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:700'; const sc = document.createElement('input'); sc.type = 'checkbox'; sc.checked = true; sc.id = 'resetSignOut'; const ss = document.createElement('span'); ss.textContent = 'تسجيل خروج كل المستخدمين (أنت أيضًا)'; so.append(sc, ss);
+    const pin = document.createElement('input'); pin.type = 'password'; pin.inputMode = 'numeric'; pin.autocomplete = 'off'; pin.placeholder = 'رمز إعادة الضبط'; pin.style.marginTop = '10px';
     const go = document.createElement('button'); go.type = 'button'; go.className = 'btn'; go.style.cssText = 'background:var(--bad);color:#fff;margin-top:10px'; go.textContent = 'إعادة الضبط الآن';
-    box.append(list, so, go);
+    box.append(list, so, pin, go);
     go.addEventListener('click', async () => {
       const tabs = [...box.querySelectorAll('.resetTab')].filter(x => x.checked).map(x => x.value);
       if (!tabs.length) { setMsg(m, 'لم تختر أي بيانات.', 'error'); return; }
       if (!confirm('سيُمسح ما اخترته نهائيًا من الشيت (بعد حفظ نسخة احتياطية). هل أنت متأكد؟')) return;
-      const w = prompt('للتأكيد اكتب: ' + d.word);
-      if ((w || '').trim() !== d.word) { setMsg(m, 'لم يُمسح شيء.', 'error'); return; }
+      if (!pin.value) { setMsg(m, 'اكتب رمز إعادة الضبط.', 'error'); return; }
       go.disabled = true; setMsg(m, 'جاري حفظ النسخة الاحتياطية ثم المسح... (قد يأخذ دقيقة)', 'ok');
       try {
-        const r = await api({ action: 'resetEventData', confirm: w.trim(), tabs: tabs, signOutAll: document.getElementById('resetSignOut').checked });
+        const r = await api({ action: 'resetEventData', pin: pin.value, tabs: tabs, signOutAll: document.getElementById('resetSignOut').checked });
         if (!r.success) { go.disabled = false; setMsg(m, r.error || 'فشلت إعادة الضبط', 'error'); return; }
         const n = Object.keys(r.counts).reduce((a, k) => a + r.counts[k], 0);
         box.innerHTML = '';

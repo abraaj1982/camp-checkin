@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-10.2';
+const BUILD = '2026-12-10.3';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -53,6 +53,7 @@ const ACTIONS_ = {
   photosDeleteAll: function(d) { return handlePhotosDeleteAll_(d); },
   resetPreview: function(d) { return handleResetPreview_(d); },
   resetEventData: function(d) { return handleResetEventData_(d); },
+  setResetPin: function(d) { return handleSetResetPin_(d); },
   tempExit: function(d) { return handleTempExit_(d); },
   busState: function(d) { return handleBusState_(d); },
   busStatus: function(d) { return handleBusStatus_(d); },
@@ -1179,7 +1180,29 @@ const RESET_TABS_ = [
   ['Bags', 'الحقائب'], ['Cases', 'البلاغات'], ['MedicalCases', 'الحالات الطبية'], ['MedClearances', 'إذن الطبيب'], ['Withdrawals', 'الانسحابات'],
   ['Custody', 'الأمانات'], ['LostItems', 'المفقودات'], ['Announcements', 'الإعلانات'], ['Results', 'النتائج'], ['ShirtLog', 'سجل توزيع القمصان']
 ];
-const RESET_WORD_ = 'إعادة ضبط';
+// The reset is protected by its own secret number (6-12 digits), set from the app by the admin. Only a salted hash is stored; it can never be read back.
+// 5 wrong tries lock the reset for 15 minutes.
+function resetPinState_() { try { const v = getSetting_('ResetPin'); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+function resetPinCheck_(pin) { // '' = ok, else the refusal code
+  const c = CacheService.getScriptCache();
+  if ((Number(c.get('rpin_fail')) || 0) >= 5) return 'PIN_LOCKED';
+  const st = resetPinState_(); if (!st) return 'NO_PIN';
+  if (verifyPassword_(String(pin || ''), st.s, st.h)) { c.remove('rpin_fail'); return ''; }
+  c.put('rpin_fail', String((Number(c.get('rpin_fail')) || 0) + 1), 900);
+  return 'BAD_PIN';
+}
+const RESET_PIN_MSG_ = { NO_PIN: 'لم يُعيَّن رمز إعادة الضبط بعد. عيّنه أولًا.', BAD_PIN: 'رمز إعادة الضبط غير صحيح', PIN_LOCKED: 'محاولات خاطئة كثيرة. حاول بعد ١٥ دقيقة.' };
+function handleSetResetPin_(data) {
+  return withAuth_(data, isAdmin_, function(user) {
+    const nw = String(data.newPin || '');
+    if (!/^\d{6,12}$/.test(nw)) return { success: false, code: 'BAD_FORMAT', error: 'الرمز أرقام فقط، من ٦ إلى ١٢ رقمًا' };
+    if (resetPinState_()) { const bad = resetPinCheck_(data.oldPin); if (bad) { writeAudit_(user.Username, 'RESET_PIN_CHANGE_REFUSED', '', bad); return { success: false, code: bad, error: RESET_PIN_MSG_[bad] }; } }
+    const h = hashPassword_(nw);
+    setSetting_('ResetPin', JSON.stringify({ s: h.saltB64, h: h.hashHex }));
+    writeAudit_(user.Username, 'RESET_PIN_SET', '', '');
+    return { success: true };
+  });
+}
 const isAdmin_ = function(u) { return u && u.Role === 'admin'; };
 function resetCounts_() {
   const ss = SpreadsheetApp.openById(SHEET_ID);
@@ -1188,12 +1211,13 @@ function resetCounts_() {
 function handleResetPreview_(data) {
   return withAuth_(data, isAdmin_, function() {
     const at = Number(getSetting_('DataResetAt')) || 0;
-    return { success: true, tabs: resetCounts_().map(function(x) { return { tab: x.tab, label: x.label, rows: x.rows }; }), lastResetAt: at ? new Date(at).toISOString() : '', word: RESET_WORD_ };
+    return { success: true, tabs: resetCounts_().map(function(x) { return { tab: x.tab, label: x.label, rows: x.rows }; }), lastResetAt: at ? new Date(at).toISOString() : '', hasPin: !!resetPinState_() };
   });
 }
 function handleResetEventData_(data) {
   return withAuth_(data, isAdmin_, function(user) {
-    if (String(data.confirm || '').trim() !== RESET_WORD_) return { success: false, code: 'CONFIRM', error: 'اكتب «' + RESET_WORD_ + '» للتأكيد' };
+    const badPin = resetPinCheck_(data.pin);
+    if (badPin) { writeAudit_(user.Username, 'RESET_REFUSED', '', badPin); return { success: false, code: badPin, error: RESET_PIN_MSG_[badPin] }; }
     const known = RESET_TABS_.map(function(t) { return t[0]; });
     const want = (Array.isArray(data.tabs) ? data.tabs : known).map(String).filter(function(t) { return known.indexOf(t) !== -1; });
     if (!want.length) return { success: false, code: 'NOTHING', error: 'لم تختر أي بيانات' };

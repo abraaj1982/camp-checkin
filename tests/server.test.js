@@ -1069,12 +1069,25 @@ const usersBefore=book.Users.rows.length, studentsBefore=book.Bus.rows.length, a
 assert(book.Scans.rows.length>1&&book.Photos.rows.length>1,'there is rehearsal data to clear');
 let r=post({action:'resetPreview',token:tm});assert(!r.success,'only the admin role may reset (a users manager may not)');
 r=post({action:'resetPreview',token:ts1});assert(!r.success,'a supervisor may not reset');
-r=post({action:'resetPreview',token:tA});assert(r.success&&r.tabs.find(x=>x.tab==='Scans').rows>0&&r.word==='إعادة ضبط','preview lists what will be cleared, with counts');
-r=post({action:'resetEventData',token:tA,confirm:'نعم'});assert(!r.success&&r.code==='CONFIRM'&&book.Scans.rows.length>1,'wrong confirmation word: nothing cleared');
-copyFail=true;r=post({action:'resetEventData',token:tA,confirm:'إعادة ضبط'});copyFail=false;
+r=post({action:'resetPreview',token:tA});assert(r.success&&r.tabs.find(x=>x.tab==='Scans').rows>0&&r.hasPin===false,'preview lists what will be cleared, with counts');
+assert(r.hasPin===false,'preview says no PIN is set yet');
+r=post({action:'resetEventData',token:tA,pin:'123456'});assert(!r.success&&r.code==='NO_PIN'&&book.Scans.rows.length>1,'no PIN set yet: the reset is refused');
+r=post({action:'setResetPin',token:tm,newPin:'482915'});assert(!r.success,'a users manager cannot set the reset PIN (admin only)');
+r=post({action:'setResetPin',token:tA,newPin:'12ab'});assert(!r.success&&r.code==='BAD_FORMAT','PIN must be 6-12 digits');
+r=post({action:'setResetPin',token:tA,newPin:'482915'});assert(r.success,'the admin sets the PIN');
+assert(!JSON.stringify(book.Settings.rows).includes('482915'),'the PIN itself is never stored (only a salted hash)');
+r=post({action:'resetPreview',token:tA});assert(r.hasPin===true&&!('pin' in r),'preview says a PIN exists and never returns it');
+r=post({action:'setResetPin',token:tA,newPin:'777777',oldPin:'000000'});assert(!r.success&&r.code==='BAD_PIN','changing the PIN needs the old one');
+r=post({action:'resetEventData',token:tA,pin:'111111'});assert(!r.success&&r.code==='BAD_PIN'&&book.Scans.rows.length>1,'wrong PIN: nothing cleared');
+r=post({action:'resetEventData',token:tA});assert(!r.success&&r.code==='BAD_PIN','no PIN sent: refused');
+for(let i=0;i<3;i++)post({action:'resetEventData',token:tA,pin:'222222'});
+r=post({action:'resetEventData',token:tA,pin:'482915'});assert(!r.success&&r.code==='PIN_LOCKED','5 wrong tries lock the reset, even for the right PIN');
+assert(book.AuditLog.rows.some(x=>x[2]==='RESET_REFUSED'),'refusals are in the audit log');
+delete cache['rpin_fail'];
+copyFail=true;r=post({action:'resetEventData',token:tA,pin:'482915'});copyFail=false;
 assert(!r.success&&r.code==='BACKUP_FAILED'&&book.Scans.rows.length>1&&book.Photos.rows.length>1,'no archive copy -> nothing cleared');
 const scansN=book.Scans.rows.length-1;
-r=post({action:'resetEventData',token:tA,confirm:'إعادة ضبط'});
+r=post({action:'resetEventData',token:tA,pin:'482915'});
 assert(r.success&&r.counts.Scans===scansN&&r.signedOut===usersBefore-1&&/أرشيف/.test(r.archive),'reset done: counts, archive name, everyone signed out');
 const cp=COPIES[COPIES.length-1];
 assert(cp&&cp.book.Scans.rows.length-1===scansN,'the archive copy holds the rehearsal records');
@@ -1091,7 +1104,7 @@ const deskT2=post({action:'login',username:'deskp',password:'dp-12345'}).token;
 r=post({action:'counter',token:deskT2,op:'arrive',studentId:sb.id,phone:'yes',passport:true,clientId:'rs-c',clientTime:Date.now()});assert(r.success,'reception works again after the reset');
 r=post({action:'scan',token:ts1,studentId:sb.id,op:'board',method:'qr',clientId:'rs-new',clientTime:Date.now()});
 assert(r.success&&book.Scans.rows.length===3,'a new boarding after the reset works');
-r=post({action:'resetEventData',token:tA,confirm:'إعادة ضبط',tabs:['Users','Bus']});assert(!r.success&&r.code==='NOTHING'&&book.Users.rows.length===usersBefore,'only the known record tabs can ever be cleared');
+r=post({action:'resetEventData',token:tA,pin:'482915',tabs:['Users','Bus']});assert(!r.success&&r.code==='NOTHING'&&book.Users.rows.length===usersBefore,'only the known record tabs can ever be cleared');
 }
 
 // ---- server health on the leader screen + nightly backup during the camp
