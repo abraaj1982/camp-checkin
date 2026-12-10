@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار الضغط — TEST فقط</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+ body{background:var(--bg)} .wrap{max-width:860px;margin:0 auto;padding:16px}
+ table{width:100%;border-collapse:collapse;font-size:14px} td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:start} th{background:var(--soft)}
+ .big{font-size:22px;font-weight:800} .row2{display:flex;gap:10px;flex-wrap:wrap;align-items:center} .row2 input{max-width:220px}
+ .log{max-height:180px;overflow:auto;font-size:12.5px;direction:ltr;text-align:left;background:var(--soft);border-radius:10px;padding:8px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <section class="card"><h1 class="h2">اختبار الضغط على الخادم — نسخة TEST فقط</h1>
+  <p class="muted" style="font-size:14px;line-height:1.8">يحاكي لحظة الذروة: <b>٨ أجهزة</b> (٤ طاولات استلام و٤ أبواب باصات) تسجّل معًا، وكل جهاز يحدّث قائمته بعد كل تسجيل كما يفعل الجوال، ومعها <b>لوحتا قائد</b> تتحدثان كل ١٥ ثانية. ثم <b>دفعة مفاجئة: ٢٠ تسجيلًا في نفس الثانية</b>.
+  يستخدم <b>الطلاب التجريبيين فقط</b> (الأسماء التي فيها «تجربة»)، ويسجّل لهم «استلام» ثم «تراجع». في النهاية يتحقق أن الخادم لم يُضِع أي تسجيل ولم يكرّره.
+  بعد الاختبار: «إعادة ضبط بيانات البروفة» من صفحة الإدارة تمسح أثره.</p>
+  <div id="guard" class="banner bad" hidden>هذه الصفحة تعمل على موقع TEST فقط.</div>
+ </section>
+ <section class="card" id="loginCard"><h2 class="h2">١) الدخول بحساب الأدمن</h2>
+  <div class="row2"><input id="u" placeholder="اسم الدخول" autocomplete="username"><input id="p" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button class="btn" style="width:auto;padding:0 18px" id="loginBtn">دخول</button></div>
+  <div id="loginMsg" class="muted" style="margin-top:8px"></div>
+ </section>
+ <section class="card" id="runCard" hidden><h2 class="h2">٢) التشغيل</h2>
+  <div id="stuMsg" style="margin-bottom:8px"></div>
+  <div class="row2"><label>مدة المرحلة الأولى (دقائق) <input id="mins" type="number" min="1" max="10" value="3" style="width:80px"></label>
+   <button class="btn" style="width:auto;padding:0 18px" id="goBtn">ابدأ الاختبار</button><button class="btn alt" style="width:auto;padding:0 18px" id="stopBtn" disabled>إيقاف</button></div>
+  <div id="phase" class="big" style="margin-top:12px"></div>
+ </section>
+ <section class="card" id="resCard" hidden><h2 class="h2">٣) النتائج</h2>
+  <div id="verdict"></div>
+  <table><thead><tr><th>العملية</th><th>العدد</th><th>نجح</th><th>المتوسط</th><th>٩٥٪ أسرع من</th><th>الأبطأ</th><th>أخطاء</th></tr></thead><tbody id="tb"></tbody></table>
+  <div style="margin-top:10px" class="muted" id="notes"></div>
+  <div class="log" id="log" style="margin-top:10px"></div>
+ </section>
+</div>
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const $ = id => document.getElementById(id);
+// Safety: never against the real platform. Only the TEST site (or a local test server) may run it.
+const ALLOWED = /camp-checkin-test/.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+if (!ALLOWED) { $('guard').hidden = false; $('loginCard').hidden = true; }
+let token = '', stop = false, students = [];
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+const S = {}; // stats per kind
+const logLines = [];
+function log(t) { logLines.push(new Date().toTimeString().slice(0, 8) + '  ' + t); if (logLines.length > 200) logLines.shift(); $('log').textContent = logLines.slice().reverse().join('\n'); }
+function rec(kind, ms, ok, code) { const s = S[kind] = S[kind] || { n: 0, ok: 0, t: [], err: {} }; s.n++; if (ok) s.ok++; else s.err[code || 'ERR'] = (s.err[code || 'ERR'] || 0) + 1; s.t.push(ms); }
+async function call(kind, body) {
+  const t0 = performance.now(); let r = null, code = '';
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+  try { const res = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, body)), signal: ctl.signal }); r = await res.json(); }
+  catch (e) { code = e.name === 'AbortError' ? 'TIMEOUT_30s' : 'NETWORK'; }
+  finally { clearTimeout(tm); }
+  const ms = Math.round(performance.now() - t0);
+  if (r && !r.success) code = r.code || (r.error === 'Server error' ? 'SERVER_ERROR' : 'FAILED');
+  rec(kind, ms, !!(r && r.success), code);
+  return { r, ms, code };
+}
+// A write is retried like the phone queue does (same clientId: the server never counts it twice)
+async function write(kind, body) {
+  body.clientId = uid(); body.clientTime = Date.now();
+  for (let i = 0; i < 3; i++) {
+    const x = await call(kind + (i ? ' (إعادة)' : ''), body);
+    if (x.r && (x.r.success || x.r.code)) return x;
+    log(kind + ' ' + body.studentId + ': ' + x.code + ' — إعادة المحاولة');
+    await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+  }
+  return { r: null };
+}
+const pct = (a, p) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
+const sec = ms => (ms / 1000).toFixed(1) + ' ث';
+function paint() {
+  $('resCard').hidden = false;
+  $('tb').innerHTML = Object.keys(S).map(k => { const s = S[k], avg = s.t.reduce((a, b) => a + b, 0) / (s.t.length || 1);
+    return `<tr><td>${k}</td><td>${s.n}</td><td>${s.ok}</td><td>${sec(avg)}</td><td>${sec(pct(s.t, 0.95))}</td><td>${sec(Math.max(0, ...s.t))}</td><td>${Object.keys(s.err).map(c => c + ': ' + s.err[c]).join('، ') || '—'}</td></tr>`; }).join('');
+}
+$('loginBtn').onclick = async () => {
+  if (!ALLOWED) return;
+  $('loginMsg').textContent = 'جاري الدخول...';
+  try {
+    const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action: 'login', username: $('u').value.trim(), password: $('p').value }) })).json();
+    $('p').value = '';
+    if (!r.success) { $('loginMsg').textContent = r.error || 'فشل الدخول'; return; }
+    token = r.token;
+    const perms = r.permissions || [];
+    if (r.role !== 'admin' && perms.indexOf('*') === -1) { $('loginMsg').textContent = 'يلزم حساب الأدمن.'; token = ''; return; }
+    const ro = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ token: token, action: 'roster', mode: 'counter' }) })).json();
+    if (!ro.success) { $('loginMsg').textContent = ro.error || 'تعذّر تحميل الطلاب'; return; }
+    students = ro.students.filter(s => /تجرب|تجريب/.test(s.name) && s.state !== 'withdrawn');
+    $('loginCard').hidden = true; $('runCard').hidden = false;
+    $('stuMsg').innerHTML = students.length >= 8 ? `سيُستخدم <b>${students.length}</b> طالبًا تجريبيًا فقط (من ${ro.students.length} في الكشف). ${students.filter(s => s.counter).length ? 'منهم ' + students.filter(s => s.counter).length + ' عليهم «استلام» الآن: سيُبدأ بالتراجع لهم.' : ''}` : `<div class="banner bad">يلزم ٨ طلاب تجريبيين على الأقل (وجدت ${students.length}).</div>`;
+    $('goBtn').disabled = students.length < 8;
+  } catch (e) { $('loginMsg').textContent = 'تعذّر الاتصال'; }
+};
+$('stopBtn').onclick = () => { stop = true; $('phase').textContent = 'جاري الإيقاف...'; };
+$('goBtn').onclick = async () => {
+  if (!token || !ALLOWED) return;
+  if (!confirm('سيبدأ اختبار الضغط على خادم TEST الآن (عدة دقائق). متابعة؟')) return;
+  stop = false; $('goBtn').disabled = true; $('stopBtn').disabled = false; for (const k of Object.keys(S)) delete S[k];
+  const want = {}; students.forEach(s => { want[s.id] = !!s.counter; }); // what each student SHOULD be at the end (arrived or not)
+  const toggle = async (s, kind) => { const op = want[s.id] ? 'undo' : 'arrive'; const x = await write(kind, { action: 'counter', op: op, studentId: s.id, phone: 'yes', passport: true });
+    if (x.r && x.r.success) want[s.id] = op === 'arrive'; else if (x.r) log(kind + ' ' + s.id + ': ' + (x.r.code || x.r.error)); return x; };
+  const t0 = Date.now(), mins = Math.max(1, Math.min(10, Number($('mins').value) || 3)), until = t0 + mins * 60000;
+  const tick = setInterval(() => { paint(); if (!stop) $('phase').textContent = 'المرحلة ١: ذروة مستمرة — ' + Math.max(0, Math.round((until - Date.now()) / 1000)) + ' ثانية متبقية'; }, 1000);
+  log('بدأ الاختبار: ' + students.length + ' طالبًا، ' + mins + ' دقيقة');
+  // phase 1: 8 devices, each with its own students; after each record the device refreshes its list (like the phone). 2 leader screens.
+  const groups = Array.from({ length: 8 }, (_, i) => students.filter((_, j) => j % 8 === i));
+  const dev = async (i) => { const mine = groups[i]; let k = 0;
+    await new Promise(r => setTimeout(r, i * 900));
+    while (!stop && Date.now() < until) { const s = mine[k++ % mine.length]; await toggle(s, 'تسجيل'); await call('تحديث القائمة', { action: 'roster', mode: 'counter' }); await new Promise(r => setTimeout(r, 6000 + Math.random() * 4000)); } };
+  const leader = async (i) => { await new Promise(r => setTimeout(r, i * 7000)); while (!stop && Date.now() < until) { await call('لوحة القائد', { action: 'leaderAll' }); await new Promise(r => setTimeout(r, 15000)); } };
+  await Promise.all([...groups.map((_, i) => dev(i)), leader(0), leader(1)]);
+  // phase 2: 20 records in the same second, then 20 list refreshes
+  if (!stop) {
+    $('phase').textContent = 'المرحلة ٢: دفعة مفاجئة — ٢٠ تسجيلًا في نفس الثانية'; log('الدفعة المفاجئة');
+    const burst = students.slice(0, 20);
+    await Promise.all(burst.map(s => toggle(s, 'دفعة مفاجئة')));
+    await Promise.all(burst.map(() => call('تحديث بعد الدفعة', { action: 'roster', mode: 'counter' })));
+    // the same record sent twice (a phone that lost the answer): it must be counted once
+    const s = students[0], op = want[s.id] ? 'undo' : 'arrive', body = { action: 'counter', op: op, studentId: s.id, phone: 'yes', passport: true, clientId: uid(), clientTime: Date.now() };
+    const a = await call('إرسال مكرر', body), b = await call('إرسال مكرر', body);
+    if (a.r && a.r.success) want[s.id] = op === 'arrive';
+    S.__dup = !!(b.r && b.r.success && b.r.repeated);
+  }
+  clearInterval(tick);
+  // check: does the server hold exactly what was recorded?
+  $('phase').textContent = 'التحقق من البيانات...';
+  const fin = await call('التحقق النهائي', { action: 'roster', mode: 'counter' });
+  let lost = 0; const bad = [];
+  if (fin.r && fin.r.success) students.forEach(s => { const x = fin.r.students.find(y => y.id === s.id); const has = !!(x && x.counter); if (has !== want[s.id]) { lost++; bad.push(s.name); } });
+  const dupOk = S.__dup; delete S.__dup;
+  paint();
+  const writes = [].concat(...Object.keys(S).filter(k => /تسجيل|دفعة/.test(k)).map(k => S[k].t)), p95 = pct(writes, 0.95);
+  const errs = Object.keys(S).reduce((a, k) => a + Object.keys(S[k].err).filter(c => /SERVER_ERROR|TIMEOUT|NETWORK|FAILED/.test(c)).reduce((x, c) => x + S[k].err[c], 0), 0);
+  const pass = fin.r && fin.r.success && lost === 0 && p95 < 5000 && dupOk !== false;
+  $('verdict').innerHTML = `<div class="banner ${pass ? 'ok' : 'bad'}" style="font-size:17px;font-weight:800">${pass ? 'نجح الاختبار ✓' : 'لم ينجح الاختبار ✗'}</div>
+   <ul style="line-height:1.9"><li>التسجيلات: ${writes.length}، و٩٥٪ منها أسرع من <b>${sec(p95)}</b> (المطلوب أقل من ٥ ثوانٍ) ${p95 < 5000 ? '✓' : '✗'}</li>
+   <li>تسجيلات ضائعة أو مختلفة عن المتوقع: <b>${lost}</b> ${lost ? '✗ (' + bad.slice(0, 5).join('، ') + ')' : '✓'}</li>
+   <li>الإرسال المكرر حُسب مرة واحدة: ${dupOk === undefined ? 'لم يُختبر (أُوقف)' : dupOk ? '✓' : '✗'}</li>
+   <li>أخطاء الخادم والمهلات (قبل إعادة المحاولة): <b>${errs}</b></li></ul>`;
+  $('notes').textContent = 'انسخ لقطة لهذه النتائج وأرسلها. ثم امسح أثر الاختبار من صفحة الإدارة («إعادة ضبط بيانات البروفة»)، أو اتركه حتى البروفة.';
+  $('phase').textContent = stop ? 'أُوقف الاختبار.' : 'انتهى الاختبار.';
+  log('انتهى: ضائع=' + lost + ' p95=' + p95 + 'ms');
+  $('goBtn').disabled = false; $('stopBtn').disabled = true;
+};
+</script>
+</body>
+</html>
