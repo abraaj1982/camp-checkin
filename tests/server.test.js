@@ -22,7 +22,7 @@ const ctx={console,Logger:{log:()=>{}},Date,
   newBlob:s=>({getBytes:()=>[...Buffer.from(s)].map(x=>x>127?x-256:x),getDataAsString:()=>Array.isArray(s)?Buffer.from(s.map(x=>x&255)).toString():s}),
   base64EncodeWebSafe:b=>Buffer.from(b.map(x=>x&255)).toString('base64url'),base64DecodeWebSafe:s=>[...Buffer.from(s,'base64url')].map(x=>x>127?x-256:x),
   base64Encode:b=>Buffer.from((Array.isArray(b)?b:[...Buffer.from(b)]).map(x=>x&255)).toString('base64'),base64Decode:s=>[...Buffer.from(s,'base64')].map(x=>x>127?x-256:x),
-  computeDigest:(a,seed)=>[...crypto.createHash('sha256').update(seed).digest()],DigestAlgorithm:{SHA_256:1},getUuid:()=>crypto.randomUUID(),
+  computeDigest:(a,seed)=>[...crypto.createHash('sha256').update(Array.isArray(seed)?Buffer.from(seed.map(x=>x&255)):seed).digest()],DigestAlgorithm:{SHA_256:1},getUuid:()=>crypto.randomUUID(),
   formatDate:(d,tz,f)=>{const x=new Date(d.getTime()+4*3600e3);return String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')}}};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(__dirname+'/../server/Auth.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Code.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Custody.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Health.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Media.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Shirts.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reports.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reception.gs','utf8'),ctx);
@@ -1142,5 +1142,61 @@ run("setSetting_('CampStart','2026-12-30')");
 const tA=post({action:'login',username:'Admin',password:'pw-12345'}).token;
 let r=post({action:'roster',token:tA});assert(!('serverMs' in r),'normal requests carry no timing');
 r=post({action:'roster',token:tA,timing:true});assert(typeof r.serverMs==='number'&&r.serverMs>=0,'timing:true -> the server says how long it worked');
+}
+
+// ---- face / fingerprint sign-in (passkeys): real P-256 keys and signatures made by Node's crypto (an independent implementation)
+{
+for(const k of Object.keys(cache))delete cache[k];
+const b64u=b=>Buffer.from(b).toString('base64url'), sha=b=>crypto.createHash('sha256').update(Buffer.from(b)).digest();
+const cbor=v=>{const hd=(mt,n)=>n<24?[mt<<5|n]:n<256?[mt<<5|24,n]:[mt<<5|25,n>>8,n&255];
+  if(typeof v==='number')return v>=0?hd(0,v):hd(1,-1-v); if(typeof v==='string'){const b=[...Buffer.from(v)];return hd(3,b.length).concat(b);}
+  if(v instanceof Map){let o=hd(5,v.size);for(const [k,x] of v)o=o.concat(cbor(k),cbor(x));return o;} const b=[...v];return hd(2,b.length).concat(b);};
+const ORIGIN='https://camp.example.org', RP='camp.example.org';
+const mkKey=()=>{const kp=crypto.generateKeyPairSync('ec',{namedCurve:'P-256'}),j=kp.publicKey.export({format:'jwk'});return {priv:kp.privateKey,x:Buffer.from(j.x,'base64url'),y:Buffer.from(j.y,'base64url'),id:crypto.randomBytes(16),count:0};};
+const register=(token,key,o={})=>{const opt=post({action:'pkRegOptions',token});if(!opt.success)return opt;
+  const cose=new Map([[1,2],[3,-7],[-1,1],[-2,key.x],[-3,key.y]]);
+  const ad=Buffer.concat([sha(o.rp||RP),Buffer.from([o.flags===undefined?0x45:o.flags,0,0,0,0]),Buffer.alloc(16),Buffer.from([0,key.id.length]),key.id,Buffer.from(cbor(cose))]);
+  const att=cbor(new Map([['fmt','none'],['attStmt',new Map()],['authData',ad]]));
+  const cd=JSON.stringify({type:'webauthn.create',challenge:o.challenge||opt.challenge,origin:o.origin||ORIGIN});
+  return post({action:'pkRegister',token,credId:b64u(key.id),clientDataJSON:b64u(Buffer.from(cd)),attestationObject:b64u(att),device:'test phone'});};
+const login=(key,o={})=>{const opt=post({action:'pkLoginOptions'});key.count=o.count!==undefined?o.count:key.count+1;
+  const cnt=Buffer.alloc(4);cnt.writeUInt32BE(key.count);
+  const ad=Buffer.concat([sha(o.rp||RP),Buffer.from([o.flags===undefined?0x05:o.flags]),cnt]);
+  const cd=Buffer.from(JSON.stringify({type:'webauthn.get',challenge:o.challenge||opt.challenge,origin:o.origin||ORIGIN}));
+  const sig=crypto.sign('sha256',Buffer.concat([ad,sha(o.tamper?Buffer.from('x'):cd)]),(o.signer||key).priv);
+  return {r:post({action:'pkLogin',credId:b64u(key.id),clientDataJSON:b64u(cd),authenticatorData:b64u(ad),signature:b64u(sig)}),challenge:opt.challenge};};
+const tS=post({action:'login',username:'sup1',password:'p1-12345'}).token, tA=post({action:'login',username:'Admin',password:'pw-12345'}).token;
+const K=mkKey();
+let r=post({action:'pkRegOptions'});assert(!r.success,'enabling face sign-in needs a signed-in session');
+r=register(tS,K,{flags:0x41});assert(!r.success&&r.code==='NO_USER_VERIFICATION','no Face ID / fingerprint check on the phone -> refused');
+r=register(tS,K,{origin:'https://evil.example.com'});assert(!r.success&&(r.code==='BAD_RP'),'a key made for another site -> refused');
+r=register(tS,K,{origin:'http://camp.example.org'});assert(!r.success&&r.code==='BAD_ORIGIN','plain http (not secure) -> refused');
+r=register(tS,K);assert(r.success,'face sign-in enabled on this phone');
+assert(book.Passkeys&&book.Passkeys.rows.length===2&&book.Passkeys.rows[1][1]==='sup1','the PUBLIC key is kept in tab Passkeys');
+assert(!JSON.stringify(book.Passkeys.rows).includes(K.priv.export({format:'jwk'}).d),'the private key never reaches the server');
+assert(book.AuditLog.rows.some(x=>x[2]==='PASSKEY_ADDED'&&x[3]==='sup1'),'audit: device added');
+r=post({action:'pkRegOptions',token:tS});assert(r.exclude.length===1,'the phone is told the key already exists (no double)');
+let L=login(K);assert(L.r.success&&L.r.via==='passkey'&&L.r.token&&L.r.role!==undefined&&Array.isArray(L.r.permissions),'sign-in with the face: a normal session');
+r=post({action:'roster',token:L.r.token});assert(r.success,'the session works like a password session');
+r=post({action:'pkLogin',credId:b64u(K.id),clientDataJSON:'',authenticatorData:'',signature:''});assert(!r.success,'empty answer -> refused');
+let L2=login(K,{challenge:L.challenge});assert(!L2.r.success&&L2.r.code==='BAD_CHALLENGE','a challenge is used once only (no replay)');
+L2=login(K,{tamper:true});assert(!L2.r.success&&L2.r.code==='BAD_SIGNATURE','a wrong signature -> refused');
+const K2=mkKey();L2=login(K,{signer:K2});assert(!L2.r.success&&L2.r.code==='BAD_SIGNATURE','signed by another phone -> refused');
+L2=login(K,{origin:'https://evil.example.com'});assert(!L2.r.success&&L2.r.code==='BAD_ORIGIN','used from another site -> refused');
+L2=login(K,{flags:0x01});assert(!L2.r.success&&L2.r.code==='NO_USER_VERIFICATION','without Face ID / fingerprint -> refused');
+L2=login(K,{count:1});assert(!L2.r.success&&L2.r.code==='COUNTER','a copied key (counter going back) -> refused');
+L2=login(K2);assert(!L2.r.success&&L2.r.code==='UNKNOWN_DEVICE','an unknown phone -> refused');
+L=login(K,{count:50});assert(L.r.success,'next real sign-in works');
+post({action:'setUserActive',token:tA,targetUsername:'sup1',active:false});
+L2=login(K,{count:51});assert(!L2.r.success&&L2.r.code==='DISABLED','a disabled account cannot sign in with the face either');
+post({action:'setUserActive',token:tA,targetUsername:'sup1',active:true});
+const iL=book.Users.rows[0].indexOf('LockedUntil'),ur=book.Users.rows.find(x=>x[0]==='sup1');ur[iL]=new Date(Date.now()+600000);for(const k of Object.keys(cache))if(/^users/.test(k))delete cache[k];
+L2=login(K,{count:52});assert(!L2.r.success&&L2.r.code==='LOCKED','a locked account cannot sign in with the face either');
+ur[iL]='';
+r=post({action:'pkList',token:tS,targetUsername:'sup1'});assert(!r.success,'a supervisor cannot see the devices list');
+r=post({action:'pkList',token:tA,targetUsername:'sup1'});assert(r.success&&r.devices.length===1&&r.devices[0].device==='test phone'&&r.devices[0].lastUsed,'the administration sees the device and its last use');
+r=post({action:'pkRevoke',token:tA,targetUsername:'sup1',credId:r.devices[0].id});assert(r.success&&r.revoked===1,'the administration cancels the device');
+L2=login(K,{count:60});assert(!L2.r.success&&L2.r.code==='UNKNOWN_DEVICE','a cancelled phone cannot sign in');
+assert(book.AuditLog.rows.some(x=>x[2]==='PASSKEY_REVOKED'),'audit: device cancelled');
 }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

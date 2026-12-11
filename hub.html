@@ -737,6 +737,31 @@ async function openEditor(u, passwordOnly) {
   }
 
   box.appendChild(pwSection);
+  // ---- face / fingerprint sign-in: the phones this person set up (a lost phone is cancelled here)
+  const pkSec = document.createElement('div');
+  const hk = document.createElement('h3'); hk.textContent = 'الدخول بالوجه أو البصمة'; pkSec.appendChild(hk);
+  const pkList = document.createElement('div'); pkList.className = 'hint'; pkList.textContent = 'جاري التحميل...'; pkSec.appendChild(pkList);
+  const when = iso => { const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleString('ar', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+  async function loadPk() {
+    try {
+      const d = await api({ action: 'pkList', targetUsername: u.username });
+      pkList.innerHTML = '';
+      if (!d.success) { pkList.textContent = d.error || 'تعذّر التحميل'; return; }
+      if (!d.devices.length) { pkList.textContent = 'لم يفعّله على أي جوال (يدخل بكلمة المرور).'; return; }
+      d.devices.forEach(dv => {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)';
+        const tx = document.createElement('span'); tx.textContent = '📱 ' + (dv.device || 'جوال') + ' · فُعّل ' + when(dv.created) + ' · آخر دخول ' + (dv.lastUsed ? when(dv.lastUsed) : '—');
+        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'rowBtn danger'; bt.style.margin = '0'; bt.textContent = 'إلغاء';
+        bt.addEventListener('click', async () => { if (!confirm('إلغاء الدخول بالوجه من هذا الجوال؟ (يبقى الدخول بكلمة المرور)')) return;
+          const r = await api({ action: 'pkRevoke', targetUsername: u.username, credId: dv.id }); flash(r.success ? '✓ أُلغي الجهاز' : '❌ ' + (r.error || 'فشل'), !r.success); loadPk(); });
+        row.appendChild(tx); row.appendChild(bt); pkList.appendChild(row);
+      });
+      if (d.devices.length > 1) { const all = document.createElement('button'); all.type = 'button'; all.className = 'rowBtn danger'; all.style.marginTop = '8px'; all.textContent = 'إلغاء كل الأجهزة';
+        all.addEventListener('click', async () => { if (!confirm('إلغاء الدخول بالوجه من كل أجهزته؟')) return; const r = await api({ action: 'pkRevoke', targetUsername: u.username, all: true }); flash(r.success ? '✓ أُلغيت ' + r.revoked + ' أجهزة' : '❌ ' + (r.error || 'فشل'), !r.success); loadPk(); });
+        pkList.appendChild(all); }
+    } catch (e) { pkList.textContent = 'تعذّر الاتصال بالخادم'; }
+  }
+  box.appendChild(pkSec); loadPk();
   box.appendChild(status);
   editBox.appendChild(box);
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });

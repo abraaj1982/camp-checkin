@@ -389,6 +389,10 @@ function handleLogin_(data) {
   }
   clearUsersCache_(); // otherwise a cached copy still says "idle for 40 min" and the fresh login is rejected for up to a minute
 
+  return loginOut_(user, now, epoch, 'LOGIN_SUCCESS');
+}
+// The answer of a successful sign-in (password or face / fingerprint): the same session for both.
+function loginOut_(user, now, epoch, auditAction) {
   const token = signToken_({
     sub: user.Username,
     iat: now.getTime(),
@@ -396,7 +400,7 @@ function handleLogin_(data) {
     epoch: epoch
   });
 
-  if (idleLimitFor_(user) === IDLE_TIMEOUT_MS) writeAudit_(user.Username, 'LOGIN_SUCCESS', user.Username, ''); // sensitive accounts only: every other login is already stamped in Users (LastLogin), and each audit row costs ~1 s
+  if (idleLimitFor_(user) === IDLE_TIMEOUT_MS) writeAudit_(user.Username, auditAction, user.Username, ''); // sensitive accounts only: every other login is already stamped in Users (LastLogin), and each audit row costs ~1 s
   const out = {
     success: true,
     build: BUILD,
@@ -935,6 +939,7 @@ function SETUP_createTabs() {
   ensureSheetWithHeaders_(ss, 'Scans', ['Time', 'StudentID', 'Action', 'Bus', 'Supervisor', 'Method', 'ClientId', 'Notes', 'StageId'], log);
   ensureSheetWithHeaders_(ss, 'Bags', ['Time', 'StudentID', 'Bus', 'Mode', 'Count', 'Expected', 'Supervisor', 'ClientId'], log);
   ensureSheetWithHeaders_(ss, 'Photos', ['StudentID', 'Time', 'By', 'Image'], log);
+  ensureSheetWithHeaders_(ss, PASSKEY_SHEET, PASSKEY_HEADERS_, log);
   ensureSheetWithHeaders_(ss, 'BusLive', ['Bus', 'Status', 'Lat', 'Lng', 'Accuracy', 'UpdatedAt', 'Supervisor', 'Boarded', 'Total', 'Speed', 'DepartedAt', 'DepartMissing', 'DepartAuto', 'OriginLat', 'OriginLng'], log);
 
   ensureSheetWithHeaders_(ss, 'Custody', ['Time', 'StudentID', 'Item', 'Action', 'Count', 'Tag', 'By', 'ClientId', 'Notes'], log);
@@ -1018,4 +1023,207 @@ function ADMIN_installKeepWarm() {
   ScriptApp.getProjectTriggers().forEach(function(t) { if (t.getHandlerFunction() === 'keepWarm_') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('keepWarm_').timeBased().everyMinutes(5).create();
   Logger.log('تم تفعيل التسخين الدوري كل 5 دقائق');
+}
+
+// ================= Face / fingerprint sign-in (passkeys, WebAuthn) =================
+// Optional, next to the password. The phone keeps a private key that only its owner's Face ID / fingerprint unlocks; the server keeps only
+// the PUBLIC key (tab «Passkeys») and checks the phone's signature (ECDSA P-256). No face or fingerprint ever reaches the server.
+// The same rules as the password: a disabled or locked account is refused, the same session is issued, a device can be cancelled at once.
+const PASSKEY_SHEET = 'Passkeys';
+const PASSKEY_HEADERS_ = ['CredId', 'Username', 'PubX', 'PubY', 'RpId', 'SignCount', 'Device', 'CreatedAt', 'LastUsedAt', 'Active'];
+const PASSKEY_MAX_PER_USER_ = 5;
+const PK_ERR_ = 'تعذّر الدخول بالوجه. ادخل بكلمة المرور.';
+
+function b64uToBytes_(s) { s = String(s || '').replace(/[^A-Za-z0-9_\-]/g, ''); while (s.length % 4) s += '='; return Utilities.base64DecodeWebSafe(s).map(function(b) { return b & 255; }); }
+function bytesToB64u_(bytes) { return Utilities.base64EncodeWebSafe(bytes.map(function(b) { return b > 127 ? b - 256 : b; })).replace(/=+$/, ''); }
+function sha256Bytes_(bytes) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes.map(function(b) { return b > 127 ? b - 256 : b; })).map(function(b) { return b & 255; }); }
+function utf8Bytes_(str) { return Utilities.newBlob(String(str)).getBytes().map(function(b) { return b & 255; }); }
+function utf8Text_(bytes) { return Utilities.newBlob(bytes.map(function(b) { return b > 127 ? b - 256 : b; })).getDataAsString('UTF-8'); }
+function sameBytes_(a, b) { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= (a[i] ^ b[i]); return d === 0; }
+
+// Minimal CBOR reader (the format of the phone's answer): numbers, byte/text strings, arrays, maps, true/false/null.
+function cborRead_(b, pos) {
+  const ib = b[pos++], mt = ib >> 5, ai = ib & 31; let len = ai;
+  if (ai === 24) len = b[pos++];
+  else if (ai === 25) { len = b[pos] * 256 + b[pos + 1]; pos += 2; }
+  else if (ai === 26) { len = ((b[pos] * 256 + b[pos + 1]) * 256 + b[pos + 2]) * 256 + b[pos + 3]; pos += 4; }
+  else if (ai > 26 && mt !== 7) throw new Error('cbor');
+  if (mt === 0) return [len, pos];
+  if (mt === 1) return [-1 - len, pos];
+  if (mt === 2) { if (pos + len > b.length) throw new Error('cbor'); return [b.slice(pos, pos + len), pos + len]; }
+  if (mt === 3) return [utf8Text_(b.slice(pos, pos + len)), pos + len];
+  if (mt === 4) { const a = []; for (let i = 0; i < len; i++) { const r = cborRead_(b, pos); a.push(r[0]); pos = r[1]; } return [a, pos]; }
+  if (mt === 5) { const m = {}; for (let i = 0; i < len; i++) { const k = cborRead_(b, pos), v = cborRead_(b, k[1]); m[String(k[0])] = v[0]; pos = v[1]; } return [m, pos]; }
+  if (mt === 7) { if (ai === 20) return [false, pos]; if (ai === 21) return [true, pos]; if (ai === 22) return [null, pos]; }
+  throw new Error('cbor');
+}
+// authenticatorData: rpIdHash(32) flags(1) signCount(4) [aaguid(16) credIdLen(2) credId COSE-key]
+function parseAuthData_(a) {
+  if (!a || a.length < 37) throw new Error('authData');
+  const o = { rpIdHash: a.slice(0, 32), flags: a[32], count: ((a[33] * 256 + a[34]) * 256 + a[35]) * 256 + a[36] };
+  if (o.flags & 0x40) { let p = 53; const n = a[p] * 256 + a[p + 1]; p += 2; o.credId = a.slice(p, p + n); o.cose = cborRead_(a, p + n)[0]; }
+  return o;
+}
+// Which sites may use the passkeys: https (or the local test server). The phone itself refuses a passkey on any other site;
+// the setting «PasskeyOrigins» (comma list) narrows it further when filled.
+function pkRpIdOf_(origin) {
+  const m = String(origin || '').match(/^(https):\/\/([a-z0-9.\-]+)(:\d+)?$/i) || String(origin || '').match(/^(http):\/\/(localhost)(:\d+)?$/i);
+  if (!m) return '';
+  const allow = String(getSetting_('PasskeyOrigins') || '').split(',').map(function(x) { return x.trim().toLowerCase(); }).filter(String);
+  if (allow.length && allow.indexOf(String(origin).toLowerCase()) === -1) return '';
+  return m[2].toLowerCase();
+}
+function pkClientData_(b64, type) {
+  let c; try { c = JSON.parse(utf8Text_(b64uToBytes_(b64))); } catch (e) { return null; }
+  if (!c || c.type !== type || !c.challenge) return null;
+  return c;
+}
+function pkTakeChallenge_(ch, type) { // one use only
+  const c = CacheService.getScriptCache(), k = 'pkc_' + String(ch).slice(0, 64), v = c.get(k);
+  if (!v) return null; c.remove(k);
+  try { const o = JSON.parse(v); return o.t === type ? o : null; } catch (e) { return null; }
+}
+function pkNewChallenge_(info) {
+  const ch = bytesToB64u_(randomBytes_(32));
+  CacheService.getScriptCache().put('pkc_' + ch, JSON.stringify(info), 300);
+  return ch;
+}
+function passkeySheet_() {
+  try { return getSheetByName_(PASSKEY_SHEET); } catch (e) { /* created below */ }
+  const sh = SpreadsheetApp.openById(SHEET_ID).insertSheet(PASSKEY_SHEET);
+  sh.appendRow(PASSKEY_HEADERS_);
+  SHEET_MEMO_[PASSKEY_SHEET] = sh;
+  return sh;
+}
+
+// ---- ECDSA P-256 signature check (BigInt, Jacobian coordinates) ----
+function p256Verify_(xBytes, yBytes, msgHash, der) {
+  if (typeof BigInt !== 'function') throw new Error('NO_BIGINT');
+  const B = BigInt, Z0 = B(0), ONE = B(1), TWO = B(2), THREE = B(3), FOUR = B(4), EIGHT = B(8);
+  const P = B('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+  const N = B('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  const CB = B('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
+  const G = [B('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), B('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'), ONE];
+  const big = function(bytes) { return bytes.length ? B('0x' + bytesToHex_(bytes)) : Z0; };
+  const md = function(a, m) { const r = a % m; return r < Z0 ? r + m : r; };
+  const inv = function(a, m) { let t = Z0, nt = ONE, r = m, nr = md(a, m); while (nr !== Z0) { const q = r / nr; let x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; } return r === ONE ? md(t, m) : Z0; };
+  // DER: 30 L 02 Lr r 02 Ls s
+  let p = 0; if (der[p++] !== 0x30) return false; p++; if (der[p++] !== 0x02) return false; const lr = der[p++]; const r = big(der.slice(p, p + lr)); p += lr;
+  if (der[p++] !== 0x02) return false; const ls = der[p++]; const s = big(der.slice(p, p + ls));
+  if (r <= Z0 || r >= N || s <= Z0 || s >= N) return false;
+  const qx = big(xBytes), qy = big(yBytes);
+  if (qx >= P || qy >= P || md(qy * qy - (qx * qx * qx - THREE * qx + CB), P) !== Z0) return false; // the key must be on the curve
+  const dbl = function(Q) { const X = Q[0], Y = Q[1], Zz = Q[2]; if (Zz === Z0 || Y === Z0) return [ONE, ONE, Z0];
+    const d = md(Zz * Zz, P), g = md(Y * Y, P), be = md(X * g, P), al = md(THREE * (X - d) * (X + d), P);
+    const X3 = md(al * al - EIGHT * be, P), Z3 = md((Y + Zz) * (Y + Zz) - g - d, P), Y3 = md(al * (FOUR * be - X3) - EIGHT * g * g, P); return [X3, Y3, Z3]; };
+  const add = function(A1, A2) { if (A1[2] === Z0) return A2; if (A2[2] === Z0) return A1;
+    const z11 = md(A1[2] * A1[2], P), z22 = md(A2[2] * A2[2], P), u1 = md(A1[0] * z22, P), u2 = md(A2[0] * z11, P);
+    const s1 = md(A1[1] * A2[2] * z22, P), s2 = md(A2[1] * A1[2] * z11, P), h = md(u2 - u1, P), rr = md(TWO * (s2 - s1), P);
+    if (h === Z0) return rr === Z0 ? dbl(A1) : [ONE, ONE, Z0];
+    const i = md(FOUR * h * h, P), j = md(h * i, P), v = md(u1 * i, P);
+    const X3 = md(rr * rr - j - TWO * v, P), Y3 = md(rr * (v - X3) - TWO * s1 * j, P), Z3 = md(((A1[2] + A2[2]) * (A1[2] + A2[2]) - z11 - z22) * h, P); return [X3, Y3, Z3]; };
+  const w = inv(s, N); if (w === Z0) return false;
+  const e = big(msgHash), u1 = md(e * w, N), u2 = md(r * w, N), Q = [qx, qy, ONE], GQ = add(G, Q);
+  let R = [ONE, ONE, Z0];
+  for (let k = 255; k >= 0; k--) { R = dbl(R); const b1 = (u1 >> B(k)) & ONE, b2 = (u2 >> B(k)) & ONE; if (b1 === ONE && b2 === ONE) R = add(R, GQ); else if (b1 === ONE) R = add(R, G); else if (b2 === ONE) R = add(R, Q); }
+  if (R[2] === Z0) return false;
+  const zi = inv(R[2], P), x = md(R[0] * zi * zi, P);
+  return md(x, N) === r;
+}
+
+// ---- 1) after a password sign-in: «enable face / fingerprint on this phone?»
+function handlePkRegOptions_(data) {
+  return withAuth_(data, null, function(user) {
+    const mine = readSheetAsObjects_(PASSKEY_SHEET_SAFE_()).rows.filter(function(r) { return r.Username === user.Username && r.Active === true; });
+    return { success: true, challenge: pkNewChallenge_({ t: 'reg', u: user.Username }), rpName: 'MUKHAYYAM',
+      userId: bytesToB64u_(sha256Bytes_(utf8Bytes_('mk:' + user.Username)).slice(0, 16)), userName: user.Username, displayName: user.FullName || user.Username,
+      exclude: mine.map(function(r) { return String(r.CredId); }) };
+  });
+}
+function PASSKEY_SHEET_SAFE_() { passkeySheet_(); return PASSKEY_SHEET; }
+function handlePkRegister_(data) {
+  return withAuth_(data, null, function(user) {
+    const fail = function(code) { return { success: false, code: code, error: 'تعذّر تفعيل الدخول بالوجه' + ' (' + code + ')' }; };
+    const c = pkClientData_(data.clientDataJSON, 'webauthn.create'); if (!c) return fail('BAD_CLIENT_DATA');
+    const ch = pkTakeChallenge_(c.challenge, 'reg'); if (!ch || ch.u !== user.Username) return fail('BAD_CHALLENGE');
+    const rpId = pkRpIdOf_(c.origin); if (!rpId) return fail('BAD_ORIGIN');
+    let att, ad; try { att = cborRead_(b64uToBytes_(data.attestationObject), 0)[0]; ad = parseAuthData_(att.authData); } catch (e) { return fail('BAD_ATTESTATION'); }
+    if (!sameBytes_(ad.rpIdHash, sha256Bytes_(utf8Bytes_(rpId)))) return fail('BAD_RP');
+    if (!(ad.flags & 0x01) || !(ad.flags & 0x04) || !ad.credId || !ad.cose) return fail('NO_USER_VERIFICATION'); // present AND verified (face / fingerprint / phone code)
+    const k = ad.cose;
+    if (k['1'] !== 2 || k['3'] !== -7 || k['-1'] !== 1 || !k['-2'] || !k['-3'] || k['-2'].length !== 32 || k['-3'].length !== 32) return fail('UNSUPPORTED_KEY');
+    const credId = bytesToB64u_(ad.credId); if (credId !== String(data.credId || '').replace(/=+$/, '')) return fail('BAD_CRED_ID');
+    const sh = passkeySheet_(), lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const rows = readSheetAsObjects_(PASSKEY_SHEET).rows;
+      if (rows.some(function(r) { return String(r.CredId) === credId; })) return { success: true, already: true };
+      if (rows.filter(function(r) { return r.Username === user.Username && r.Active === true; }).length >= PASSKEY_MAX_PER_USER_) return { success: false, code: 'TOO_MANY', error: 'وصلت إلى ' + PASSKEY_MAX_PER_USER_ + ' أجهزة. اطلب من الإدارة إلغاء جهاز قديم.' };
+      appendSafe_(sh, [credId, user.Username, bytesToB64u_(k['-2']), bytesToB64u_(k['-3']), rpId, ad.count, String(data.device || '').slice(0, 60), new Date(), '', true]);
+    } finally { lock.releaseLock(); }
+    writeAudit_(user.Username, 'PASSKEY_ADDED', user.Username, String(data.device || '').slice(0, 60));
+    return { success: true };
+  });
+}
+
+// ---- 2) the sign-in itself (no password)
+function handlePkLoginOptions_(data) { return { success: true, challenge: pkNewChallenge_({ t: 'login' }) }; }
+function handlePkLogin_(data) {
+  const fail = function(code) { return { success: false, code: code, error: PK_ERR_ }; };
+  const c = pkClientData_(data.clientDataJSON, 'webauthn.get'); if (!c) return fail('BAD_CLIENT_DATA');
+  if (!pkTakeChallenge_(c.challenge, 'login')) return fail('BAD_CHALLENGE');
+  const credId = String(data.credId || '').replace(/=+$/, '').slice(0, 400);
+  const sh = passkeySheet_(), all = readSheetAsObjects_(PASSKEY_SHEET), row = all.rows.find(function(r) { return String(r.CredId) === credId; });
+  if (!row || row.Active !== true) return fail('UNKNOWN_DEVICE');
+  const rpId = pkRpIdOf_(c.origin); if (!rpId || rpId !== String(row.RpId)) return fail('BAD_ORIGIN');
+  let ad, authBytes; try { authBytes = b64uToBytes_(data.authenticatorData); ad = parseAuthData_(authBytes); } catch (e) { return fail('BAD_AUTH_DATA'); }
+  if (!sameBytes_(ad.rpIdHash, sha256Bytes_(utf8Bytes_(rpId)))) return fail('BAD_RP');
+  if (!(ad.flags & 0x01) || !(ad.flags & 0x04)) return fail('NO_USER_VERIFICATION');
+  const stored = Number(row.SignCount) || 0;
+  if ((ad.count || stored) && ad.count <= stored) { writeAudit_(row.Username, 'PASSKEY_CLONE_SUSPECTED', row.Username, credId.slice(0, 12)); return fail('COUNTER'); } // a copied key: refused
+  let ok = false;
+  try { ok = p256Verify_(b64uToBytes_(row.PubX), b64uToBytes_(row.PubY), sha256Bytes_(authBytes.concat(sha256Bytes_(b64uToBytes_(data.clientDataJSON)))), b64uToBytes_(data.signature)); }
+  catch (e) { return fail(String(e && e.message) === 'NO_BIGINT' ? 'UNSUPPORTED' : 'BAD_SIGNATURE'); }
+  if (!ok) return fail('BAD_SIGNATURE');
+  // the same account rules as the password, decided on a FRESH row under the lock
+  const now = new Date(); let epoch = 0, user = null;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const fresh = readSheetAsObjects_(USERS_SHEET), cur = fresh.rows.find(function(r) { return r.Username === row.Username; });
+    if (!cur) return fail('UNKNOWN_DEVICE');
+    if (cur.Active !== true) return { success: false, code: 'DISABLED', error: 'Account disabled' };
+    if (cur.LockedUntil && new Date(cur.LockedUntil) > now) return { success: false, code: 'LOCKED', error: 'Account temporarily locked. Try again later.' };
+    writeLoginSuccessRow_(fresh.sheet, fresh.headers, cur, now);
+    epoch = Number(cur.TokenEpoch) || 0; user = cur;
+    const h = all.headers, ic = h.indexOf('SignCount'), il = h.indexOf('LastUsedAt');
+    if (ic !== -1 && il !== -1) { sh.getRange(row._rowNumber, ic + 1, 1, 1).setValues([[ad.count]]); sh.getRange(row._rowNumber, il + 1, 1, 1).setValues([[now]]); }
+  } finally { lock.releaseLock(); }
+  clearUsersCache_();
+  const out = loginOut_(user, now, epoch, 'LOGIN_PASSKEY');
+  out.via = 'passkey';
+  return out;
+}
+
+// ---- 3) the administration: see and cancel a person's devices
+function handlePkList_(data) {
+  return withAuth_(data, requireAnyPerm_(['manage', 'support']), function() {
+    const u = String(data.targetUsername || '');
+    const rows = readSheetAsObjects_(PASSKEY_SHEET_SAFE_()).rows.filter(function(r) { return sameUsername_(r.Username, u) && r.Active === true; });
+    return { success: true, devices: rows.map(function(r) { return { id: String(r.CredId), device: String(r.Device || ''), created: r.CreatedAt ? new Date(r.CreatedAt).toISOString() : '', lastUsed: r.LastUsedAt ? new Date(r.LastUsedAt).toISOString() : '' }; }) };
+  });
+}
+function handlePkRevoke_(data) {
+  return withAuth_(data, requireAnyPerm_(['manage', 'support']), function(admin) {
+    const u = String(data.targetUsername || ''), id = String(data.credId || ''), all = data.all === true;
+    const sh = passkeySheet_(), lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    let n = 0;
+    try {
+      const t = readSheetAsObjects_(PASSKEY_SHEET), ia = t.headers.indexOf('Active');
+      t.rows.forEach(function(r) { if (sameUsername_(r.Username, u) && r.Active === true && (all || String(r.CredId) === id)) { sh.getRange(r._rowNumber, ia + 1, 1, 1).setValues([[false]]); n++; } });
+    } finally { lock.releaseLock(); }
+    if (n) writeAudit_(admin.Username, 'PASSKEY_REVOKED', u, n + ' device(s)');
+    return { success: true, revoked: n };
+  });
 }

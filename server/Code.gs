@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-10.4';
+const BUILD = '2026-12-11.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -30,6 +30,12 @@ function doGet() {
 
 const ACTIONS_ = {
   login: function(d) { return handleLogin_(d); },
+  pkRegOptions: function(d) { return handlePkRegOptions_(d); },
+  pkRegister: function(d) { return handlePkRegister_(d); },
+  pkLoginOptions: function(d) { return handlePkLoginOptions_(d); },
+  pkLogin: function(d) { return handlePkLogin_(d); },
+  pkList: function(d) { return handlePkList_(d); },
+  pkRevoke: function(d) { return handlePkRevoke_(d); },
   createUser: function(d) { return handleCreateUser_(d); },
   listUsers: function(d) { return handleListUsers_(d); },
   resetPassword: function(d) { return handleResetPassword_(d); },

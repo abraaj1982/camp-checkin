@@ -10,7 +10,7 @@ const Utilities = {
   newBlob: s => ({ getBytes: () => [...Buffer.from(s)].map(x => x > 127 ? x - 256 : x), getDataAsString: () => Array.isArray(s) ? Buffer.from(s.map(x => x & 255)).toString() : s }),
   base64EncodeWebSafe: b => Buffer.from(b.map(x => x & 255)).toString('base64url'), base64DecodeWebSafe: s => [...Buffer.from(s, 'base64url')].map(x => x > 127 ? x - 256 : x),
   base64Encode: b => Buffer.from((Array.isArray(b) ? b : [...Buffer.from(b)]).map(x => x & 255)).toString('base64'), base64Decode: s => [...Buffer.from(s, 'base64')].map(x => x > 127 ? x - 256 : x),
-  computeDigest: (a, seed) => [...crypto.createHash('sha256').update(seed).digest()], DigestAlgorithm: { SHA_256: 1 }, getUuid: () => crypto.randomUUID(),
+  computeDigest: (a, seed) => [...crypto.createHash('sha256').update(Array.isArray(seed) ? Buffer.from(seed.map(x => x & 255)) : seed).digest()], DigestAlgorithm: { SHA_256: 1 }, getUuid: () => crypto.randomUUID(),
   formatDate: (d, tz, f) => { const x = new Date(d.getTime() + 4 * 3600e3); return f === 'yyyy-MM-dd' ? x.toISOString().slice(0, 10) : String(x.getUTCHours()).padStart(2, '0') + ':' + String(x.getUTCMinutes()).padStart(2, '0'); }
 };
 function makeCtx(svc) {
