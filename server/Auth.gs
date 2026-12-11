@@ -940,6 +940,8 @@ function SETUP_createTabs() {
   ensureSheetWithHeaders_(ss, 'Bags', ['Time', 'StudentID', 'Bus', 'Mode', 'Count', 'Expected', 'Supervisor', 'ClientId'], log);
   ensureSheetWithHeaders_(ss, 'Photos', ['StudentID', 'Time', 'By', 'Image'], log);
   ensureSheetWithHeaders_(ss, PASSKEY_SHEET, PASSKEY_HEADERS_, log);
+  ensureSheetWithHeaders_(ss, 'Calls', ['Time', 'Id', 'Kind', 'By', 'To', 'Reason', 'Text', 'Bus'], log);
+  ensureSheetWithHeaders_(ss, 'PushSubs', ['Endpoint', 'Username', 'SkHash', 'Device', 'CreatedAt', 'LastOkAt', 'Active'], log);
   ensureSheetWithHeaders_(ss, 'BusLive', ['Bus', 'Status', 'Lat', 'Lng', 'Accuracy', 'UpdatedAt', 'Supervisor', 'Boarded', 'Total', 'Speed', 'DepartedAt', 'DepartMissing', 'DepartAuto', 'OriginLat', 'OriginLng'], log);
 
   ensureSheetWithHeaders_(ss, 'Custody', ['Time', 'StudentID', 'Item', 'Action', 'Count', 'Tag', 'By', 'ClientId', 'Notes'], log);
@@ -1096,40 +1098,65 @@ function passkeySheet_() {
   return sh;
 }
 
-// ---- ECDSA P-256 signature check (BigInt, Jacobian coordinates) ----
-function p256Verify_(xBytes, yBytes, msgHash, der) {
+// ---- P-256 elliptic-curve maths (BigInt, Jacobian coordinates): verify (face sign-in) and sign (notification keys) ----
+let P256_ = null;
+function p256Lib_() {
+  if (P256_) return P256_;
   if (typeof BigInt !== 'function') throw new Error('NO_BIGINT');
   const B = BigInt, Z0 = B(0), ONE = B(1), TWO = B(2), THREE = B(3), FOUR = B(4), EIGHT = B(8);
   const P = B('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
   const N = B('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
   const CB = B('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
   const G = [B('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), B('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'), ONE];
+  const INF = [ONE, ONE, Z0];
   const big = function(bytes) { return bytes.length ? B('0x' + bytesToHex_(bytes)) : Z0; };
+  const bytes32 = function(v) { let h = v.toString(16); while (h.length < 64) h = '0' + h; const o = []; for (let i = 0; i < 64; i += 2) o.push(parseInt(h.substr(i, 2), 16)); return o; };
   const md = function(a, m) { const r = a % m; return r < Z0 ? r + m : r; };
   const inv = function(a, m) { let t = Z0, nt = ONE, r = m, nr = md(a, m); while (nr !== Z0) { const q = r / nr; let x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; } return r === ONE ? md(t, m) : Z0; };
-  // DER: 30 L 02 Lr r 02 Ls s
-  let p = 0; if (der[p++] !== 0x30) return false; p++; if (der[p++] !== 0x02) return false; const lr = der[p++]; const r = big(der.slice(p, p + lr)); p += lr;
-  if (der[p++] !== 0x02) return false; const ls = der[p++]; const s = big(der.slice(p, p + ls));
-  if (r <= Z0 || r >= N || s <= Z0 || s >= N) return false;
-  const qx = big(xBytes), qy = big(yBytes);
-  if (qx >= P || qy >= P || md(qy * qy - (qx * qx * qx - THREE * qx + CB), P) !== Z0) return false; // the key must be on the curve
-  const dbl = function(Q) { const X = Q[0], Y = Q[1], Zz = Q[2]; if (Zz === Z0 || Y === Z0) return [ONE, ONE, Z0];
+  const dbl = function(Q) { const X = Q[0], Y = Q[1], Zz = Q[2]; if (Zz === Z0 || Y === Z0) return INF;
     const d = md(Zz * Zz, P), g = md(Y * Y, P), be = md(X * g, P), al = md(THREE * (X - d) * (X + d), P);
     const X3 = md(al * al - EIGHT * be, P), Z3 = md((Y + Zz) * (Y + Zz) - g - d, P), Y3 = md(al * (FOUR * be - X3) - EIGHT * g * g, P); return [X3, Y3, Z3]; };
   const add = function(A1, A2) { if (A1[2] === Z0) return A2; if (A2[2] === Z0) return A1;
     const z11 = md(A1[2] * A1[2], P), z22 = md(A2[2] * A2[2], P), u1 = md(A1[0] * z22, P), u2 = md(A2[0] * z11, P);
     const s1 = md(A1[1] * A2[2] * z22, P), s2 = md(A2[1] * A1[2] * z11, P), h = md(u2 - u1, P), rr = md(TWO * (s2 - s1), P);
-    if (h === Z0) return rr === Z0 ? dbl(A1) : [ONE, ONE, Z0];
+    if (h === Z0) return rr === Z0 ? dbl(A1) : INF;
     const i = md(FOUR * h * h, P), j = md(h * i, P), v = md(u1 * i, P);
     const X3 = md(rr * rr - j - TWO * v, P), Y3 = md(rr * (v - X3) - TWO * s1 * j, P), Z3 = md(((A1[2] + A2[2]) * (A1[2] + A2[2]) - z11 - z22) * h, P); return [X3, Y3, Z3]; };
-  const w = inv(s, N); if (w === Z0) return false;
-  const e = big(msgHash), u1 = md(e * w, N), u2 = md(r * w, N), Q = [qx, qy, ONE], GQ = add(G, Q);
-  let R = [ONE, ONE, Z0];
-  for (let k = 255; k >= 0; k--) { R = dbl(R); const b1 = (u1 >> B(k)) & ONE, b2 = (u2 >> B(k)) & ONE; if (b1 === ONE && b2 === ONE) R = add(R, GQ); else if (b1 === ONE) R = add(R, G); else if (b2 === ONE) R = add(R, Q); }
-  if (R[2] === Z0) return false;
-  const zi = inv(R[2], P), x = md(R[0] * zi * zi, P);
-  return md(x, N) === r;
+  const affine = function(R) { if (R[2] === Z0) return null; const zi = inv(R[2], P), zi2 = md(zi * zi, P); return [md(R[0] * zi2, P), md(R[1] * zi2 * zi, P)]; };
+  const mul = function(k, Q) { let R = INF; for (let b = 255; b >= 0; b--) { R = dbl(R); if ((k >> B(b)) & ONE) R = add(R, Q); } return R; };
+  const onCurve = function(x, y) { return x < P && y < P && md(y * y - (x * x * x - THREE * x + CB), P) === Z0; };
+  const randScalar = function() { for (let t = 0; t < 10; t++) { const k = md(big(randomBytes_(32)), N); if (k !== Z0) return k; } throw new Error('rand'); };
+  P256_ = { B: B, Z0: Z0, ONE: ONE, N: N, G: G, big: big, bytes32: bytes32, md: md, inv: inv, add: add, dbl: dbl, mul: mul, affine: affine, onCurve: onCurve, randScalar: randScalar };
+  return P256_;
 }
+// Is `der` (ASN.1 DER) a valid ECDSA signature of msgHash by the public key (x, y)?
+function p256Verify_(xBytes, yBytes, msgHash, der) {
+  const L = p256Lib_(), B = L.B, Z0 = L.Z0, ONE = L.ONE, N = L.N;
+  let p = 0; if (der[p++] !== 0x30) return false; p++; if (der[p++] !== 0x02) return false; const lr = der[p++]; const r = L.big(der.slice(p, p + lr)); p += lr;
+  if (der[p++] !== 0x02) return false; const ls = der[p++]; const s = L.big(der.slice(p, p + ls));
+  if (r <= Z0 || r >= N || s <= Z0 || s >= N) return false;
+  const qx = L.big(xBytes), qy = L.big(yBytes);
+  if (!L.onCurve(qx, qy)) return false; // the key must be on the curve
+  const w = L.inv(s, N); if (w === Z0) return false;
+  const e = L.big(msgHash), u1 = L.md(e * w, N), u2 = L.md(r * w, N), Q = [qx, qy, ONE], GQ = L.add(L.G, Q);
+  let R = [ONE, ONE, Z0];
+  for (let k = 255; k >= 0; k--) { R = L.dbl(R); const b1 = (u1 >> B(k)) & ONE, b2 = (u2 >> B(k)) & ONE; if (b1 === ONE && b2 === ONE) R = L.add(R, GQ); else if (b1 === ONE) R = L.add(R, L.G); else if (b2 === ONE) R = L.add(R, Q); }
+  const A = L.affine(R); if (!A) return false;
+  return L.md(A[0], N) === r;
+}
+// Sign msgHash with the private scalar d: the 64-byte r||s form (what a JSON Web Token uses).
+function p256SignRaw_(d, msgHash) {
+  const L = p256Lib_(), Z0 = L.Z0, N = L.N, e = L.big(msgHash);
+  for (let t = 0; t < 10; t++) {
+    const k = L.randScalar(), A = L.affine(L.mul(k, L.G)); if (!A) continue;
+    const r = L.md(A[0], N); if (r === Z0) continue;
+    const s = L.md(L.inv(k, N) * (e + r * d), N); if (s === Z0) continue;
+    return L.bytes32(r).concat(L.bytes32(s));
+  }
+  throw new Error('sign');
+}
+// A new key pair: private scalar d (hex) and the public point (x, y as bytes).
+function p256NewKey_() { const L = p256Lib_(), d = L.randScalar(), A = L.affine(L.mul(d, L.G)); return { d: d.toString(16), x: L.bytes32(A[0]), y: L.bytes32(A[1]) }; }
 
 // ---- 1) after a password sign-in: «enable face / fingerprint on this phone?»
 function handlePkRegOptions_(data) {

@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
+<script src="calls.js" defer></script>
 <style>
 .kpi{flex:1 1 160px;padding:14px 16px}
 #map{height:380px;border-radius:12px;background:var(--soft);z-index:0}
@@ -64,6 +65,7 @@
 <section class="hero compact"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/binoculars-dark.png" alt=""></div><div><h1 id="hT"></h1><p id="hS"></p></div></section>
 <div id="netbar" class="netbar" hidden></div>
 <main id="app"></main>
+<div id="mkCalls" data-role="leader"></div>
 </div>
 <script>
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
@@ -234,6 +236,7 @@ function countdown(iso) {
   return (d ? d + l.d + ' ' : '') + h + l.h + ' ' + m + l.m;
 }
 // all buses (from the student list) merged with the live positions, so a bus that has not started still has a card
+window.mkCallBuses = () => allBuses().map(b => b.bus); // the buses offered in «نداء للمشرفين» (calls.js)
 function allBuses() {
   const live = {}; st.live.forEach(b => { live[b.bus] = b; });
   const per = (st.sum && st.sum.perBus) || [];

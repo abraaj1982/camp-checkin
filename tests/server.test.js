@@ -1199,4 +1199,55 @@ r=post({action:'pkRevoke',token:tA,targetUsername:'sup1',credId:r.devices[0].id}
 L2=login(K,{count:60});assert(!L2.r.success&&L2.r.code==='UNKNOWN_DEVICE','a cancelled phone cannot sign in');
 assert(book.AuditLog.rows.some(x=>x[2]==='PASSKEY_REVOKED'),'audit: device cancelled');
 }
+
+// ---- calls between supervisors and the leader + lock-screen notifications (Web Push without content)
+{
+for(const k of Object.keys(cache))delete cache[k];
+const PUSHED=[]; ctx.UrlFetchApp.fetchAll=reqs=>reqs.map(q=>{PUSHED.push(q);return{getResponseCode:()=>/gone/.test(q.url)?410:201,getContentText:()=>''};});
+const tS=post({action:'login',username:'sup1',password:'p1-12345'}).token, tL=post({action:'login',username:'lead',password:'p3-12345'}).token, tA=post({action:'login',username:'Admin',password:'pw-12345'}).token;
+let r=post({action:'callSend',token:tS,to:'leader',reason:'xx'});assert(!r.success&&r.code==='BAD_REASON','a call needs one of the reasons');
+r=post({action:'callSend',token:tS,to:'all',text:'hello all'});assert(!r.success&&r.code==='FORBIDDEN','a supervisor cannot call everybody');
+r=post({action:'callSend',token:tL,to:'leader',reason:'lost'});assert(!r.success&&r.code==='FORBIDDEN','the leader screen alone cannot «call the leader»');
+// the phone of sup1 and of the leader register for notifications
+r=post({action:'pushSubscribe',token:tS,endpoint:'https://evil.example.com/x',device:'x'});assert(!r.success&&r.code==='BAD_ENDPOINT','only Apple / Google / Mozilla notification addresses are accepted');
+const sS=post({action:'pushSubscribe',token:tS,endpoint:'https://fcm.googleapis.com/fcm/send/SUP1',device:'Android'});assert(sS.success&&sS.sk,'supervisor phone registered for notifications');
+const sL=post({action:'pushSubscribe',token:tL,endpoint:'https://web.push.apple.com/LEAD',device:'iPhone'});assert(sL.success,'leader phone registered');
+post({action:'pushSubscribe',token:tA,endpoint:'https://fcm.googleapis.com/fcm/send/gone-ADMIN',device:'old'});
+assert(!JSON.stringify(book.PushSubs.rows).includes(sS.sk),'the phone secret itself is not stored (only its hash)');
+r=post({action:'pushKey',token:tS});assert(r.success&&b64u_len(r.key)===65,'the notification public key (65 bytes)');
+function b64u_len(k){return Buffer.from(k,'base64url').length;}
+const VKEY=r.key;
+// supervisor -> leader
+let s1=post({action:'callSend',token:tS,to:'leader',reason:'lost',text:'طالب من باص 1'});
+assert(s1.success&&s1.call.reasonText.includes('مفقود')&&s1.call.total>=2,'supervisor calls the leader (leader + admin receive it)');
+assert(s1.pushed===1,'one lock-screen notification sent (the leader phone; the admin phone is gone)');
+const q=PUSHED.find(x=>/LEAD/.test(x.url)); assert(q&&q.payload===''&&q.headers.TTL&&/^vapid t=/.test(q.headers.Authorization),'the notification carries NO content, only the signed authorisation');
+{ const m=q.headers.Authorization.match(/^vapid t=([^,]+), k=(.+)$/), parts=m[1].split('.'), claims=JSON.parse(Buffer.from(parts[1],'base64url'));
+  const pk=Buffer.from(m[2],'base64url'), pub=crypto.createPublicKey({key:{kty:'EC',crv:'P-256',x:pk.slice(1,33).toString('base64url'),y:pk.slice(33).toString('base64url')},format:'jwk'});
+  const ok=crypto.verify('sha256',Buffer.from(parts[0]+'.'+parts[1]),{key:pub,dsaEncoding:'ieee-p1363'},Buffer.from(parts[2],'base64url'));
+  assert(ok&&claims.aud==='https://web.push.apple.com'&&claims.exp>Date.now()/1000&&m[2]===VKEY,'the authorisation is a valid ES256 token (checked by Node crypto) for Apple'); }
+assert(book.PushSubs.rows.find(x=>/gone-ADMIN/.test(x[0]))[6]===false,'a notification address the phone removed (410) is switched off');
+r=post({action:'callSend',token:tS,to:'leader',reason:'help'});assert(!r.success&&r.code==='COOLDOWN'&&r.wait>50,'call again only after a minute (like the restaurant): '+r.error);
+// the leader's phone wakes up: its background worker asks what it is
+r=post({action:'pushPeek',endpoint:'https://web.push.apple.com/LEAD',sk:sL.sk});assert(r.success&&/نداء/.test(r.title)&&/مفقود/.test(r.body)&&r.url==='leader.html','the woken phone reads the call with its secret');
+r=post({action:'pushPeek',endpoint:'https://web.push.apple.com/LEAD',sk:'wrong'});assert(!r.success,'a wrong secret reads nothing');
+r=post({action:'callsCheck',token:tL});assert(r.success&&r.incoming.length===1&&r.incoming[0].fromBus==='1'&&r.recent.length>=1,'the leader screen sees the call (bus 1)');
+r=post({action:'callAck',token:tL,id:s1.call.id});assert(r.success&&r.call.seenCount===1,'the leader: «رأيته ✓»');
+r=post({action:'callsCheck',token:tS});assert(r.mine[0].seenCount===1&&r.mine[0].seenNames.length===1&&r.cooldown>0,'the supervisor sees «the leader saw your call» and the countdown');
+r=post({action:'callsCheck',token:tA});assert(r.incoming.length===0,'once a leader saw it, it leaves the other leaders screens');
+// leader -> bus 1 / everybody
+let L1=post({action:'callSend',token:tL,to:'bus:1',text:'تجمّعوا عند البوابة'});assert(L1.success&&L1.call.total>=1,'the leader calls bus 1');
+r=post({action:'callsCheck',token:tS});assert(r.incoming.some(x=>x.id===L1.call.id&&x.text==='تجمّعوا عند البوابة'),'the bus-1 supervisor receives it');
+const tS2=post({action:'login',username:'sup2',password:'p2-12345'}).token;
+r=post({action:'callsCheck',token:tS2});assert(!r.incoming.some(x=>x.id===L1.call.id),'another bus does not receive it');
+r=post({action:'pushPeek',endpoint:'https://fcm.googleapis.com/fcm/send/SUP1',sk:sS.sk});assert(r.success&&r.title.includes('القائد')&&r.body==='تجمّعوا عند البوابة'&&r.url==='supervisor.html','the supervisor phone, woken, shows the leader text');
+r=post({action:'callAck',token:tS2,id:L1.call.id});assert(!r.success,'only a receiver can mark it seen');
+post({action:'callAck',token:tS,id:L1.call.id});
+r=post({action:'callsCheck',token:tL});assert(r.mine.find(x=>x.id===L1.call.id).seenCount===1&&r.mine.find(x=>x.id===L1.call.id).notSeen.length===L1.call.total-1,'the leader sees who received it and who did not');
+let A1=post({action:'callSend',token:tL,to:'all',text:'اجتماع المشرفين بعد ١٠ دقائق'});assert(!A1.success&&A1.code==='COOLDOWN','the leader also waits a few seconds between calls');
+delete cache['callcd_lead'];A1=post({action:'callSend',token:tL,to:'all',text:'اجتماع المشرفين بعد ١٠ دقائق'});assert(A1.success&&A1.call.total>=3,'the leader calls every supervisor');
+// the short memory is lost: everything comes back from tab «Calls»
+delete cache['calls_v1'];r=post({action:'callsCheck',token:tS});assert(r.mine[0].seenCount===1&&r.incoming.some(x=>x.id===A1.call.id)&&!r.incoming.some(x=>x.id===L1.call.id),'after a server restart the calls and their «seen» come back from the tab');
+assert(book.AuditLog.rows.some(x=>x[2]==='CALL_SENT'),'audit: calls');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

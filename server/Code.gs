@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-11.1';
+const BUILD = '2026-12-11.2';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -36,6 +36,12 @@ const ACTIONS_ = {
   pkLogin: function(d) { return handlePkLogin_(d); },
   pkList: function(d) { return handlePkList_(d); },
   pkRevoke: function(d) { return handlePkRevoke_(d); },
+  callSend: function(d) { return handleCallSend_(d); },
+  callAck: function(d) { return handleCallAck_(d); },
+  callsCheck: function(d) { return handleCallsCheck_(d); },
+  pushKey: function(d) { return handlePushKey_(d); },
+  pushSubscribe: function(d) { return handlePushSubscribe_(d); },
+  pushPeek: function(d) { return handlePushPeek_(d); },
   createUser: function(d) { return handleCreateUser_(d); },
   listUsers: function(d) { return handleListUsers_(d); },
   resetPassword: function(d) { return handleResetPassword_(d); },
@@ -153,7 +159,7 @@ function doPost(e) {
     if (data.clientTime) { const resetAt = Number(getSetting_('DataResetAt')) || 0; if (resetAt && Number(data.clientTime) < resetAt) return json_({ success: false, code: 'BEFORE_RESET', error: 'سُجّل قبل إعادة ضبط البيانات، فلم يُحفظ' }); }
     const out = fn(data);
     if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
-    if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
+    if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
     return json_(out);
   } catch (error) {
@@ -1186,7 +1192,7 @@ function handlePhotosDeleteAll_(data) {
 const RESET_TABS_ = [
   ['Scans', 'الوصول والاستلام والصعود والخروج المؤقت'], ['Photos', 'صور الطلاب'], ['BusLive', 'حالة الباصات ومواقعها'], ['Rounds', 'جولات التحقق'],
   ['Bags', 'الحقائب'], ['Cases', 'البلاغات'], ['MedicalCases', 'الحالات الطبية'], ['MedClearances', 'إذن الطبيب'], ['Withdrawals', 'الانسحابات'],
-  ['Custody', 'الأمانات'], ['LostItems', 'المفقودات'], ['Announcements', 'الإعلانات'], ['Results', 'النتائج'], ['ShirtLog', 'سجل توزيع القمصان']
+  ['Custody', 'الأمانات'], ['LostItems', 'المفقودات'], ['Announcements', 'الإعلانات'], ['Results', 'النتائج'], ['ShirtLog', 'سجل توزيع القمصان'], ['Calls', 'النداءات']
 ];
 // The reset is protected by its own secret number (6-12 digits), set from the app by the admin. Only a salted hash is stored; it can never be read back.
 // 5 wrong tries lock the reset for 15 minutes.
@@ -1256,7 +1262,7 @@ function handleResetEventData_(data) {
         clearUsersCache_();
       }
       // 5) the server's short memories
-      try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1', 'counter_on', 'photo_ids', 'lost_v1']); } catch (e) { /* ignore */ }
+      try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1', 'counter_on', 'photo_ids', 'lost_v1', 'calls_v1']); } catch (e) { /* ignore */ }
       writeAudit_(user.Username, 'RESET_EVENT_DATA', '', JSON.stringify(counts) + ' · archive: ' + name);
       return { success: true, counts: counts, archive: name, archiveUrl: copy.getUrl ? copy.getUrl() : '', signedOut: signedOut };
     } finally {
@@ -1604,4 +1610,173 @@ function handleRoundSave_(data) {
       lock.releaseLock();
     }
   });
+}
+
+// ================= Calls between the supervisors and the leader + lock-screen notifications =================
+// A call is kept in the server's short memory (fast to poll every 15 s) and written to tab «Calls» (the record).
+// Lock-screen notifications use the phone's own notification service (Apple / Google) through Web Push, WITHOUT any
+// content in the message: the app wakes up, asks our server what it is (with its own secret), and shows it.
+const CALL_REASONS_ = { med: '🚑 طبي عاجل', lost: '🔍 طالب مفقود', bus: '🚌 مشكلة في الباص', help: '✋ أحتاج مساعدة' };
+const CALL_WINDOW_MS_ = 2 * 3600 * 1000;      // calls older than 2 hours are no longer shown
+const CALL_COOLDOWN_S_ = 60;                    // a supervisor calls the leader at most once a minute (like the restaurant)
+function callsSheet_() {
+  try { return getSheetByName_('Calls'); } catch (e) { /* created below */ }
+  const sh = SpreadsheetApp.openById(SHEET_ID).insertSheet('Calls');
+  sh.appendRow(['Time', 'Id', 'Kind', 'By', 'To', 'Reason', 'Text', 'Bus']);
+  SHEET_MEMO_['Calls'] = sh; return sh;
+}
+function pushSheet_() {
+  try { return getSheetByName_('PushSubs'); } catch (e) { /* created below */ }
+  const sh = SpreadsheetApp.openById(SHEET_ID).insertSheet('PushSubs');
+  sh.appendRow(['Endpoint', 'Username', 'SkHash', 'Device', 'CreatedAt', 'LastOkAt', 'Active']);
+  SHEET_MEMO_['PushSubs'] = sh; return sh;
+}
+// The recent calls: from the short memory, rebuilt from tab «Calls» if it was dropped.
+function callsRecent_() {
+  const c = CacheService.getScriptCache();
+  try { const v = c.get('calls_v1'); if (v) return JSON.parse(v); } catch (e) { /* rebuild */ }
+  const since = Date.now() - CALL_WINDOW_MS_, list = [], byId = {};
+  callsSheet_().getDataRange().getValues().slice(1).forEach(function(r) {
+    const t = new Date(r[0]).getTime(); if (!(t >= since)) return;
+    if (r[2] === 'call') { const o = { id: String(r[1]), at: t, by: String(r[3]), to: String(r[4]), reason: String(r[5] || ''), text: String(r[6] || ''), bus: String(r[7] || ''), seen: {}, rcpt: [] }; byId[o.id] = o; list.push(o); }
+    else if (r[2] === 'seen' && byId[String(r[1])]) byId[String(r[1])].seen[String(r[3])] = t;
+    else if (r[2] === 'rcpt' && byId[String(r[1])]) byId[String(r[1])].rcpt = String(r[6] || '').split(',').filter(String);
+  });
+  callsSave_(list);
+  return list;
+}
+function callsSave_(list) { try { CacheService.getScriptCache().put('calls_v1', JSON.stringify(list.filter(function(x) { return x.at > Date.now() - CALL_WINDOW_MS_; }).slice(-60)), 21600); } catch (e) { /* too large: rebuilt next time */ } }
+// Who receives a call (active accounts only).
+function callRecipients_(to, sender) {
+  return readUsersCached_().filter(function(u) {
+    if (u.Active !== true || u.Username === sender) return false;
+    if (to === 'leader') return hasPerm_(u, 'dashboard');
+    const sup = hasPerm_(u, 'checkin') || hasPerm_(u, 'counter');
+    if (to === 'all') return sup;
+    const m = /^bus:(.+)$/.exec(to); return !!m && sup && String(u.AssignedBus || '').trim() === m[1];
+  }).map(function(u) { return u.Username; });
+}
+function nameOf_(username) { const u = readUsersCached_().find(function(x) { return x.Username === username; }); return u ? (u.FullName || u.Username) : username; }
+function callView_(c, me) {
+  const seenBy = Object.keys(c.seen || {});
+  return { id: c.id, at: new Date(c.at).toISOString(), from: nameOf_(c.by), fromBus: c.bus, to: c.to, reason: c.reason, reasonText: CALL_REASONS_[c.reason] || '', text: c.text,
+    mine: c.by === me, seenByMe: !!(c.seen && c.seen[me]), seenCount: seenBy.length, total: (c.rcpt || []).length, seenNames: seenBy.map(nameOf_).slice(0, 5),
+    notSeen: (c.rcpt || []).filter(function(u) { return !(c.seen && c.seen[u]); }).map(nameOf_).slice(0, 8) };
+}
+
+function handleCallSend_(data) {
+  return withAuth_(data, null, function(user) {
+    const leader = hasPerm_(user, 'dashboard'), sup = hasPerm_(user, 'checkin') || hasPerm_(user, 'counter');
+    let to = String(data.to || ''), reason = '', text = String(data.text || '').trim().slice(0, 150);
+    if (to === 'leader') { if (!sup) return { success: false, code: 'FORBIDDEN', error: 'غير مصرَّح' }; reason = String(data.reason || ''); if (!CALL_REASONS_[reason]) return { success: false, code: 'BAD_REASON', error: 'اختر السبب' }; }
+    else if (to === 'all' || /^bus:[\w؀-ۿ]{1,6}$/.test(to)) { if (!leader) return { success: false, code: 'FORBIDDEN', error: 'غير مصرَّح' }; if (text.length < 2) return { success: false, code: 'NO_TEXT', error: 'اكتب نص النداء' }; }
+    else return { success: false, code: 'BAD_TO', error: 'لمن النداء؟' };
+    const c = CacheService.getScriptCache(), cdk = 'callcd_' + user.Username, last = Number(c.get(cdk)) || 0;
+    const wait = (to === 'leader' ? CALL_COOLDOWN_S_ : 10) * 1000 - (Date.now() - last);
+    if (wait > 0) return { success: false, code: 'COOLDOWN', wait: Math.ceil(wait / 1000), error: 'نادِ مجددًا بعد ' + Math.ceil(wait / 1000) + ' ثانية' };
+    const rcpt = callRecipients_(to, user.Username);
+    const call = { id: newId_('CL'), at: Date.now(), by: user.Username, to: to, reason: reason, text: text, bus: String(user.AssignedBus || ''), seen: {}, rcpt: rcpt };
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const list = callsRecent_(), sh = callsSheet_(); // the list is read BEFORE writing (else a rebuilt list would hold the new call twice)
+      appendSafe_(sh, [new Date(call.at), call.id, 'call', user.Username, to, reason, text, call.bus]);
+      appendSafe_(sh, [new Date(call.at), call.id, 'rcpt', user.Username, to, '', rcpt.join(','), '']);
+      list.push(call); callsSave_(list);
+    } finally { lock.releaseLock(); }
+    c.put(cdk, String(Date.now()), 600);
+    writeAudit_(user.Username, 'CALL_SENT', to, (CALL_REASONS_[reason] || '') + ' ' + text);
+    const pushed = pushToUsers_(rcpt);
+    return { success: true, call: callView_(call, user.Username), pushed: pushed, cooldown: to === 'leader' ? CALL_COOLDOWN_S_ : 10 };
+  });
+}
+function handleCallAck_(data) {
+  return withAuth_(data, null, function(user) {
+    const id = String(data.id || ''); let found = null;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const list = callsRecent_(); found = list.find(function(x) { return x.id === id; });
+      if (!found || (found.rcpt || []).indexOf(user.Username) === -1) return { success: false, code: 'NOT_FOUND', error: 'النداء غير موجود' };
+      if (!found.seen[user.Username]) { found.seen[user.Username] = Date.now(); appendSafe_(callsSheet_(), [new Date(), id, 'seen', user.Username, found.to, '', '', '']); callsSave_(list); }
+    } finally { lock.releaseLock(); }
+    return { success: true, call: callView_(found, user.Username) };
+  });
+}
+// Polled every ~15 s by the open screens (short memory only: no Sheets read when nothing changed).
+function handleCallsCheck_(data) {
+  return withAuth_(data, null, function(user) {
+    const now = Date.now(), list = callsRecent_().filter(function(x) { return x.at > now - CALL_WINDOW_MS_; });
+    const forMe = list.filter(function(x) { return (x.rcpt || []).indexOf(user.Username) !== -1 && !x.seen[user.Username] && now - x.at < 3600000 && !(x.to === 'leader' && Object.keys(x.seen).length); });
+    const mine = list.filter(function(x) { return x.by === user.Username; }).slice(-5).reverse();
+    const out = { success: true, incoming: forMe.map(function(x) { return callView_(x, user.Username); }), mine: mine.map(function(x) { return callView_(x, user.Username); }), reasons: CALL_REASONS_ };
+    if (hasPerm_(user, 'dashboard')) { // the leader also gets the caller's phone, to call him back
+      out.recent = list.slice(-10).reverse().map(function(x) { return callView_(x, user.Username); });
+      out.incoming.forEach(function(v) { const c = list.find(function(x) { return x.id === v.id; }), u = c && readUsersCached_().find(function(x) { return x.Username === c.by; }); v.fromPhone = u ? String(u.Phone || '') : ''; });
+    }
+    const cd = Number(CacheService.getScriptCache().get('callcd_' + user.Username)) || 0; out.cooldown = Math.max(0, Math.ceil((CALL_COOLDOWN_S_ * 1000 - (now - cd)) / 1000));
+    return out;
+  });
+}
+
+// ---- Web Push (no content in the message) ----
+// The server's notification key (VAPID, P-256) is made once and kept in the script properties, never in the sheet or the code.
+function vapidKey_() {
+  const pr = PropertiesService.getScriptProperties();
+  let d = pr.getProperty('VAPID_D'), x = pr.getProperty('VAPID_X'), y = pr.getProperty('VAPID_Y');
+  if (!d || !x || !y) { const k = p256NewKey_(); d = k.d; x = bytesToB64u_(k.x); y = bytesToB64u_(k.y); pr.setProperty('VAPID_D', d); pr.setProperty('VAPID_X', x); pr.setProperty('VAPID_Y', y); }
+  return { d: d, pub: bytesToB64u_([4].concat(b64uToBytes_(x), b64uToBytes_(y))) };
+}
+function vapidJwt_(endpoint, key) {
+  const aud = String(endpoint).match(/^https:\/\/[^\/]+/)[0];
+  const enc = function(o) { return bytesToB64u_(utf8Bytes_(JSON.stringify(o))); };
+  const input = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: String(getSetting_('PushContact') || 'https://github.com') });
+  return input + '.' + bytesToB64u_(p256SignRaw_(BigInt('0x' + key.d), sha256Bytes_(utf8Bytes_(input))));
+}
+const PUSH_HOSTS_ = /^https:\/\/([a-z0-9\-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//i;
+function pushToUsers_(usernames) {
+  if (!usernames.length) return 0;
+  let t; try { t = readSheetAsObjects_('PushSubs'); } catch (e) { return 0; }
+  const subs = t.rows.filter(function(r) { return r.Active === true && usernames.indexOf(r.Username) !== -1 && PUSH_HOSTS_.test(String(r.Endpoint)); });
+  if (!subs.length) return 0;
+  let key; try { key = vapidKey_(); } catch (e) { return 0; }
+  const reqs = subs.map(function(r) { return { url: String(r.Endpoint), method: 'post', payload: '', muteHttpExceptions: true, headers: { TTL: '3600', Urgency: 'high', Authorization: 'vapid t=' + vapidJwt_(r.Endpoint, key) + ', k=' + key.pub } }; });
+  let res = []; try { res = UrlFetchApp.fetchAll(reqs); } catch (e) { return 0; }
+  let ok = 0; const ia = t.headers.indexOf('Active'), il = t.headers.indexOf('LastOkAt');
+  res.forEach(function(r, i) { const code = r.getResponseCode();
+    if (code >= 200 && code < 300) { ok++; if (il !== -1) t.sheet.getRange(subs[i]._rowNumber, il + 1, 1, 1).setValues([[new Date()]]); }
+    else if ((code === 404 || code === 410) && ia !== -1) t.sheet.getRange(subs[i]._rowNumber, ia + 1, 1, 1).setValues([[false]]); }); // the phone removed it
+  return ok;
+}
+function handlePushKey_(data) { return withAuth_(data, null, function() { try { return { success: true, key: vapidKey_().pub }; } catch (e) { return { success: false, code: 'UNSUPPORTED', error: 'التنبيهات غير متاحة' }; } }); }
+// The phone registers its notification address; it gets a secret (sk) its background worker uses to ask what a notification is.
+function handlePushSubscribe_(data) {
+  return withAuth_(data, null, function(user) {
+    const ep = String(data.endpoint || '').slice(0, 800);
+    if (!PUSH_HOSTS_.test(ep)) return { success: false, code: 'BAD_ENDPOINT', error: 'عنوان تنبيهات غير معروف' };
+    const sk = bytesToB64u_(randomBytes_(24)), skh = bytesToHex_(sha256Bytes_(utf8Bytes_(sk)));
+    const sh = pushSheet_(), lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const t = readSheetAsObjects_('PushSubs'), row = t.rows.find(function(r) { return String(r.Endpoint) === ep; });
+      if (row) sh.getRange(row._rowNumber, 2, 1, 6).setValues([[user.Username, skh, String(data.device || '').slice(0, 60), new Date(), '', true]]);
+      else appendSafe_(sh, [ep, user.Username, skh, String(data.device || '').slice(0, 60), new Date(), '', true]);
+    } finally { lock.releaseLock(); }
+    writeAudit_(user.Username, 'PUSH_ON', user.Username, String(data.device || '').slice(0, 60));
+    return { success: true, sk: sk };
+  });
+}
+// Asked by the phone's background worker when a notification arrives (no session there): its secret proves the phone.
+function handlePushPeek_(data) {
+  const ep = String(data.endpoint || ''), skh = bytesToHex_(sha256Bytes_(utf8Bytes_(String(data.sk || ''))));
+  let t; try { t = readSheetAsObjects_('PushSubs'); } catch (e) { return { success: false }; }
+  const row = t.rows.find(function(r) { return String(r.Endpoint) === ep && String(r.SkHash) === skh && r.Active === true; });
+  if (!row) return { success: false, code: 'UNKNOWN' };
+  const u = readUsersCached_().find(function(x) { return x.Username === row.Username; });
+  if (!u || u.Active !== true) return { success: false, code: 'UNKNOWN' };
+  const now = Date.now(), list = callsRecent_().filter(function(x) { return (x.rcpt || []).indexOf(u.Username) !== -1 && !x.seen[u.Username] && now - x.at < 3600000; });
+  const c = list[list.length - 1];
+  const url = hasPerm_(u, 'dashboard') ? 'leader.html' : 'supervisor.html';
+  if (!c) return { success: true, title: 'مخيم ١٣', body: 'لديك تنبيه جديد', url: url };
+  return { success: true, title: c.to === 'leader' ? '🔔 نداء: ' + nameOf_(c.by) + (c.bus ? ' (باص ' + c.bus + ')' : '') : '📣 نداء من القائد', body: c.to === 'leader' ? (CALL_REASONS_[c.reason] || '') + (c.text ? ' — ' + c.text : '') : c.text, url: url, tag: c.id };
 }
