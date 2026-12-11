@@ -67,3 +67,34 @@ window.mkAddRefresh = function () {
   } catch (e) { /* never break a page for this */ }
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.mkAddRefresh); else window.mkAddRefresh();
+
+// ---- The platform as an app on the phone (home-screen icon, full screen). Registers the app's background worker (sw.js) and,
+// on a phone where it is not installed yet, shows a small hint: Android gets an «تثبيت» button, iPhone gets the two taps to do.
+(function () {
+  try { if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { /* no app features: the site works as before */ }
+  var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
+  var installed = function () { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+  var later = function () { try { return Date.now() - Number(localStorage.getItem('mk_install_later') || 0) < 3 * 86400000; } catch (e) { return false; } };
+  var prompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); prompt = e; show(); });
+  window.addEventListener('appinstalled', function () { var b = document.getElementById('mkInstall'); if (b) b.remove(); });
+  function show() {
+    try {
+      if (installed() || later() || !(ios || android) || document.getElementById('mkInstall')) return;
+      var hdr = document.querySelector('.hdr'); if (!hdr) return;
+      var en = document.documentElement.lang === 'en';
+      var d = document.createElement('div'); d.id = 'mkInstall';
+      d.style.cssText = 'margin:10px 0;padding:12px 14px;border-radius:16px;background:#372A25;color:#FBF3D7;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;line-height:1.6';
+      var t = document.createElement('div'); t.style.cssText = 'flex:1;min-width:200px';
+      t.textContent = ios ? (en ? '📲 Install the camp app: tap Share ⬆︎ at the bottom, then «Add to Home Screen».' : '📲 ثبّت تطبيق المخيم على شاشتك: اضغط زر المشاركة ⬆︎ في الأسفل، ثم «إضافة إلى الشاشة الرئيسية».')
+        : prompt ? (en ? '📲 Install the camp app on your home screen.' : '📲 ثبّت تطبيق المخيم على شاشتك الرئيسية.')
+        : (en ? '📲 Install the camp app: browser menu ⋮ then «Install app».' : '📲 ثبّت تطبيق المخيم: من قائمة المتصفح ⋮ اختر «تثبيت التطبيق».');
+      d.appendChild(t);
+      var mk = function (txt, gold, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'border:0;border-radius:12px;padding:8px 14px;font:inherit;font-weight:800;cursor:pointer;' + (gold ? 'background:#EBBA4E;color:#372A25' : 'background:transparent;color:#FBF3D7;border:1px solid rgba(251,243,215,.5)'); b.onclick = fn; d.appendChild(b); };
+      if (prompt) mk(en ? 'Install' : 'تثبيت', true, function () { prompt.prompt(); prompt.userChoice.then(function () { d.remove(); prompt = null; }); });
+      mk(en ? 'Later' : 'لاحقًا', false, function () { try { localStorage.setItem('mk_install_later', String(Date.now())); } catch (e) {} d.remove(); });
+      hdr.parentNode.insertBefore(d, hdr.nextSibling);
+    } catch (e) { /* never break a page for this */ }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+})();
