@@ -1274,4 +1274,42 @@ r=post({action:'callsCheck',token:tS2b});const hin=r.incoming.find(x=>x.id===h1.
 r=post({action:'callsCheck',token:tL});assert(!r.incoming.some(x=>x.id===h1.call.id),'the leader does not receive a call meant for the head');
 r=post({action:'callAck',token:tS2b,id:h1.call.id});r=post({action:'callsCheck',token:tS});assert(r.mine.find(x=>x.id===h1.call.id).seenCount===1,'the supervisor sees «the head saw your call»');
 }
+// ---- many accounts at once + camp readiness + closing the camp by itself
+{
+for(const k of Object.keys(cache))if(/^users/.test(k))delete cache[k];
+const tA=post({action:'login',username:'Admin',password:'pw-12345'}).token, tS=post({action:'login',username:'sup1',password:'p1-12345'}).token;
+let r=post({action:'createUsersBulk',token:tS,users:[{username:'x1',fullName:'س س',role:'supervisor'}]});assert(!r.success,'only the user administration can add accounts in bulk');
+r=post({action:'createUsersBulk',token:tA,users:[
+  {username:'bk1',fullName:'مشرف أول',phone:'+968 9000-0001',bus:'1',role:'supervisor'},
+  {username:'bk2',fullName:'مشرف ثان',phone:'90000002',bus:'2',role:'supervisor'},
+  {username:'sup1',fullName:'مكرر',bus:'1',role:'supervisor'},
+  {username:'bk3',fullName:'مدير؟',role:'admin'},
+  {username:'bad name',fullName:'اسم',role:'supervisor'},
+  {username:'bk4',fullName:'قائد',role:'camp_leader'}]});
+const ok=r.results.filter(x=>x.ok);assert(r.success&&ok.map(x=>x.username).join()==='bk1,bk2,bk4','good lines created, bad ones reported: '+r.results.map(x=>x.username+':'+(x.ok?'ok':x.error)).join(' | '));
+assert(r.results.find(x=>x.username==='sup1').error.includes('موجود')&&r.results.find(x=>x.username==='bk3').error.includes('غير مسموح'),'a taken name and an admin role are refused with a clear reason');
+assert(ok.every(x=>/^[a-z2-9]{10}$/.test(x.password)),'each new account gets its own temporary password (shown once)');
+assert(!JSON.stringify(book.Users.rows).includes(ok[0].password),'the temporary password is not stored readable');
+const ub=book.Users.rows.find(x=>x[0]==='bk1'),hdr=book.Users.rows[0];assert(ub[hdr.indexOf('Phone')]==='+96890000001'&&ub[hdr.indexOf('AssignedBus')]==='1','phone and bus saved');
+r=post({action:'login',username:'bk1',password:ok[0].password});assert(r.success&&r.permissions.indexOf('checkin')!==-1,'the new supervisor signs in with it (role permissions)');
+r=post({action:'createUsersBulk',token:tA,users:Array.from({length:30},(_,i)=>({username:'zz'+i,fullName:'شخص '+i,role:'supervisor'}))});assert(r.results.length===20,'at most 20 per request (the page sends parts)');
+// readiness
+r=post({action:'readiness',token:tS});assert(!r.success,'readiness is not for everyone');
+r=post({action:'readiness',token:tA});assert(r.success&&r.staff.total>5&&r.staff.signedIn>=2&&r.neverIn.some(x=>x.username==='bk2')&&r.buses.length>=1&&'ok' in r.sheet&&typeof r.resetPin==='boolean'&&/^2027-01-03T20:00/.test(r.close.at),'readiness: staff, who never signed in, buses, sheet check, PIN, closing 4 Jan 2027 (Muscat)');
+assert(r.buses.find(x=>x.bus==='1').supervisors.length>=1,'bus 1 has its supervisors listed');
+r=post({action:'updateUserAccess',token:tA,targetUsername:'lead',permissions:['dashboard','readiness'],committees:[]});const tL=post({action:'login',username:'lead',password:'p3-12345'}).token;
+r=post({action:'readiness',token:tL});assert(r.success,'the administration can give «readiness» to the leader (or anyone)');
+// closing the camp by itself
+r=ctx.autoCloseCamp_();assert(r.skipped==='not yet','before 4 January nothing is closed');
+book.Photos=book.Photos||{rows:[]};
+post({action:'setResetPin',token:tA,pin:'123456'});
+const now0=Date.now;ctx.Date.now=()=>new Date('2027-01-04T02:00:00+04:00').getTime();
+r=ctx.autoCloseCamp_();ctx.Date.now=now0;
+assert(r.closed&&r.disabled>=5,'on 4 January the nightly run closes the camp: '+r.disabled+' accounts disabled');
+for(const k of Object.keys(cache))if(/^users/.test(k))delete cache[k];
+r=post({action:'login',username:'bk1',password:ok[0].password});assert(!r.success,'a staff account cannot sign in after the camp');
+r=post({action:'login',username:'Admin',password:'pw-12345'});assert(r.success,'the administrators still can (to export the reports)');
+r=ctx.autoCloseCamp_(true);assert(r.skipped==='already','it runs once only');
+assert(book.AuditLog.rows.some(x=>x[2]==='CAMP_CLOSED')&&book.AuditLog.rows.some(x=>x[2]==='CREATE_USERS_BULK'),'audit: bulk accounts and camp closed');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

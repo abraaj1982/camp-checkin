@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-12.2';
+const BUILD = '2026-12-12.3';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -43,6 +43,8 @@ const ACTIONS_ = {
   pushSubscribe: function(d) { return handlePushSubscribe_(d); },
   pushPeek: function(d) { return handlePushPeek_(d); },
   createUser: function(d) { return handleCreateUser_(d); },
+  createUsersBulk: function(d) { return handleCreateUsersBulk_(d); },
+  readiness: function(d) { return handleReadiness_(d); },
   listUsers: function(d) { return handleListUsers_(d); },
   resetPassword: function(d) { return handleResetPassword_(d); },
   pwHelpRequest: function(d) { return handlePwHelpRequest_(d); },
@@ -1308,7 +1310,7 @@ function SETUP_nightlyBackup() {
   ScriptApp.newTrigger('nightlyBackup').timeBased().atHour(2).everyDays(1).inTimezone('Asia/Muscat').create();
   Logger.log('تم: نسخة احتياطية كل ليلة الساعة 2 فجرًا خلال أيام المخيم فقط.');
 }
-function nightlyBackup() { return backupNow_(false); }
+function nightlyBackup() { try { autoCloseCamp_(); } catch (e) { Logger.log('autoClose: ' + e); } return backupNow_(false); } // the same nightly run also closes the camp on its date
 function BACKUP_now() { const r = backupNow_(true); Logger.log(JSON.stringify(r)); return r; }
 function backupNow_(force) {
   const now = new Date(), start = new Date(String(getSetting_('CampStart') || '2026-12-30') + 'T00:00:00+04:00').getTime(), days = Number(getSetting_('CampDays')) || 4;
@@ -1793,4 +1795,59 @@ function handlePushPeek_(data) {
   if (!c) return { success: true, title: 'مخيم ١٣', body: 'لديك تنبيه جديد', url: url };
   const fromSup = c.to === 'leader' || c.to === 'head', lab = CALL_LABELS_[c.reason] || '';
   return { success: true, title: fromSup ? '🔔 نداء: ' + nameOf_(c.by) + (c.bus ? ' (باص ' + c.bus + ')' : '') : '📣 نداء من القائد', body: fromSup ? [lab, c.text].filter(String).join(' — ') : c.text, url: url, tag: c.id };
+}
+
+
+// ================= Closing the camp by itself =================
+// On CampCloseAt (default 4 January 2027, Muscat) the nightly run (SETUP_nightlyBackup) disables every account except the
+// administrators (their open sessions end at once) and empties the students' photos. Once only. Admins can re-enable anyone.
+function campCloseAt_() { const v = String(getSetting_('CampCloseAt') || '2027-01-04'); const t = new Date(v + 'T00:00:00+04:00').getTime(); return isNaN(t) ? 0 : t; }
+function autoCloseCamp_(force) {
+  if (getSetting_('CampClosedAt')) return { skipped: 'already' };
+  const at = campCloseAt_(); if (!force && (!at || Date.now() < at)) return { skipped: 'not yet' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  let n = 0;
+  try {
+    const t = readSheetAsObjects_(USERS_SHEET), ia = t.headers.indexOf('Active'), ie = t.headers.indexOf('TokenEpoch');
+    t.rows.forEach(function(u) {
+      if (u.Role === 'admin' || u.Active !== true) return;
+      t.sheet.getRange(u._rowNumber, ia + 1, 1, 1).setValues([[false]]);
+      if (ie !== -1) t.sheet.getRange(u._rowNumber, ie + 1, 1, 1).setValues([[(Number(u.TokenEpoch) || 0) + 1]]);
+      n++;
+    });
+    try { const ph = photosSheet_(); if (ph.getLastRow() >= 2) ph.getRange(2, 1, ph.getLastRow() - 1, Math.max(1, ph.getLastColumn())).clearContent(); } catch (e) { /* no photos tab */ }
+    setSetting_('PhotosEpoch', String(Date.now())); // every phone drops its copies of the photos
+    setSetting_('CampClosedAt', new Date().toISOString());
+  } finally { lock.releaseLock(); }
+  clearUsersCache_();
+  try { CacheService.getScriptCache().remove('photo_ids'); } catch (e) { /* ignore */ }
+  writeAudit_('system', 'CAMP_CLOSED', '', n + ' accounts disabled, photos deleted');
+  return { closed: true, disabled: n };
+}
+
+// ================= Camp readiness (before the day) =================
+// One look for whoever has «readiness»: buses without a supervisor, who never signed in, who has notifications / face
+// sign-in on, the students' sheet check, the nightly backup, the reset PIN and the closing date.
+function handleReadiness_(data) {
+  return withAuth_(data, requirePerm_('readiness'), function() {
+    const users = readUsersCached_().filter(function(u) { return u.Active === true && u.Role !== 'admin'; });
+    const isSup = function(u) { return hasPerm_(u, 'checkin') || hasPerm_(u, 'counter'); };
+    const activeSet = function(tab, col) { const set = {}; try { readSheetAsObjects_(tab).rows.forEach(function(r) { if (r.Active === true) set[String(r[col])] = true; }); } catch (e) { /* tab missing */ } return set; };
+    const push = activeSet('PushSubs', 'Username'), pk = activeSet(PASSKEY_SHEET, 'Username');
+    const buses = {}; try { readStudents_().students.forEach(function(s) { if (s.bus) buses[s.bus] = true; }); } catch (e) { /* no sheet */ }
+    const supByBus = {}; users.forEach(function(u) { const b = String(u.AssignedBus || '').trim(); if (b && isSup(u)) (supByBus[b] = supByBus[b] || []).push(u.FullName || u.Username); });
+    const person = function(u) { return { name: u.FullName || u.Username, username: u.Username, bus: String(u.AssignedBus || ''), phone: String(u.Phone || '') }; };
+    const neverIn = users.filter(function(u) { return !u.LastLogin; }).map(person);
+    const noPush = users.filter(function(u) { return u.LastLogin && !push[u.Username]; }).map(person);
+    let sheet = null; try { sheet = checkStudentSheet_(); } catch (e) { sheet = { ok: false, problems: ['تعذّر فحص الشيت'] }; }
+    let backupOn = false; try { backupOn = ScriptApp.getProjectTriggers().some(function(t) { return t.getHandlerFunction() === 'nightlyBackup'; }); } catch (e) { /* no rights */ }
+    let lastBackup = null; try { const b = getSetting_('LastBackup'); if (b) lastBackup = JSON.parse(b); } catch (e) { /* ignore */ }
+    return { success: true,
+      buses: Object.keys(buses).sort(function(a, b) { return Number(a) - Number(b) || String(a).localeCompare(String(b)); }).map(function(b) { return { bus: b, supervisors: supByBus[b] || [] }; }),
+      staff: { total: users.length, signedIn: users.length - neverIn.length, push: users.filter(function(u) { return push[u.Username]; }).length, face: users.filter(function(u) { return pk[u.Username]; }).length },
+      neverIn: neverIn, noPush: noPush,
+      sheet: { ok: !!(sheet && sheet.ok), problems: (sheet && sheet.problems || []).slice(0, 10), notes: (sheet && sheet.notes || []).length },
+      backup: { on: backupOn, last: lastBackup }, resetPin: !!resetPinState_(),
+      close: { at: new Date(campCloseAt_()).toISOString(), done: String(getSetting_('CampClosedAt') || ''), auto: backupOn } };
+  });
 }

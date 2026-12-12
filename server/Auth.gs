@@ -525,7 +525,8 @@ function handleCreateUser_(data) {
     CreatedAt: now,
     LastLogin: '',
     Committees: Array.isArray(data.committees) ? data.committees.join(',') : '',
-    Permissions: Array.isArray(data.permissions) ? data.permissions.join(',') : ''
+    Permissions: Array.isArray(data.permissions) ? data.permissions.join(',') : '',
+    Phone: String(data.phone || '').replace(/[^0-9+]/g, '').slice(0, 20)
   };
   appendSafe_(sheet, headers.map(function(h) { return values.hasOwnProperty(h) ? values[h] : ''; }));
   clearUsersCache_();
@@ -536,6 +537,32 @@ function handleCreateUser_(data) {
 
   writeAudit_(actorUsername, isBootstrap ? 'BOOTSTRAP_CREATE_ADMIN' : 'CREATE_USER', data.username, 'role=' + role);
   return { success: true, username: data.username, role: role };
+}
+
+// ---- Many accounts at once (pasted from a list). Each gets a random temporary password, shown ONCE to the administrator
+// in the answer (never stored readable). At most 20 per request (the page sends the list in parts).
+const BULK_ROLES_ = ['supervisor', 'camp_leader', 'finance', 'shirts_coordinator'];
+function tempPassword_() {
+  const A = 'abcdefghjkmnpqrstuvwxyz23456789', b = randomBytes_(10); // no 0/o, 1/l/i: easy to read aloud
+  return b.map(function(x) { return A.charAt(x % A.length); }).join('');
+}
+function handleCreateUsersBulk_(data) {
+  const auth = authorize_(data.token, requirePerm_('manage'));
+  if (!auth.ok) return { success: false, error: 'Not authorized: ' + auth.reason, code: auth.reason };
+  const list = Array.isArray(data.users) ? data.users.slice(0, 20) : [];
+  if (!list.length) return { success: false, code: 'EMPTY', error: 'القائمة فارغة' };
+  const results = list.map(function(u) {
+    const username = String((u && u.username) || '').trim(), role = String((u && u.role) || 'supervisor').trim();
+    if (BULK_ROLES_.indexOf(role) === -1) return { username: username, ok: false, error: 'دور غير مسموح هنا: ' + role };
+    if (String((u && u.fullName) || '').trim().length < 2) return { username: username, ok: false, error: 'الاسم ناقص' };
+    const pw = tempPassword_();
+    const r = handleCreateUser_({ token: data.token, username: username, password: pw, fullName: String(u.fullName).trim().slice(0, 60),
+      role: role, assignedBus: String(u.bus || '').trim(), phone: u.phone, permissions: [], committees: [] });
+    if (!r.success) return { username: username, ok: false, error: r.error === 'Username already exists' ? 'اسم الدخول موجود مسبقًا' : r.error };
+    return { username: username, ok: true, password: pw, fullName: String(u.fullName).trim(), bus: String(u.bus || '').trim() };
+  });
+  writeAudit_(auth.user.Username, 'CREATE_USERS_BULK', '', results.filter(function(x) { return x.ok; }).length + ' accounts');
+  return { success: true, results: results };
 }
 
 function revokeAllSessions_(username, actorUsername, reason) {
@@ -885,7 +912,8 @@ const PERMISSIONS_SEED_ = [
   ['reception', 'الوصول المباشر: طلاب وصلوا مع ولي أمرهم أو متأخرين (بدون الباص)', 'شاشة'],
   ['stages', 'المراحل: بدء وإنهاء مراحل الوصول والرحلة والمغادرة — للسكرتارية', 'شاشة'],
   ['lostfound', 'المفقودات: تصوير الغرض وعرضه على الشاشة الكبيرة وتسليمه — للسكرتارية', 'شاشة'],
-  ['callsin', 'رئيس اللجنة: يستقبل نداءات المشرفين (صوت وتنبيه)', 'خاصة']
+  ['callsin', 'رئيس اللجنة: يستقبل نداءات المشرفين (صوت وتنبيه)', 'خاصة'],
+  ['readiness', 'جاهزية المخيم: من دخل، ومن فعّل التنبيهات والوجه، والباصات بلا مشرف', 'خاصة']
 ];
 
 // Creates the sheet if missing, and appends any missing header columns (never deletes anything).
