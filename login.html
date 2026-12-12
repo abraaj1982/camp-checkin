@@ -174,12 +174,15 @@ async function offerPasskey(data, username) {
   const t = T[S.lang], pm = (cls, txt) => { $('pkMsg').innerHTML = txt ? '<div class="banner ' + cls + '" style="margin-top:10px"></div>' : ''; if (txt) $('pkMsg').firstChild.textContent = txt; };
   $('form').hidden = true; $('pkBtn').hidden = true; $('pkOr').hidden = true; $('foot').parentNode.hidden = true; msg('', ''); $('pkOffer').hidden = false;
   const mark = () => { const o = PK.get(); if (o.on.indexOf(u) === -1) o.on.push(u); PK.set(o); };
+  // The server's answer is fetched NOW, while he reads the card, so the face prompt opens at once when he taps (the challenge stays valid for 5 minutes).
+  let pre = api0({ action: 'pkRegOptions', token: data.token }).catch(() => null); const preAt = Date.now();
   $('pkLater').onclick = () => goOn(data);
   $('pkNever').onclick = () => { const o = PK.get(); if (o.never.indexOf(u) === -1) o.never.push(u); PK.set(o); goOn(data); };
   $('pkYes').onclick = async () => {
     ['pkYes', 'pkLater', 'pkNever'].forEach(k => { $(k).disabled = true; });
     try {
-      const o = await api0({ action: 'pkRegOptions', token: data.token });
+      let o = Date.now() - preAt < 240000 ? await pre : null; // ready already: no waiting
+      if (!o || !o.success) o = await api0({ action: 'pkRegOptions', token: data.token });
       if (!o.success) throw new Error(o.error || 'options');
       const cred = await navigator.credentials.create({ publicKey: { challenge: u2b(o.challenge), rp: { name: o.rpName, id: location.hostname },
         user: { id: u2b(o.userId), name: o.userName, displayName: o.displayName }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
