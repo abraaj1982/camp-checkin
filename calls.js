@@ -116,16 +116,18 @@
   }
   var u2b = function (s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var bin = atob(s), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
   async function enablePush() {
-    var l = L(); S.msg = '';
+    var l = L(), step = 'perm'; S.msg = '';
     try {
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) { step = 'support'; throw new Error(step); }
       var perm = await Notification.requestPermission(); if (perm !== 'granted') { S.msg = perm === 'denied' ? l.blocked : ''; return paintCard(); }
-      var reg = await navigator.serviceWorker.ready, k = await call({ action: 'pushKey' }); if (!k.success) throw new Error('key');
-      var sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u2b(k.key) });
+      step = 'worker'; var reg = await Promise.race([navigator.serviceWorker.ready, new Promise(function (_, rj) { setTimeout(function () { rj(new Error('worker')); }, 8000); })]);
+      step = 'key'; var k = await call({ action: 'pushKey' }); if (!k.success) throw new Error(k.code || 'key');
+      step = 'subscribe'; var sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u2b(k.key) });
       var ua = navigator.userAgent, dev = (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'جهاز');
-      var r = await call({ action: 'pushSubscribe', endpoint: sub.endpoint, device: dev }); if (!r.success) throw new Error(r.code || 'sub');
-      var c = await caches.open('mk-push'); await c.put('mk-push-cfg', new Response(JSON.stringify({ api: API, sk: r.sk, endpoint: sub.endpoint })));
+      step = 'save'; var r = await call({ action: 'pushSubscribe', endpoint: sub.endpoint, device: dev }); if (!r.success) throw new Error(r.code || 'sub');
+      step = 'store'; var c = await caches.open('mk-push'); await c.put('mk-push-cfg', new Response(JSON.stringify({ api: API, sk: r.sk, endpoint: sub.endpoint })));
       localStorage.setItem('mk_push_on', '1');
-    } catch (e) { S.msg = L().failed; }
+    } catch (e) { S.msg = L().failed + ' (' + step + (e && e.name ? ' · ' + e.name : '') + ')'; }
     paintCard();
   }
   // ---- buttons of the card
