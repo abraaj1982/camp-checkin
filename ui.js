@@ -100,5 +100,29 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       hdr.parentNode.insertBefore(d, hdr.nextSibling);
     } catch (e) { /* never break a page for this */ }
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+  // A permanent small link at the bottom of every screen (on a phone, when the app is not installed): the steps for THIS phone.
+  function link() {
+    try {
+      if (installed() || !(ios || android) || document.getElementById('mkInstLink')) return;
+      var host = document.querySelector('.wrap'); if (!host) return;
+      var en = document.documentElement.lang === 'en';
+      var a = document.createElement('div'); a.id = 'mkInstLink'; a.style.cssText = 'text-align:center;padding:4px 12px 0';
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = '📲 ' + (en ? 'Install the app' : 'ثبّت التطبيق');
+      b.style.cssText = 'background:none;border:0;font:inherit;font-size:13.5px;font-weight:700;color:var(--muted);text-decoration:underline;cursor:pointer;padding:8px';
+      b.onclick = function () {
+        var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+        var c = document.createElement('div'); c.style.cssText = 'background:#FBF3D7;color:#372A25;border-radius:20px;padding:20px;max-width:420px;width:100%;line-height:1.9;font-size:15px';
+        var steps = ios ? (en ? ['Open this page in Safari (not inside WhatsApp or another app).', 'Tap the Share button ⬆︎ at the bottom.', 'Choose «Add to Home Screen», then «Add».', 'Open the app from its new icon.'] : ['افتح هذه الصفحة في Safari (وليس من داخل واتساب أو تطبيق آخر).', 'اضغط زر المشاركة ⬆︎ في الأسفل.', 'اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».', 'افتح التطبيق من الأيقونة الجديدة.'])
+          : (en ? ['Open this page in Chrome.', 'Tap the menu ⋮ at the top right.', 'Choose «Install app» (or «Add to Home screen»).', 'Open the app from its new icon.'] : ['افتح هذه الصفحة في Chrome.', 'اضغط القائمة ⋮ أعلى الشاشة.', 'اختر «تثبيت التطبيق» (أو «إضافة إلى الشاشة الرئيسية»).', 'افتح التطبيق من الأيقونة الجديدة.']);
+        var h = document.createElement('div'); h.style.cssText = 'font-size:18px;font-weight:800;margin-bottom:6px'; h.textContent = en ? 'Install the camp app' : 'تثبيت تطبيق المخيم';
+        var ol = document.createElement('ol'); ol.style.cssText = 'margin:0;padding-' + (en ? 'left' : 'right') + ':22px';
+        steps.forEach(function (x) { var li = document.createElement('li'); li.textContent = x; ol.appendChild(li); });
+        var x = document.createElement('button'); x.type = 'button'; x.textContent = en ? 'Close' : 'إغلاق'; x.style.cssText = 'margin-top:14px;width:100%;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:800;background:#372A25;color:#FBF3D7;cursor:pointer';
+        x.onclick = function () { o.remove(); }; o.onclick = function (e) { if (e.target === o) o.remove(); };
+        c.appendChild(h); c.appendChild(ol); c.appendChild(x); o.appendChild(c); document.body.appendChild(o);
+      };
+      a.appendChild(b); host.appendChild(a);
+    } catch (e) { /* never break a page for this */ }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { show(); link(); }); else { show(); link(); }
 })();
