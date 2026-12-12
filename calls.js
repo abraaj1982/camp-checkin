@@ -12,13 +12,13 @@
   var en = function () { return document.documentElement.lang === 'en'; };
   var esc = function (s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var T = {
-    ar: { callLeader: '📣 نداء القائد', pick: 'اختر السبب:', send: 'إرسال النداء', sending: 'جارٍ الإرسال…', wait: function (s) { return '⏱ نادِ مجددًا بعد ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); },
+    ar: { callLeader: '📣 نداء القائد', callAny: '📣 نداء القائد أو رئيس اللجنة', toWho: 'إلى:', leader: 'القائد', head: 'رئيس اللجنة', urgent: '🆘 مساعدة عاجلة', supPh: 'اكتب رسالتك (مثال: نحتاج ماء في الباص)', sendMsg: 'إرسال', waitMsg: function (s) { return 'إرسال بعد ' + s + ' ث'; }, sentTo: function (w) { return 'أُرسل إلى ' + w + ' · بانتظار الرد…'; }, seenBy: function (n) { return '✓ رأى ندائك: ' + n; }, inbox: '📥 نداءات المشرفين إليك', none: 'لا نداءات الآن.', pick: 'اختر السبب:', send: 'إرسال النداء', sending: 'جارٍ الإرسال…', wait: function (s) { return '⏱ نادِ مجددًا بعد ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); },
       sent: 'أُرسل النداء · بانتظار القائد…', seen: function (n) { return '✓ القائد رأى ندائك (' + n + ')'; }, toSup: '📣 نداء للمشرفين', all: 'الكل', bus: function (b) { return 'باص ' + b; }, textPh: 'نص النداء (مثال: تجمّعوا عند البوابة)',
       got: function (a, b) { return 'استلم ' + a + ' من ' + b; }, notYet: function (n) { return 'لم يقرأ: ' + n; }, recent: 'آخر النداءات', incoming: '🔔 نداء', ago: function (s) { return s < 60 ? 'منذ ' + s + ' ثانية' : 'منذ ' + Math.round(s / 60) + ' دقيقة'; },
       fromLeader: '📣 نداء من القائد', seenBtn: 'رأيته ✓', doneBtn: 'تم ✓', callBtn: '📞 اتصال', busOf: function (b) { return ' (باص ' + b + ')'; },
       notif: '🔔 التنبيهات على هذا الجهاز', on: 'مفعّلة ✓ (تصلك والشاشة مقفلة)', enable: 'تفعيل التنبيهات', blocked: 'التنبيهات ممنوعة لهذا الموقع من إعدادات الجهاز. اسمح بها ثم أعد المحاولة.',
       install: 'لتصلك التنبيهات والشاشة مقفلة على الآيفون: ثبّت التطبيق أولًا (زر المشاركة ⬆︎ ← «إضافة إلى الشاشة الرئيسية»)، وافتحه من أيقونته، ثم فعّل التنبيهات.', nosupport: 'هذا الجهاز لا يدعم التنبيهات والشاشة مقفلة. النداءات تصلك والتطبيق مفتوح.', failed: 'تعذّر التفعيل. حاول مرة أخرى.' },
-    en: { callLeader: '📣 Call the leader', pick: 'Choose the reason:', send: 'Send the call', sending: 'Sending…', wait: function (s) { return '⏱ Call again in ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); },
+    en: { callLeader: '📣 Call the leader', callAny: '📣 Call the leader or the committee head', toWho: 'To:', leader: 'Leader', head: 'Committee head', urgent: '🆘 Urgent help', supPh: 'Write your message (e.g. we need water on the bus)', sendMsg: 'Send', waitMsg: function (s) { return 'Send in ' + s + ' s'; }, sentTo: function (w) { return 'Sent to ' + w + ' · waiting for a reply…'; }, seenBy: function (n) { return '✓ Seen by: ' + n; }, inbox: '📥 Supervisors calling you', none: 'No calls now.', pick: 'Choose the reason:', send: 'Send the call', sending: 'Sending…', wait: function (s) { return '⏱ Call again in ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); },
       sent: 'Call sent · waiting for the leader…', seen: function (n) { return '✓ The leader saw your call (' + n + ')'; }, toSup: '📣 Call the supervisors', all: 'All', bus: function (b) { return 'Bus ' + b; }, textPh: 'Call text (e.g. gather at the gate)',
       got: function (a, b) { return a + ' of ' + b + ' received'; }, notYet: function (n) { return 'Not read: ' + n; }, recent: 'Recent calls', incoming: '🔔 Call', ago: function (s) { return s < 60 ? s + ' s ago' : Math.round(s / 60) + ' min ago'; },
       fromLeader: '📣 Call from the leader', seenBtn: 'Seen ✓', doneBtn: 'Done ✓', callBtn: '📞 Call', busOf: function (b) { return ' (bus ' + b + ')'; },
@@ -26,8 +26,9 @@
       install: 'To get notifications on a locked iPhone: install the app first (Share ⬆︎ → «Add to Home Screen»), open it from its icon, then turn notifications on.', nosupport: 'This phone cannot show notifications on the lock screen. Calls reach you while the app is open.', failed: 'Could not turn it on. Try again.' }
   };
   var L = function () { return T[en() ? 'en' : 'ar']; };
-  var REASONS = { med: '🚑 طبي عاجل', lost: '🔍 طالب مفقود', bus: '🚌 مشكلة في الباص', help: '✋ أحتاج مساعدة' };
-  var REASONS_EN = { med: '🚑 Medical, urgent', lost: '🔍 Missing student', bus: '🚌 Bus problem', help: '✋ I need help' };
+  var REASONS = { help: '🆘 مساعدة عاجلة', med: '🚑 طبي عاجل', lost: '🔍 طالب مفقود', bus: '🚌 مشكلة في الباص' }; // only «help» is offered now; the others read older calls
+  var REASONS_EN = { help: '🆘 Urgent help', med: '🚑 Medical, urgent', lost: '🔍 Missing student', bus: '🚌 Bus problem' };
+  var fromSupC = function (c) { return c.to === 'leader' || c.to === 'head'; };
   var reasonTxt = function (k) { return (en() ? REASONS_EN : REASONS)[k] || ''; };
   async function call(body) { var r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ token: tok() }, body)) }); return r.json(); }
 
@@ -40,7 +41,7 @@
     try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {}
   }
 
-  var S = { mount: null, role: '', buses: function () { return []; }, data: null, pick: '', to: 'all', busy: false, cdUntil: 0, rung: {}, timer: null, msg: '' };
+  var S = { mount: null, role: '', buses: function () { return []; }, data: null, pick: '', to: 'all', supTo: 'leader', busy: false, cdUntil: 0, cdTextUntil: 0, rung: {}, timer: null, msg: '' };
 
   // ---- the banner of an incoming call (above everything)
   function paintIncoming() {
@@ -49,8 +50,8 @@
     if (!box) { box = document.createElement('div'); box.id = 'mkCallIn'; box.style.cssText = 'position:fixed;top:8px;left:8px;right:8px;z-index:95;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px'; document.body.appendChild(box); }
     var l = L(), now = Date.now();
     box.innerHTML = list.slice(0, 3).map(function (c) {
-      var fromLeader = c.to !== 'leader', secs = Math.max(0, Math.round((now - new Date(c.at).getTime()) / 1000));
-      var head = fromLeader ? l.fromLeader : esc(c.from) + (c.fromBus ? esc(l.busOf(c.fromBus)) : '') + ': ' + esc(reasonTxt(c.reason));
+      var fromLeader = !fromSupC(c), secs = Math.max(0, Math.round((now - new Date(c.at).getTime()) / 1000));
+      var head = fromLeader ? l.fromLeader : esc(c.from) + (c.fromBus ? esc(l.busOf(c.fromBus)) : '') + (c.reason ? ': ' + esc(reasonTxt(c.reason)) : '');
       return '<div style="background:' + (fromLeader ? '#FBF3D7' : '#FBE3E0') + ';color:#2B1D14;border:3px solid ' + (fromLeader ? '#EBBA4E' : '#B3261E') + ';border-radius:18px;padding:12px 14px;box-shadow:0 12px 30px rgba(0,0,0,.35)">' +
         '<div style="font-weight:800;color:' + (fromLeader ? '#8A5A12' : '#B3261E') + ';font-size:13px">' + l.incoming + ' · ' + l.ago(secs) + '</div>' +
         '<div style="font-weight:800;font-size:18px;margin-top:2px;line-height:1.4">' + head + '</div>' + (c.text ? '<div style="font-size:15px;margin-top:2px">' + esc(c.text) + '</div>' : '') +
@@ -69,21 +70,28 @@
     if (!S.mount) return; var l = L(), d = S.data || {}, h = '';
     var left = Math.max(0, Math.ceil((S.cdUntil - Date.now()) / 1000));
     if (S.role === 'sup') {
-      var last = (d.mine || []).filter(function (c) { return c.to === 'leader'; })[0];
+      var hasHead = !!d.hasHead; if (!hasHead) S.supTo = 'leader';
+      var whoName = function (to) { return to === 'head' ? l.head : l.leader; };
+      var leftT = Math.max(0, Math.ceil((S.cdTextUntil - Date.now()) / 1000));
+      var last = (d.mine || []).filter(fromSupC)[0];
       var lastOk = last && Date.now() - new Date(last.at).getTime() < 30 * 60000;
-      var status = lastOk ? '<div style="margin-top:10px;border-radius:12px;padding:10px;font-weight:800;' + (last.seenCount ? 'background:#E3F1DE;color:#1F6B2E' : 'background:#FBF3D7;color:#8A5A12') + '">' + (last.seenCount ? l.seen(last.seenNames.join('، ')) : l.sent) + ' <span style="font-weight:500;font-size:12.5px">· ' + esc(reasonTxt(last.reason)) + '</span></div>' : '';
-      if (!S.open) { // collapsed: one button (the scanning stays at the top of the screen)
-        S.mount.innerHTML = '<section class="card" style="padding:10px 14px;border:2px solid #B3261E"><button type="button" data-open="1" style="width:100%;border:0;background:transparent;font:inherit;font-weight:800;font-size:16px;color:#B3261E;display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:4px 0">' + l.callLeader + '<span style="font-size:13px;color:#7A6A5D">' + (left > 0 ? esc(l.wait(left)) : '▾') + '</span></button>' + status + '</section>';
+      var status = lastOk ? '<div style="margin-top:10px;border-radius:12px;padding:10px;font-weight:800;' + (last.seenCount ? 'background:#E3F1DE;color:#1F6B2E' : 'background:#FBF3D7;color:#8A5A12') + '">' + (last.seenCount ? esc(l.seenBy(last.seenNames.join('، '))) : esc(l.sentTo(whoName(last.to)))) + '<div style="font-weight:500;font-size:12.5px;margin-top:2px">' + esc([reasonTxt(last.reason), last.text].filter(String).join(' — ')) + '</div></div>' : '';
+      var title = hasHead ? l.callAny : l.callLeader;
+      if (!S.open) { // collapsed: one line (the scanning stays at the top of the screen)
+        S.mount.innerHTML = '<section class="card" style="padding:10px 14px;border:2px solid #B3261E"><button type="button" data-open="1" style="width:100%;border:0;background:transparent;font:inherit;font-weight:800;font-size:16px;color:#B3261E;display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:4px 0">' + title + '<span style="font-size:13px;color:#7A6A5D">▾</span></button>' + status + '</section>';
         return;
       }
-      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">' + l.callLeader + '</b><button type="button" data-open="0" style="border:0;background:transparent;font:inherit;font-size:13px;color:#7A6A5D;cursor:pointer">▴</button></div>';
-      if (left > 0) h += '<div style="margin-top:10px;border-radius:12px;padding:11px;text-align:center;font-weight:800;background:#F3E7CF;color:#7A6A5D;direction:rtl">' + l.wait(left) + '</div>';
-      else {
-        h += '<div class="muted" style="font-size:12.5px;margin-top:4px">' + l.pick + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">' +
-          Object.keys(REASONS).map(function (k) { return '<button type="button" data-reason="' + k + '" style="border:1.5px solid ' + (S.pick === k ? '#372A25' : '#D9C9A6') + ';border-radius:12px;padding:11px 6px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:' + (S.pick === k ? '#372A25' : '#FFFBF0') + ';color:' + (S.pick === k ? '#EBBA4E' : '#372A25') + '">' + reasonTxt(k) + '</button>'; }).join('') + '</div>';
-        if (S.pick) h += '<button type="button" data-send="1" style="width:100%;margin-top:10px;border:0;border-radius:12px;min-height:48px;font:inherit;font-weight:800;font-size:16px;background:#B3261E;color:#fff;cursor:pointer"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? l.sending : l.send) + '</button>';
-      }
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">' + title + '</b><button type="button" data-open="0" style="border:0;background:transparent;font:inherit;font-size:13px;color:#7A6A5D;cursor:pointer">▴</button></div>';
+      if (hasHead) h += '<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><span class="muted" style="font-size:13px">' + l.toWho + '</span>' + ['leader', 'head'].map(function (k) { var on = S.supTo === k;
+        return '<button type="button" data-supto="' + k + '" style="border:1.5px solid ' + (on ? '#372A25' : '#D9C9A6') + ';border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer;background:' + (on ? '#372A25' : '#FFFBF0') + ';color:' + (on ? '#EBBA4E' : '#372A25') + '">' + whoName(k) + '</button>'; }).join('') + '</div>';
+      h += '<button type="button" data-send="1" style="width:100%;margin-top:10px;border:0;border-radius:14px;min-height:54px;font:inherit;font-weight:800;font-size:18px;background:' + (left > 0 ? '#D9C9A6' : '#B3261E') + ';color:#fff;cursor:pointer"' + (S.busy || left > 0 ? ' disabled' : '') + '>' + (left > 0 ? esc(l.wait(left)) : S.busy ? l.sending : l.urgent) + '</button>';
+      h += '<textarea id="mkCallText" maxlength="150" rows="2" placeholder="' + esc(l.supPh) + '" style="width:100%;margin-top:10px;border:1.5px solid #D9C9A6;border-radius:12px;padding:10px;font:inherit;resize:vertical">' + esc(S.draft || '') + '</textarea>' +
+        '<button type="button" data-ssend="1" style="width:100%;margin-top:8px;border:0;border-radius:12px;min-height:46px;font:inherit;font-weight:800;font-size:16px;background:#EBBA4E;color:#372A25;cursor:pointer"' + (S.busy || leftT > 0 ? ' disabled' : '') + '>' + (leftT > 0 ? esc(l.waitMsg(leftT)) : S.busy ? l.sending : l.sendMsg + ' ← ' + whoName(S.supTo)) + '</button>';
       h += status;
+    } else if (S.role === 'inbox') { // the committee head on his home screen: what supervisors sent him
+      var rec2 = (d.recent || []).filter(function (c) { return c.to === 'head'; }).slice(0, 5);
+      h += '<b style="font-size:16px">' + l.inbox + '</b>' + (rec2.length ? rec2.map(function (c) {
+        return '<div style="padding:7px 0;border-bottom:1px solid #EFE3C8;font-size:13.5px"><b>' + esc(c.from) + (c.fromBus ? esc(l.busOf(c.fromBus)) : '') + ':</b> ' + esc([reasonTxt(c.reason), c.text].filter(String).join(' — ')) + '<div style="font-size:12.5px;color:' + (c.seenCount ? '#1F6B2E' : '#8A5A12') + '">' + (c.seenCount ? '✓' : '…') + ' ' + esc(l.ago(Math.max(0, Math.round((Date.now() - new Date(c.at).getTime()) / 1000)))) + '</div></div>'; }).join('') : '<div class="muted" style="font-size:13px;margin-top:6px">' + l.none + '</div>');
     } else {
       var bs = S.buses();
       h += '<b style="font-size:16px">' + l.toSup + '</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + ['all'].concat(bs.map(function (b) { return 'bus:' + b; })).map(function (t) {
@@ -137,11 +145,20 @@
     if ((t = e.target.closest('[data-open]')) && S.mount.contains(t)) { S.open = t.dataset.open === '1'; return paintCard(); }
     if ((t = e.target.closest('[data-reason]')) && S.mount.contains(t)) { S.pick = S.pick === t.dataset.reason ? '' : t.dataset.reason; return paintCard(); }
     if ((t = e.target.closest('[data-to]')) && S.mount.contains(t)) { S.to = t.dataset.to; return paintCard(); }
+    if ((t = e.target.closest('[data-supto]')) && S.mount.contains(t)) { S.supTo = t.dataset.supto; return paintCard(); }
     if ((t = e.target.closest('[data-push]')) && S.mount.contains(t)) return enablePush();
-    if ((t = e.target.closest('[data-send]')) && S.mount.contains(t) && S.pick && !S.busy) {
-      S.busy = true; S.msg = ''; paintCard();
-      try { var r = await call({ action: 'callSend', to: 'leader', reason: S.pick });
-        if (r.success) { S.pick = ''; S.cdUntil = Date.now() + (r.cooldown || 60) * 1000; } else { S.msg = r.error || ''; if (r.wait) S.cdUntil = Date.now() + r.wait * 1000; } } catch (x) { S.msg = 'تعذّر الاتصال'; }
+    if ((t = e.target.closest('[data-send]')) && S.mount.contains(t) && !S.busy && S.cdUntil <= Date.now()) { // 🆘 at once, no typing (anything written goes with it)
+      var extra = ((document.getElementById('mkCallText') || {}).value || '').trim();
+      S.busy = true; S.msg = ''; S.draft = extra; paintCard();
+      try { var r = await call({ action: 'callSend', to: S.supTo, reason: 'help', text: extra });
+        if (r.success) { S.draft = ''; var tu = document.getElementById('mkCallText'); if (tu) tu.value = ''; S.cdUntil = Date.now() + (r.cooldown || 60) * 1000; } else { S.msg = r.error || ''; if (r.wait) S.cdUntil = Date.now() + r.wait * 1000; } } catch (x) { S.msg = 'تعذّر الاتصال'; }
+      S.busy = false; await poll(); return;
+    }
+    if ((t = e.target.closest('[data-ssend]')) && S.mount.contains(t) && !S.busy && S.cdTextUntil <= Date.now()) { // his own message
+      var mt = ((document.getElementById('mkCallText') || {}).value || '').trim(); if (mt.length < 2) { S.msg = L().supPh; return paintCard(); }
+      S.busy = true; S.msg = ''; S.draft = mt; paintCard();
+      try { var r3 = await call({ action: 'callSend', to: S.supTo, text: mt });
+        if (r3.success) { S.draft = ''; var tb = document.getElementById('mkCallText'); if (tb) tb.value = ''; S.cdTextUntil = Date.now() + (r3.cooldown || 15) * 1000; } else { S.msg = r3.error || ''; if (r3.wait) S.cdTextUntil = Date.now() + r3.wait * 1000; } } catch (x) { S.msg = 'تعذّر الاتصال'; }
       S.busy = false; await poll(); return;
     }
     if ((t = e.target.closest('[data-lsend]')) && S.mount.contains(t) && !S.busy) {
@@ -157,6 +174,7 @@
     if (!tok() || document.hidden) return;
     try { var d = await call({ action: 'callsCheck' }); if (!d || !d.success) return; S.data = d;
       if (S.role === 'sup' && d.cooldown) S.cdUntil = Math.max(S.cdUntil, Date.now() + d.cooldown * 1000);
+      if (S.role === 'sup' && d.cooldownText) S.cdTextUntil = Math.max(S.cdTextUntil, Date.now() + d.cooldownText * 1000);
       var fresh = (d.incoming || []).filter(function (c) { return !S.rung[c.id]; });
       (d.incoming || []).forEach(function (c) { var n = (S.rung[c.id] || 0); if (!n || n < 6) S.rung[c.id] = n + 1; });
       if (fresh.length || (d.incoming || []).some(function (c) { return S.rung[c.id] > 1 && S.rung[c.id] <= 6 && S.rung[c.id] % 2 === 0; })) ring(); // rings on arrival, then every ~30 s while not seen
@@ -167,9 +185,10 @@
     start: function (o) {
       S.mount = o.mount || null; S.role = o.role; if (o.buses) S.buses = o.buses;
       if (!API || !tok()) return;
+      if (S.role === 'inbox' && perms.indexOf('callsin') === -1) { if (S.mount) S.mount.innerHTML = ''; return; } // the home screen: only for a committee head
       paintCard(); poll();
       clearInterval(S.timer); S.timer = setInterval(poll, 15000);
-      setInterval(function () { if (S.cdUntil > Date.now() || (S.data && S.data.incoming && S.data.incoming.length)) { paintCard(); paintIncoming(); } }, 1000);
+      setInterval(function () { if (S.cdUntil > Date.now() || S.cdTextUntil > Date.now() || (S.data && S.data.incoming && S.data.incoming.length)) { paintCard(); paintIncoming(); } }, 1000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
     },
     poll: poll

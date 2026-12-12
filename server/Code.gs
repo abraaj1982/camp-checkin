@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-11.2';
+const BUILD = '2026-12-12.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -1616,7 +1616,10 @@ function handleRoundSave_(data) {
 // A call is kept in the server's short memory (fast to poll every 15 s) and written to tab «Calls» (the record).
 // Lock-screen notifications use the phone's own notification service (Apple / Google) through Web Push, WITHOUT any
 // content in the message: the app wakes up, asks our server what it is (with its own secret), and shows it.
-const CALL_REASONS_ = { med: '🚑 طبي عاجل', lost: '🔍 طالب مفقود', bus: '🚌 مشكلة في الباص', help: '✋ أحتاج مساعدة' };
+const CALL_REASONS_ = { help: '🆘 مساعدة عاجلة' };   // the one quick button; anything else the supervisor writes himself
+const CALL_LABELS_ = { help: '🆘 مساعدة عاجلة', med: '🚑 طبي عاجل', lost: '🔍 طالب مفقود', bus: '🚌 مشكلة في الباص' }; // older calls still read well
+const CALL_TEXT_COOLDOWN_S_ = 15;              // a written message: at most one every 15 s
+const CALLS_IN_PERM_ = 'callsin';               // «يستقبل نداءات المشرفين» (the committee head): given from the app, never «*» alone
 const CALL_WINDOW_MS_ = 2 * 3600 * 1000;      // calls older than 2 hours are no longer shown
 const CALL_COOLDOWN_S_ = 60;                    // a supervisor calls the leader at most once a minute (like the restaurant)
 function callsSheet_() {
@@ -1651,6 +1654,7 @@ function callRecipients_(to, sender) {
   return readUsersCached_().filter(function(u) {
     if (u.Active !== true || u.Username === sender) return false;
     if (to === 'leader') return hasPerm_(u, 'dashboard');
+    if (to === 'head') return getUserPermissions_(u).indexOf(CALLS_IN_PERM_) !== -1;
     const sup = hasPerm_(u, 'checkin') || hasPerm_(u, 'counter');
     if (to === 'all') return sup;
     const m = /^bus:(.+)$/.exec(to); return !!m && sup && String(u.AssignedBus || '').trim() === m[1];
@@ -1659,7 +1663,7 @@ function callRecipients_(to, sender) {
 function nameOf_(username) { const u = readUsersCached_().find(function(x) { return x.Username === username; }); return u ? (u.FullName || u.Username) : username; }
 function callView_(c, me) {
   const seenBy = Object.keys(c.seen || {});
-  return { id: c.id, at: new Date(c.at).toISOString(), from: nameOf_(c.by), fromBus: c.bus, to: c.to, reason: c.reason, reasonText: CALL_REASONS_[c.reason] || '', text: c.text,
+  return { id: c.id, at: new Date(c.at).toISOString(), from: nameOf_(c.by), fromBus: c.bus, to: c.to, reason: c.reason, reasonText: CALL_LABELS_[c.reason] || '', text: c.text,
     mine: c.by === me, seenByMe: !!(c.seen && c.seen[me]), seenCount: seenBy.length, total: (c.rcpt || []).length, seenNames: seenBy.map(nameOf_).slice(0, 5),
     notSeen: (c.rcpt || []).filter(function(u) { return !(c.seen && c.seen[u]); }).map(nameOf_).slice(0, 8) };
 }
@@ -1668,13 +1672,20 @@ function handleCallSend_(data) {
   return withAuth_(data, null, function(user) {
     const leader = hasPerm_(user, 'dashboard'), sup = hasPerm_(user, 'checkin') || hasPerm_(user, 'counter');
     let to = String(data.to || ''), reason = '', text = String(data.text || '').trim().slice(0, 150);
-    if (to === 'leader') { if (!sup) return { success: false, code: 'FORBIDDEN', error: 'غير مصرَّح' }; reason = String(data.reason || ''); if (!CALL_REASONS_[reason]) return { success: false, code: 'BAD_REASON', error: 'اختر السبب' }; }
+    if (to === 'leader' || to === 'head') { // a supervisor: the urgent-help button, or his own message
+      if (!sup) return { success: false, code: 'FORBIDDEN', error: 'غير مصرَّح' };
+      reason = String(data.reason || ''); if (reason && !CALL_REASONS_[reason]) return { success: false, code: 'BAD_REASON', error: 'سبب غير معروف' };
+      if (!reason && text.length < 2) return { success: false, code: 'NO_TEXT', error: 'اكتب رسالتك' };
+    }
     else if (to === 'all' || /^bus:[\w؀-ۿ]{1,6}$/.test(to)) { if (!leader) return { success: false, code: 'FORBIDDEN', error: 'غير مصرَّح' }; if (text.length < 2) return { success: false, code: 'NO_TEXT', error: 'اكتب نص النداء' }; }
     else return { success: false, code: 'BAD_TO', error: 'لمن النداء؟' };
-    const c = CacheService.getScriptCache(), cdk = 'callcd_' + user.Username, last = Number(c.get(cdk)) || 0;
-    const wait = (to === 'leader' ? CALL_COOLDOWN_S_ : 10) * 1000 - (Date.now() - last);
+    const fromSup = to === 'leader' || to === 'head', urgent = fromSup && !!reason;
+    const c = CacheService.getScriptCache(), cdk = (urgent ? 'callcd_' : 'callcdt_') + user.Username, last = Number(c.get(cdk)) || 0; // the urgent button and the messages wait apart
+    const cdS = urgent ? CALL_COOLDOWN_S_ : fromSup ? CALL_TEXT_COOLDOWN_S_ : 10;
+    const wait = cdS * 1000 - (Date.now() - last);
     if (wait > 0) return { success: false, code: 'COOLDOWN', wait: Math.ceil(wait / 1000), error: 'نادِ مجددًا بعد ' + Math.ceil(wait / 1000) + ' ثانية' };
     const rcpt = callRecipients_(to, user.Username);
+    if (!rcpt.length) return { success: false, code: 'NO_RECIPIENT', error: to === 'head' ? 'لم يُحدَّد رئيس لجنة بعد. اختر القائد.' : 'لا يوجد من يستلم النداء' };
     const call = { id: newId_('CL'), at: Date.now(), by: user.Username, to: to, reason: reason, text: text, bus: String(user.AssignedBus || ''), seen: {}, rcpt: rcpt };
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
@@ -1685,9 +1696,9 @@ function handleCallSend_(data) {
       list.push(call); callsSave_(list);
     } finally { lock.releaseLock(); }
     c.put(cdk, String(Date.now()), 600);
-    writeAudit_(user.Username, 'CALL_SENT', to, (CALL_REASONS_[reason] || '') + ' ' + text);
+    writeAudit_(user.Username, 'CALL_SENT', to, (CALL_LABELS_[reason] || '') + ' ' + text);
     const pushed = pushToUsers_(rcpt);
-    return { success: true, call: callView_(call, user.Username), pushed: pushed, cooldown: to === 'leader' ? CALL_COOLDOWN_S_ : 10 };
+    return { success: true, call: callView_(call, user.Username), pushed: pushed, cooldown: cdS, urgent: urgent };
   });
 }
 function handleCallAck_(data) {
@@ -1707,14 +1718,16 @@ function handleCallAck_(data) {
 function handleCallsCheck_(data) {
   return withAuth_(data, null, function(user) {
     const now = Date.now(), list = callsRecent_().filter(function(x) { return x.at > now - CALL_WINDOW_MS_; });
-    const forMe = list.filter(function(x) { return (x.rcpt || []).indexOf(user.Username) !== -1 && !x.seen[user.Username] && now - x.at < 3600000 && !(x.to === 'leader' && Object.keys(x.seen).length); });
+    const forMe = list.filter(function(x) { return (x.rcpt || []).indexOf(user.Username) !== -1 && !x.seen[user.Username] && now - x.at < 3600000 && !((x.to === 'leader' || x.to === 'head') && Object.keys(x.seen).length); }); // to the leaders / heads: one «seen» is enough
     const mine = list.filter(function(x) { return x.by === user.Username; }).slice(-5).reverse();
-    const out = { success: true, incoming: forMe.map(function(x) { return callView_(x, user.Username); }), mine: mine.map(function(x) { return callView_(x, user.Username); }), reasons: CALL_REASONS_ };
-    if (hasPerm_(user, 'dashboard')) { // the leader also gets the caller's phone, to call him back
+    const out = { success: true, incoming: forMe.map(function(x) { return callView_(x, user.Username); }), mine: mine.map(function(x) { return callView_(x, user.Username); }), reasons: CALL_REASONS_,
+      hasHead: readUsersCached_().some(function(u) { return u.Active === true && u.Username !== user.Username && getUserPermissions_(u).indexOf(CALLS_IN_PERM_) !== -1; }) };
+    if (hasPerm_(user, 'dashboard') || getUserPermissions_(user).indexOf(CALLS_IN_PERM_) !== -1) { // the leader also gets the caller's phone, to call him back
       out.recent = list.slice(-10).reverse().map(function(x) { return callView_(x, user.Username); });
       out.incoming.forEach(function(v) { const c = list.find(function(x) { return x.id === v.id; }), u = c && readUsersCached_().find(function(x) { return x.Username === c.by; }); v.fromPhone = u ? String(u.Phone || '') : ''; });
     }
     const cd = Number(CacheService.getScriptCache().get('callcd_' + user.Username)) || 0; out.cooldown = Math.max(0, Math.ceil((CALL_COOLDOWN_S_ * 1000 - (now - cd)) / 1000));
+    const cdt = Number(CacheService.getScriptCache().get('callcdt_' + user.Username)) || 0; out.cooldownText = Math.max(0, Math.ceil((CALL_TEXT_COOLDOWN_S_ * 1000 - (now - cdt)) / 1000));
     return out;
   });
 }
@@ -1776,7 +1789,8 @@ function handlePushPeek_(data) {
   if (!u || u.Active !== true) return { success: false, code: 'UNKNOWN' };
   const now = Date.now(), list = callsRecent_().filter(function(x) { return (x.rcpt || []).indexOf(u.Username) !== -1 && !x.seen[u.Username] && now - x.at < 3600000; });
   const c = list[list.length - 1];
-  const url = hasPerm_(u, 'dashboard') ? 'leader.html' : 'supervisor.html';
+  const url = hasPerm_(u, 'dashboard') ? 'leader.html' : (hasPerm_(u, 'checkin') || hasPerm_(u, 'counter')) ? 'supervisor.html' : 'hub.html'; // the committee head gets it on the home screen
   if (!c) return { success: true, title: 'مخيم ١٣', body: 'لديك تنبيه جديد', url: url };
-  return { success: true, title: c.to === 'leader' ? '🔔 نداء: ' + nameOf_(c.by) + (c.bus ? ' (باص ' + c.bus + ')' : '') : '📣 نداء من القائد', body: c.to === 'leader' ? (CALL_REASONS_[c.reason] || '') + (c.text ? ' — ' + c.text : '') : c.text, url: url, tag: c.id };
+  const fromSup = c.to === 'leader' || c.to === 'head', lab = CALL_LABELS_[c.reason] || '';
+  return { success: true, title: fromSup ? '🔔 نداء: ' + nameOf_(c.by) + (c.bus ? ' (باص ' + c.bus + ')' : '') : '📣 نداء من القائد', body: fromSup ? [lab, c.text].filter(String).join(' — ') : c.text, url: url, tag: c.id };
 }

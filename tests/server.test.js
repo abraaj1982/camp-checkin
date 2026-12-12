@@ -1218,8 +1218,10 @@ r=post({action:'pushKey',token:tS});assert(r.success&&b64u_len(r.key)===65,'the 
 function b64u_len(k){return Buffer.from(k,'base64url').length;}
 const VKEY=r.key;
 // supervisor -> leader
-let s1=post({action:'callSend',token:tS,to:'leader',reason:'lost',text:'طالب من باص 1'});
-assert(s1.success&&s1.call.reasonText.includes('مفقود')&&s1.call.total>=2,'supervisor calls the leader (leader + admin receive it)');
+r=post({action:'callSend',token:tS,to:'leader',reason:'lost'});assert(!r.success&&r.code==='BAD_REASON','the old reasons are gone: only «مساعدة عاجلة» or his own words');
+r=post({action:'callSend',token:tS,to:'leader',text:' '});assert(!r.success&&r.code==='NO_TEXT','an empty message is refused');
+let s1=post({action:'callSend',token:tS,to:'leader',reason:'help',text:'طالب من باص 1'});
+assert(s1.success&&s1.call.reasonText.includes('مساعدة')&&s1.call.total>=2,'supervisor calls the leader (leader + admin receive it)');
 assert(s1.pushed===1,'one lock-screen notification sent (the leader phone; the admin phone is gone)');
 const q=PUSHED.find(x=>/LEAD/.test(x.url)); assert(q&&q.payload===''&&q.headers.TTL&&/^vapid t=/.test(q.headers.Authorization),'the notification carries NO content, only the signed authorisation');
 { const m=q.headers.Authorization.match(/^vapid t=([^,]+), k=(.+)$/), parts=m[1].split('.'), claims=JSON.parse(Buffer.from(parts[1],'base64url'));
@@ -1229,7 +1231,7 @@ const q=PUSHED.find(x=>/LEAD/.test(x.url)); assert(q&&q.payload===''&&q.headers.
 assert(book.PushSubs.rows.find(x=>/gone-ADMIN/.test(x[0]))[6]===false,'a notification address the phone removed (410) is switched off');
 r=post({action:'callSend',token:tS,to:'leader',reason:'help'});assert(!r.success&&r.code==='COOLDOWN'&&r.wait>50,'call again only after a minute (like the restaurant): '+r.error);
 // the leader's phone wakes up: its background worker asks what it is
-r=post({action:'pushPeek',endpoint:'https://web.push.apple.com/LEAD',sk:sL.sk});assert(r.success&&/نداء/.test(r.title)&&/مفقود/.test(r.body)&&r.url==='leader.html','the woken phone reads the call with its secret');
+r=post({action:'pushPeek',endpoint:'https://web.push.apple.com/LEAD',sk:sL.sk});assert(r.success&&/نداء/.test(r.title)&&/مساعدة عاجلة — طالب من باص 1/.test(r.body)&&r.url==='leader.html','the woken phone reads the call with its secret');
 r=post({action:'pushPeek',endpoint:'https://web.push.apple.com/LEAD',sk:'wrong'});assert(!r.success,'a wrong secret reads nothing');
 r=post({action:'callsCheck',token:tL});assert(r.success&&r.incoming.length===1&&r.incoming[0].fromBus==='1'&&r.recent.length>=1,'the leader screen sees the call (bus 1)');
 r=post({action:'callAck',token:tL,id:s1.call.id});assert(r.success&&r.call.seenCount===1,'the leader: «رأيته ✓»');
@@ -1245,9 +1247,22 @@ r=post({action:'callAck',token:tS2,id:L1.call.id});assert(!r.success,'only a rec
 post({action:'callAck',token:tS,id:L1.call.id});
 r=post({action:'callsCheck',token:tL});assert(r.mine.find(x=>x.id===L1.call.id).seenCount===1&&r.mine.find(x=>x.id===L1.call.id).notSeen.length===L1.call.total-1,'the leader sees who received it and who did not');
 let A1=post({action:'callSend',token:tL,to:'all',text:'اجتماع المشرفين بعد ١٠ دقائق'});assert(!A1.success&&A1.code==='COOLDOWN','the leader also waits a few seconds between calls');
-delete cache['callcd_lead'];A1=post({action:'callSend',token:tL,to:'all',text:'اجتماع المشرفين بعد ١٠ دقائق'});assert(A1.success&&A1.call.total>=3,'the leader calls every supervisor');
+delete cache['callcdt_lead'];A1=post({action:'callSend',token:tL,to:'all',text:'اجتماع المشرفين بعد ١٠ دقائق'});assert(A1.success&&A1.call.total>=3,'the leader calls every supervisor');
 // the short memory is lost: everything comes back from tab «Calls»
 delete cache['calls_v1'];r=post({action:'callsCheck',token:tS});assert(r.mine[0].seenCount===1&&r.incoming.some(x=>x.id===A1.call.id)&&!r.incoming.some(x=>x.id===L1.call.id),'after a server restart the calls and their «seen» come back from the tab');
 assert(book.AuditLog.rows.some(x=>x[2]==='CALL_SENT'),'audit: calls');
+// the supervisor writes his own message (its own short wait, apart from the urgent button)
+let m1=post({action:'callSend',token:tS,to:'leader',text:'نحتاج ماء في الباص'});assert(m1.success&&m1.call.text==='نحتاج ماء في الباص'&&!m1.call.reason&&m1.cooldown===15,'a written message to the leader (15 s wait, the urgent minute is separate)');
+r=post({action:'callSend',token:tS,to:'leader',text:'ثانية'});assert(!r.success&&r.code==='COOLDOWN'&&r.wait<=15,'the next message waits 15 s');
+// the committee head: nobody has «callsin» yet
+r=post({action:'callsCheck',token:tS});assert(r.success&&r.hasHead===false&&r.cooldownText>0,'no committee head yet: the supervisor screen does not offer him');
+delete cache['callcdt_sup1'];r=post({action:'callSend',token:tS,to:'head',text:'سؤال'});assert(!r.success&&r.code==='NO_RECIPIENT','to the head while none is set: refused with a clear message');
+r=post({action:'updateUserAccess',token:tA,targetUsername:'sup2',permissions:['checkin','callsin'],committees:[]});assert(r.success,'administration gives sup2 «callsin»: '+(r.error||''));
+r=post({action:'callsCheck',token:tS});assert(r.hasHead===true,'once the administration gives «callsin», the supervisors can choose «رئيس اللجنة»');
+delete cache['callcdt_sup1'];let h1=post({action:'callSend',token:tS,to:'head',text:'أحتاج بديلًا لساعة'});assert(h1.success&&h1.call.total===1,'the call goes to the committee head only');
+const tS2b=post({action:'login',username:'sup2',password:'p2-12345'}).token;
+r=post({action:'callsCheck',token:tS2b});const hin=r.incoming.find(x=>x.id===h1.call.id);assert(hin&&hin.text==='أحتاج بديلًا لساعة'&&'fromPhone' in hin,'the head receives it (with the caller phone to call back)');
+r=post({action:'callsCheck',token:tL});assert(!r.incoming.some(x=>x.id===h1.call.id),'the leader does not receive a call meant for the head');
+r=post({action:'callAck',token:tS2b,id:h1.call.id});r=post({action:'callsCheck',token:tS});assert(r.mine.find(x=>x.id===h1.call.id).seenCount===1,'the supervisor sees «the head saw your call»');
 }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

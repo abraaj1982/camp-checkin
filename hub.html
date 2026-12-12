@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
+<script src="calls.js" defer></script>
 <style>
 #adminArea{display:none!important;direction:rtl;text-align:right}.adminView #adminArea{display:block!important}.adminView #tilesCard,.adminView #bulletinCard,.adminView .hero{display:none!important}
 /* aliases kept for older inline styles in this page's script */
@@ -96,6 +97,8 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
 <section class="hero compact"><div class="ic ic-logo" aria-hidden="true"></div><h1><span id="helloTxt">مرحباً،</span> <span id="whoName">...</span></h1></section>
 
 <div class="container">
+
+  <div id="mkCalls" data-role="inbox"></div><!-- the committee head (permission «callsin»): supervisors' calls; empty for everyone else -->
 
   <div class="card" id="bulletinCard" style="display:none;"><h2 id="bulletinH">📢 إعلانات</h2><div id="bulletinList"></div></div>
   <div class="card" id="tilesCard">
