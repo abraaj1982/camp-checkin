@@ -152,7 +152,7 @@ const u2b = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s
 const PK = { get() { try { const o = JSON.parse(localStorage.getItem('mk_pk') || '{}'); return { on: o.on || [], never: o.never || [] }; } catch (e) { return { on: [], never: [] }; } }, set(o) { try { localStorage.setItem('mk_pk', JSON.stringify(o)); } catch (e) {} } };
 let pkOk = null;
 async function pkSupported() { if (pkOk !== null) return pkOk; try { pkOk = !!(window.PublicKeyCredential && window.isSecureContext && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { pkOk = false; } return pkOk; }
-const api0 = async body => (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(body) })).json();
+const api0 = async body => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000); try { return await (await fetch(APPS_SCRIPT_URL, { method: 'POST', signal: ac.signal, body: JSON.stringify(body) })).json(); } finally { clearTimeout(to); } };
 function deviceName() { const u = navigator.userAgent; return (/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'جهاز') + ' · ' + (/CriOS|Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : /Firefox/.test(u) ? 'Firefox' : 'متصفح'); }
 (async () => { if ((PK.get().on || []).length && await pkSupported()) { $('pkBtn').hidden = false; $('pkOr').hidden = false; } })();
 $('pkBtn').onclick = async () => {
@@ -163,8 +163,8 @@ $('pkBtn').onclick = async () => {
     const rs = cred.response;
     const d = await api0({ action: 'pkLogin', credId: b2u(cred.rawId), clientDataJSON: b2u(rs.clientDataJSON), authenticatorData: b2u(rs.authenticatorData), signature: b2u(rs.signature) });
     if (d.success) { saveSession(d); msg('ok', t.ok); goOn(d); return; }
-    msg('bad', d.code === 'DISABLED' ? t.disabled : d.code === 'LOCKED' ? t.locked : d.code === 'UNKNOWN_DEVICE' ? t.pkGone : t.pkFail);
-  } catch (e) { msg('warn', e && e.name === 'NotAllowedError' ? t.pkCancel : e && e.name === 'TypeError' ? t.net : t.pkFail); }
+    msg('bad', d.code === 'DISABLED' ? t.disabled : d.code === 'LOCKED' ? t.locked : d.code === 'UNKNOWN_DEVICE' ? t.pkGone : t.pkFail + ' (' + (d.code || d.error || '?') + ')');
+  } catch (e) { msg('warn', e && e.name === 'NotAllowedError' ? t.pkCancel : e && e.name === 'TypeError' ? t.net : t.pkFail + ' (' + (e && e.name || 'err') + ')'); }
   $('pkBtn').disabled = false;
 };
 // After a password sign-in: offer it once on this device (not if already set up here, or if he said «do not ask again»).
