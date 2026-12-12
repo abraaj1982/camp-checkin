@@ -154,41 +154,26 @@ let pkOk = null;
 async function pkSupported() { if (pkOk !== null) return pkOk; try { pkOk = !!(window.PublicKeyCredential && window.isSecureContext && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { pkOk = false; } return pkOk; }
 const api0 = async body => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000); try { return await (await fetch(APPS_SCRIPT_URL, { method: 'POST', signal: ac.signal, body: JSON.stringify(body) })).json(); } finally { clearTimeout(to); } };
 function deviceName() { const u = navigator.userAgent; return (/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'جهاز') + ' · ' + (/CriOS|Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : /Firefox/.test(u) ? 'Firefox' : 'متصفح'); }
-// iPhone opens Face ID ONLY if it is asked right at the tap: the server's one-use code is therefore fetched BEFORE the tap
-// (when the page opens, renewed every 4 minutes), so the tap goes straight to Face ID with no waiting.
-let pkCh = null, pkFetching = null;
-function pkPrefetch() {
-  if (pkFetching) return pkFetching;
-  pkFetching = api0({ action: 'pkLoginOptions' }).then(o => { if (o && o.challenge) pkCh = { ch: o.challenge, at: Date.now() }; }).catch(() => {}).finally(() => { pkFetching = null; });
-  return pkFetching;
+// iPhone opens Face ID ONLY if it is asked right at the tap: so the phone makes the one-use challenge itself
+// ([1][its clock][random], the server accepts it once, within 10 minutes): one tap -> Face ID -> in.
+function pkClientChallenge() {
+  const a = new Uint8Array(32); crypto.getRandomValues(a); a[0] = 1;
+  let t = Date.now(); for (let i = 8; i >= 1; i--) { a[i] = t % 256; t = Math.floor(t / 256); }
+  return a;
 }
-const pkFresh = () => pkCh && Date.now() - pkCh.at < 240000;
-(async () => {
-  if ((PK.get().on || []).length && await pkSupported()) {
-    $('pkBtn').hidden = false; $('pkOr').hidden = false; pkPrefetch();
-    setInterval(() => { if (!document.hidden && !pkFresh()) pkPrefetch(); }, 30000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && !pkFresh()) pkPrefetch(); });
-  }
-})();
+(async () => { if ((PK.get().on || []).length && await pkSupported()) { $('pkBtn').hidden = false; $('pkOr').hidden = false; } })();
 const pkLabel = txt => { $('pkTxt').textContent = txt; };
 $('pkBtn').onclick = async () => {
-  const t = T[S.lang]; msg('', '');
-  if (!pkFresh()) { // not ready yet (slow network): get ready, then one more tap
-    $('pkBtn').disabled = true; pkLabel(t.pkPrep); await pkPrefetch(); $('pkBtn').disabled = false; pkLabel(t.pk);
-    if (pkFresh()) msg('ok', t.pkAgain); else msg('warn', t.net);
-    return;
-  }
-  const ch = pkCh.ch; pkCh = null; // one use
-  $('pkBtn').disabled = true;
+  const t = T[S.lang]; msg('', ''); $('pkBtn').disabled = true;
   try {
-    const cred = await navigator.credentials.get({ publicKey: { challenge: u2b(ch), rpId: location.hostname, userVerification: 'required', timeout: 60000 } }); // at once: no waiting before it
+    const cred = await navigator.credentials.get({ publicKey: { challenge: pkClientChallenge(), rpId: location.hostname, userVerification: 'required', timeout: 60000 } }); // at once: nothing before it
     pkLabel(t.pkGo);
     const rs = cred.response;
     const d = await api0({ action: 'pkLogin', credId: b2u(cred.rawId), clientDataJSON: b2u(rs.clientDataJSON), authenticatorData: b2u(rs.authenticatorData), signature: b2u(rs.signature) });
     if (d.success) { saveSession(d); msg('ok', t.ok); goOn(d); return; }
     msg('bad', d.code === 'DISABLED' ? t.disabled : d.code === 'LOCKED' ? t.locked : d.code === 'UNKNOWN_DEVICE' ? t.pkGone : t.pkFail + ' (' + (d.code || d.error || '?') + ')');
-  } catch (e) { msg('warn', e && e.name === 'NotAllowedError' ? t.pkCancel : e && e.name === 'TypeError' ? t.net : e && e.name === 'AbortError' ? t.net : t.pkFail + ' (' + (e && e.name || 'err') + ')'); }
-  $('pkBtn').disabled = false; pkLabel(t.pk); pkPrefetch(); // ready for the next try
+  } catch (e) { msg('warn', e && e.name === 'NotAllowedError' ? t.pkCancel : e && (e.name === 'TypeError' || e.name === 'AbortError') ? t.net : t.pkFail + ' (' + (e && e.name || 'err') + ')'); }
+  $('pkBtn').disabled = false; pkLabel(t.pk);
 };
 // After a password sign-in: offer it once on this device (not if already set up here, or if he said «do not ask again»).
 async function offerPasskey(data, username) {

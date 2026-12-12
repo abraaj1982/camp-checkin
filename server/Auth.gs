@@ -1086,6 +1086,21 @@ function pkTakeChallenge_(ch, type) { // one use only
   if (!v) return null; c.remove(k);
   try { const o = JSON.parse(v); return o.t === type ? o : null; } catch (e) { return null; }
 }
+// Sign-in in ONE tap: the phone makes the challenge itself (no trip to the server before Face ID, which iPhone requires
+// right at the tap): 32 bytes = [1][its clock, 8 bytes, ms][23 random bytes]. Accepted only within 10 minutes of the
+// server's clock and only ONCE (kept 25 minutes), so a copied answer cannot be used again. Server-made challenges still work.
+const PK_CLIENT_SKEW_MS_ = 10 * 60 * 1000;
+function pkLoginChallengeOk_(ch) {
+  if (pkTakeChallenge_(ch, 'login')) return true;
+  let b; try { b = b64uToBytes_(String(ch)); } catch (e) { return false; }
+  if (b.length !== 32 || b[0] !== 1) return false;
+  let t = 0; for (let i = 1; i <= 8; i++) t = t * 256 + b[i];
+  if (!(Math.abs(Date.now() - t) <= PK_CLIENT_SKEW_MS_)) return false;
+  const c = CacheService.getScriptCache(), k = 'pku_' + String(ch).slice(0, 64);
+  if (c.get(k)) return false; // already used
+  c.put(k, '1', 1500);
+  return true;
+}
 function pkNewChallenge_(info) {
   const ch = bytesToB64u_(randomBytes_(32));
   CacheService.getScriptCache().put('pkc_' + ch, JSON.stringify(info), 300);
@@ -1199,7 +1214,7 @@ function handlePkLoginOptions_(data) { return { success: true, challenge: pkNewC
 function handlePkLogin_(data) {
   const fail = function(code) { return { success: false, code: code, error: PK_ERR_ }; };
   const c = pkClientData_(data.clientDataJSON, 'webauthn.get'); if (!c) return fail('BAD_CLIENT_DATA');
-  if (!pkTakeChallenge_(c.challenge, 'login')) return fail('BAD_CHALLENGE');
+  if (!pkLoginChallengeOk_(c.challenge)) return fail('BAD_CHALLENGE');
   const credId = String(data.credId || '').replace(/=+$/, '').slice(0, 400);
   const sh = passkeySheet_(), all = readSheetAsObjects_(PASSKEY_SHEET), row = all.rows.find(function(r) { return String(r.CredId) === credId; });
   if (!row || row.Active !== true) return fail('UNKNOWN_DEVICE');

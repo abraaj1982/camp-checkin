@@ -1187,11 +1187,20 @@ L2=login(K,{flags:0x01});assert(!L2.r.success&&L2.r.code==='NO_USER_VERIFICATION
 L2=login(K,{count:1});assert(!L2.r.success&&L2.r.code==='COUNTER','a copied key (counter going back) -> refused');
 L2=login(K2);assert(!L2.r.success&&L2.r.code==='UNKNOWN_DEVICE','an unknown phone -> refused');
 L=login(K,{count:50});assert(L.r.success,'next real sign-in works');
+// ONE tap on iPhone: the phone makes the challenge itself ([1][its clock][random]): accepted once, only near the server time
+const cch=(ms,mark=1)=>{const b=crypto.randomBytes(32);b[0]=mark;let t=ms;for(let i=8;i>=1;i--){b[i]=t%256;t=Math.floor(t/256);}return b64u(b);};
+const C1=cch(Date.now()-20000);L=login(K,{count:60,challenge:C1});assert(L.r.success,'phone-made challenge (no server trip before Face ID): signed in');
+L2=login(K,{count:61,challenge:C1});assert(!L2.r.success&&L2.r.code==='BAD_CHALLENGE','the same phone-made challenge twice -> refused (no replay)');
+L2=login(K,{count:62,challenge:cch(Date.now()-11*60000)});assert(!L2.r.success&&L2.r.code==='BAD_CHALLENGE','a phone-made challenge 11 minutes old -> refused');
+L2=login(K,{count:63,challenge:cch(Date.now()+11*60000)});assert(!L2.r.success&&L2.r.code==='BAD_CHALLENGE','one from the future (clock far ahead) -> refused');
+L2=login(K,{count:64,challenge:cch(Date.now(),2)});assert(!L2.r.success&&L2.r.code==='BAD_CHALLENGE','an unknown kind of challenge -> refused');
+L2=login(K,{count:65,challenge:b64u(crypto.randomBytes(16))});assert(!L2.r.success&&L2.r.code==='BAD_CHALLENGE','a made-up short challenge -> refused');
+L=login(K,{count:66,challenge:cch(Date.now()+60000)});assert(L.r.success,'a phone clock one minute ahead still works');
 post({action:'setUserActive',token:tA,targetUsername:'sup1',active:false});
-L2=login(K,{count:51});assert(!L2.r.success&&L2.r.code==='DISABLED','a disabled account cannot sign in with the face either');
+L2=login(K,{count:71});assert(!L2.r.success&&L2.r.code==='DISABLED','a disabled account cannot sign in with the face either');
 post({action:'setUserActive',token:tA,targetUsername:'sup1',active:true});
 const iL=book.Users.rows[0].indexOf('LockedUntil'),ur=book.Users.rows.find(x=>x[0]==='sup1');ur[iL]=new Date(Date.now()+600000);for(const k of Object.keys(cache))if(/^users/.test(k))delete cache[k];
-L2=login(K,{count:52});assert(!L2.r.success&&L2.r.code==='LOCKED','a locked account cannot sign in with the face either');
+L2=login(K,{count:72});assert(!L2.r.success&&L2.r.code==='LOCKED','a locked account cannot sign in with the face either');
 ur[iL]='';
 r=post({action:'pkList',token:tS,targetUsername:'sup1'});assert(!r.success,'a supervisor cannot see the devices list');
 r=post({action:'pkList',token:tA,targetUsername:'sup1'});assert(r.success&&r.devices.length===1&&r.devices[0].device==='test phone'&&r.devices[0].lastUsed,'the administration sees the device and its last use');
