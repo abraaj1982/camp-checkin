@@ -116,7 +116,7 @@ const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.indexOf('00') === 0) d = d.slice(2); if (d.length === 8) d = '968' + d; return d.length >= 10 ? d : ''; };
 // Tracking buttons show only for a bus whose position is missing or older than 5 minutes (and not yet at camp).
 const needsTracking = b => b.status !== 'arrived' && (b.lat === null || b.lat === undefined || b.ageSec >= 300);
-async function api(a, extra) { const r = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: a, token: token }, extra || {})) }); return r.json(); }
+async function api(a, extra) { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000); try { const r = await fetch(APPS_SCRIPT_URL, { method: 'POST', signal: ac.signal, body: JSON.stringify(Object.assign({ action: a, token: token }, extra || {})) }); const tx = await r.text(); try { return JSON.parse(tx); } catch (e) { const x = new Error('NOT_JSON ' + r.status); x.name = 'NOT_JSON_' + r.status; throw x; } } finally { clearTimeout(to); } }
 
 // Saved copy of the last data: the screen shows it INSTANTLY, then refreshes (the server needs a few seconds).
 const CK = 'mk_leader_cache_v2';
@@ -133,8 +133,8 @@ async function poll() {
       st.err = ''; st.stale = false;
       try { localStorage.setItem(CK, JSON.stringify({ sum: st.sum, live: st.live, cases: st.cases, extra: st.extra, camp: st.camp, at: Date.now() })); } catch (e) {}
       ding();
-    } else st.err = L_().err;
-  } catch (e) { st.err = ''; }
+    } else st.err = L_().err + (r && (r.code || r.error) ? ' (' + String(r.code || r.error).slice(0, 40) + ')' : '');
+  } catch (e) { st.err = st.sum ? '' : L_().err + ' (' + (e && e.name ? e.name : 'net') + ')'; }
   render();
 }
 
