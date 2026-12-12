@@ -84,13 +84,17 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       var hdr = document.querySelector('.hdr'); if (!hdr) return;
       var en = document.documentElement.lang === 'en';
       var d = document.createElement('div'); d.id = 'mkInstall';
-      d.style.cssText = 'margin:10px 0;padding:12px 14px;border-radius:16px;background:#372A25;color:#FBF3D7;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;line-height:1.6';
-      var t = document.createElement('div'); t.style.cssText = 'flex:1;min-width:200px';
-      t.textContent = ios ? (en ? '📲 Install the camp app: tap Share ⬆︎ at the bottom, then «Add to Home Screen».' : '📲 ثبّت تطبيق المخيم على شاشتك: اضغط زر المشاركة ⬆︎ في الأسفل، ثم «إضافة إلى الشاشة الرئيسية».')
-        : prompt ? (en ? '📲 Install the camp app on your home screen.' : '📲 ثبّت تطبيق المخيم على شاشتك الرئيسية.')
-        : (en ? '📲 Install the camp app: browser menu ⋮ then «Install app».' : '📲 ثبّت تطبيق المخيم: من قائمة المتصفح ⋮ اختر «تثبيت التطبيق».');
-      d.appendChild(t);
-      var mk = function (txt, gold, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'border:0;border-radius:12px;padding:8px 14px;font:inherit;font-weight:800;cursor:pointer;' + (gold ? 'background:#EBBA4E;color:#372A25' : 'background:transparent;color:#FBF3D7;border:1px solid rgba(251,243,215,.5)'); b.onclick = fn; d.appendChild(b); };
+      d.style.cssText = 'margin:12px 0;padding:14px;border-radius:20px;background:linear-gradient(135deg,#372A25,#4A372F);color:#FBF3D7;border:2px solid #EBBA4E;box-shadow:0 6px 20px rgba(235,186,78,.35);display:flex;gap:12px;align-items:center;flex-wrap:wrap;line-height:1.6';
+      var ic = document.createElement('img'); ic.src = 'brand/app/icon-192.png'; ic.alt = ''; ic.style.cssText = 'width:56px;height:56px;border-radius:14px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+      d.appendChild(ic);
+      var t = document.createElement('div'); t.style.cssText = 'flex:1;min-width:180px';
+      var h = document.createElement('div'); h.style.cssText = 'font-size:17px;font-weight:800;color:#EBBA4E'; h.textContent = en ? 'Install the camp app' : 'ثبّت تطبيق المخيم';
+      var sub = document.createElement('div'); sub.style.cssText = 'font-size:13.5px;margin-top:2px';
+      sub.textContent = ios ? (en ? 'Tap Share ⬆︎ at the bottom, then «Add to Home Screen». Needed for alerts on the lock screen.' : 'اضغط زر المشاركة ⬆︎ في الأسفل، ثم «إضافة إلى الشاشة الرئيسية». لازم لوصول التنبيهات والشاشة مقفلة.')
+        : prompt ? (en ? 'One tap, and calls reach you even when the screen is locked.' : 'بضغطة واحدة، وتصلك النداءات حتى والشاشة مقفلة.')
+        : (en ? 'Browser menu ⋮ then «Install app».' : 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق».');
+      t.appendChild(h); t.appendChild(sub); d.appendChild(t);
+      var mk = function (txt, gold, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'border:0;border-radius:12px;padding:10px 18px;font:inherit;font-weight:800;cursor:pointer;' + (gold ? 'background:#EBBA4E;color:#372A25;font-size:16px' : 'background:transparent;color:#FBF3D7;border:1px solid rgba(251,243,215,.5)'); b.onclick = fn; d.appendChild(b); };
       if (prompt) mk(en ? 'Install' : 'تثبيت', true, function () { prompt.prompt(); prompt.userChoice.then(function () { d.remove(); prompt = null; }); });
       mk(en ? 'Later' : 'لاحقًا', false, function () { try { localStorage.setItem('mk_install_later', String(Date.now())); } catch (e) {} d.remove(); });
       hdr.parentNode.insertBefore(d, hdr.nextSibling);
