@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تصور: شاشات الأنشطة (نموذج للمراجعة فقط)</title>
+<link rel="stylesheet" href="../theme.css">
+<style>
+body{display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:24px;flex-wrap:wrap}
+.ph{width:390px;background:var(--bg);border-radius:28px;overflow:hidden;border:1px solid var(--line)}
+.top{background:#372A25;color:#FBF3D7;padding:16px 16px 12px}
+.top h1{margin:0;font-family:Lalezar,Tajawal;font-weight:400;font-size:22px;color:#EBBA4E}
+.top .s{font-size:12.5px;opacity:.85}
+.chips{display:flex;gap:8px;overflow:hidden;padding:12px 12px 4px}
+.chip{flex:none;border:1.5px solid var(--field);border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px;background:var(--card);white-space:nowrap}
+.chip.on{background:#372A25;color:#EBBA4E;border-color:#372A25}
+.seg{display:flex;margin:10px 12px 0;background:var(--soft);border-radius:12px;padding:3px}
+.seg div{flex:1;text-align:center;padding:7px;border-radius:10px;font-weight:700;font-size:13.5px}.seg .on{background:#372A25;color:#FBF3D7}
+.note{margin:10px 12px 0;background:var(--note);border:1px dashed var(--noteline);border-radius:12px;padding:8px 12px;font-size:13px}
+.team{margin:10px 12px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.tc{width:10px;align-self:stretch;border-radius:6px}
+.tn{font-weight:800;font-size:16px}.tsub{font-size:12.5px;color:var(--muted)}
+.sc{margin-inline-start:auto;text-align:center;min-width:64px}
+.sc b{font-size:22px;font-family:Lalezar,Tajawal;font-weight:400}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.ok{background:#DCEFD9;color:#1F6B2E}.wait{background:#F3E7CF;color:#7A5A12}
+.btn{display:block;margin:14px 12px;background:#372A25;color:#FBF3D7;border-radius:14px;text-align:center;padding:13px;font-weight:800;font-size:16px}
+.sheet{background:var(--card);margin-top:8px;border-radius:22px 22px 0 0;padding:14px 14px 18px;border-top:3px solid #EBBA4E}
+.crit{margin-top:11px}.crit .t{font-weight:800;font-size:14.5px;margin-bottom:5px;display:flex;justify-content:space-between}
+.five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.five div{border:1.5px solid var(--field);border-radius:11px;text-align:center;padding:9px 0;font-weight:800;font-size:15px;background:#fff}
+.five .on{background:#EBBA4E;border-color:#C99A2E;color:#372A25}
+.five small{display:block;font-weight:500;font-size:10px;color:var(--muted)}
+.total{margin-top:14px;background:#372A25;color:#FBF3D7;border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+.total b{font-family:Lalezar,Tajawal;font-weight:400;font-size:30px;color:#EBBA4E}
+.pod{display:flex;align-items:flex-end;justify-content:center;gap:8px;padding:14px 10px 0;background:#372A25}
+.pod div{width:104px;text-align:center;border-radius:12px 12px 0 0;color:#372A25;padding:8px 4px;font-weight:800;font-size:13px}
+.pod b{display:block;font-family:Lalezar,Tajawal;font-weight:400;font-size:24px}
+.rank{margin:10px 12px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.bar{position:relative;height:16px;border-radius:9px;background:var(--bar);margin-top:8px;display:flex;overflow:visible}
+.bar i{display:block;height:100%}
+.tk{position:absolute;top:-4px;bottom:-4px;width:2px;background:#372A25;opacity:.5}
+.tickl{position:absolute;top:19px;font-size:9.5px;color:var(--muted);transform:translateX(50%)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;margin-top:20px;color:var(--muted)}
+.legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-inline-end:4px;background:var(--c)}
+.med{font-size:12.5px;font-weight:800}
+.pend{font-size:12px;color:#7A5A12;margin-top:6px}
+</style></head><body>
+
+<!-- ============ ١) شاشة الإدخال: «ميدان الأنشطة» ============ -->
+<div class="ph" id="p1">
+  <div class="top"><h1>🏆 ميدان الأنشطة</h1><div class="s">اختر النشاط، ثم اضغط الفريق وقيّمه</div></div>
+  <div class="seg"><div class="on">فئة ٧–٩</div><div>فئة ١٠–١١</div></div>
+  <div class="chips"><span class="chip on">⚽ كرة القدم</span><span class="chip">🧩 مسابقات</span><span class="chip">🏗️ البناء</span><span class="chip">🧹 النظافة</span><span class="chip">🎬 الفيديو</span></div>
+  <div class="note">⚽ كرة القدم تدخل في <b>«الأنشطة» ٦٠٪</b> من الدرجة النهائية. كل نشاط يُحسب متوسطه مع بقية الأنشطة.</div>
+
+  <div class="team"><span class="tc" style="background:#2E7D6B"></span><div><div class="tn">وادي عدي</div><div class="tsub">تقييم: ٤ معايير</div></div><div class="sc"><b>٨٥</b><div class="pill ok">✓ قُيِّم</div></div></div>
+  <div class="team"><span class="tc" style="background:#B3261E"></span><div><div class="tn">وادي دربات</div><div class="tsub">لم يُقيَّم بعد</div></div><div class="sc"><b>—</b><div class="pill wait">بانتظارك</div></div></div>
+  <div class="team"><span class="tc" style="background:#D9822B"></span><div><div class="tn">وادي السحتن</div><div class="tsub">لم يُقيَّم بعد</div></div><div class="sc"><b>—</b><div class="pill wait">بانتظارك</div></div></div>
+  <div class="team"><span class="tc" style="background:#3B6FB6"></span><div><div class="tn">جبل اتين</div><div class="tsub">تقييم: ٤ معايير</div></div><div class="sc"><b>٧٠</b><div class="pill ok">✓ قُيِّم</div></div></div>
+  <div class="team"><span class="tc" style="background:#7A4FA3"></span><div><div class="tn">جبل سمحان</div><div class="tsub">لم يُقيَّم بعد</div></div><div class="sc"><b>—</b><div class="pill wait">بانتظارك</div></div></div>
+  <div class="team"><span class="tc" style="background:#C9A227"></span><div><div class="tn">جبل شمس</div><div class="tsub">لم يُقيَّم بعد</div></div><div class="sc"><b>—</b><div class="pill wait">بانتظارك</div></div></div>
+  <div class="btn" style="background:#EBBA4E;color:#372A25;margin-bottom:18px">٢ من ٦ فرق قُيِّمت</div>
+</div>
+
+<!-- ============ ٢) نافذة التقييم: ٤ لمسات ============ -->
+<div class="ph" id="p2">
+  <div class="top"><h1>⚽ كرة القدم · وادي دربات</h1><div class="s">فئة ٧–٩ · المحكّم: أحمد</div></div>
+  <div class="sheet" style="margin-top:0;border-top:0;border-radius:0">
+    <div class="crit"><div class="t"><span>إنجاز المهمة</span><span style="color:var(--muted)">٢٠</span></div><div class="five"><div>٢٥<small>ممتاز</small></div><div class="on">٢٠<small>جيد جدًا</small></div><div>١٥<small>جيد</small></div><div>١٠<small>مقبول</small></div><div>٥<small>ضعيف</small></div></div></div>
+    <div class="crit"><div class="t"><span>العمل الجماعي</span><span style="color:var(--muted)">٢٥</span></div><div class="five"><div class="on">٢٥<small>ممتاز</small></div><div>٢٠<small>جيد جدًا</small></div><div>١٥<small>جيد</small></div><div>١٠<small>مقبول</small></div><div>٥<small>ضعيف</small></div></div></div>
+    <div class="crit"><div class="t"><span>اتباع التعليمات</span><span style="color:var(--muted)">١٥</span></div><div class="five"><div>٢٥<small>ممتاز</small></div><div>٢٠<small>جيد جدًا</small></div><div class="on">١٥<small>جيد</small></div><div>١٠<small>مقبول</small></div><div>٥<small>ضعيف</small></div></div></div>
+    <div class="crit"><div class="t"><span>السرعة أو الإبداع</span><span style="color:var(--muted)">٢٠</span></div><div class="five"><div>٢٥<small>ممتاز</small></div><div class="on">٢٠<small>جيد جدًا</small></div><div>١٥<small>جيد</small></div><div>١٠<small>مقبول</small></div><div>٥<small>ضعيف</small></div></div></div>
+    <div class="total"><div><div style="font-size:12px;opacity:.8">مجموع التقييم</div><div style="font-size:12px;opacity:.8">يُضاف إلى «الأنشطة»</div></div><b>٨٠ / ١٠٠</b></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><div class="btn" style="margin:0;flex:2">حفظ ← الفريق التالي</div><div class="btn" style="margin:0;flex:1;background:var(--soft);color:var(--ink)">إلغاء</div></div>
+    <div style="font-size:11.5px;color:var(--muted);margin-top:8px;text-align:center">يمكنك تعديل التقييم حتى يعتمده رئيس الأنشطة</div>
+  </div>
+</div>
+
+<!-- ============ ٣) لوحة البطولة ============ -->
+<div class="ph" id="p3">
+  <div class="top" style="padding-bottom:0"><h1>🏅 لوحة البطولة</h1><div class="s">فئة ٧–٩ · مباشر</div>
+    <div class="pod"><div style="background:#D6D6D6;height:92px">وادي عدي<b>٦٤٠</b></div><div style="background:#EBBA4E;height:118px">جبل شمس<b>٧٨٠</b></div><div style="background:#C98A55;height:78px">جبل اتين<b>٥١٠</b></div></div></div>
+  <div class="seg"><div class="on">فئة ٧–٩</div><div>فئة ١٠–١١</div></div>
+
+  <div class="rank"><div style="display:flex;justify-content:space-between"><b>١. جبل شمس</b><span class="med" style="color:#9A6B00">🥇 ذهبي · ٧٨٠ / ١٠٠٠</span></div>
+    <div class="bar"><i style="width:36%;background:#2E7D6B"></i><i style="width:16%;background:#3B6FB6"></i><i style="width:8%;background:#D9822B"></i><i style="width:18%;background:#7A4FA3"></i><span class="tk" style="left:25%"></span><span class="tk" style="left:50%"></span><span class="tk" style="left:75%"></span><span class="tk" style="left:90%"></span></div>
+    <div style="height:14px"></div></div>
+  <div class="rank"><div style="display:flex;justify-content:space-between"><b>٢. وادي عدي</b><span class="med" style="color:#6E5D50">🥈 فضي · ٦٤٠ / ١٠٠٠</span></div>
+    <div class="bar"><i style="width:30%;background:#2E7D6B"></i><i style="width:14%;background:#3B6FB6"></i><i style="width:8%;background:#D9822B"></i><i style="width:12%;background:#7A4FA3"></i><span class="tk" style="left:25%"></span><span class="tk" style="left:50%"></span><span class="tk" style="left:75%"></span><span class="tk" style="left:90%"></span></div>
+    <div class="pend">⏳ ينقصه: الفيديو · النظافة</div></div>
+  <div class="rank"><div style="display:flex;justify-content:space-between"><b>٣. جبل اتين</b><span class="med" style="color:#8A5A2B">🥉 برونزي · ٥١٠ / ١٠٠٠</span></div>
+    <div class="bar"><i style="width:26%;background:#2E7D6B"></i><i style="width:12%;background:#3B6FB6"></i><i style="width:9%;background:#D9822B"></i><i style="width:4%;background:#7A4FA3"></i><span class="tk" style="left:25%"></span><span class="tk" style="left:50%"></span><span class="tk" style="left:75%"></span><span class="tk" style="left:90%"></span></div>
+    <div class="pend">⏳ ينقصه: النظافة</div></div>
+  <div class="legend" style="margin:12px 14px 0"><span style="--c:#2E7D6B">الأنشطة</span><span style="--c:#3B6FB6">البناء</span><span style="--c:#D9822B">النظافة</span><span style="--c:#7A4FA3">الفيديو</span></div>
+  <div style="margin:8px 14px 16px;font-size:11.5px;color:var(--muted)">الخطوط على الشريط = حدود الميداليات: ٢٥٠ برونزي · ٥٠٠ فضي · ٧٥٠ ذهبي · ٩٠٠ بلاتيني</div>
+</div>
+</body></html>
