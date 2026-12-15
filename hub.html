@@ -159,15 +159,6 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
       <div class="msg" id="createMsg"></div>
     </div>
 
-    <div class="card" id="bulkCard" style="display:none">
-      <h2>إضافة مجموعة حسابات</h2>
-      <p style="color:var(--muted);font-size:13px;margin:4px 0 8px;line-height:1.8">سطر لكل شخص بهذا الترتيب، والفاصل فاصلة أو Tab (يمكن النسخ من جدول Excel أو Google Sheets مباشرة):<br><b>الاسم الكامل ، اسم الدخول ، الجوال ، الباص ، الدور</b><br>الدور: مشرف (الافتراضي) أو قائد. الباص والجوال اختياريان. يأخذ كل حساب كلمة مرور مؤقتة تظهر <b>مرة واحدة</b> هنا فقط.</p>
-      <textarea id="bulkText" rows="7" style="width:100%;font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:10px" placeholder="أحمد سالم الهنائي، ahmed.h، 99001122، 3، مشرف"></textarea>
-      <div id="bulkPreview" style="font-size:13px;color:var(--muted);margin-top:6px"></div>
-      <button type="button" class="btn" id="bulkGo" style="margin-top:8px">إنشاء الحسابات</button>
-      <div id="bulkOut"></div>
-    </div>
-
     <div class="card" id="pwReqCard" hidden>
       <h2>طلبات كلمة المرور <span id="pwReqN"></span></h2>
       <p style="color:var(--muted);font-size:13px;margin:4px 0 10px">اتصل بالرقم وتأكد أنه صاحب الحساب، ثم عيّن له كلمة مرور جديدة وأخبره بها شفهيًا. الطلب يُغلق وحده بعد التعيين.</p>
@@ -176,7 +167,7 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
 
     <div class="card" id="usersListCard">
       <h2>المستخدمون</h2>
-      <div class="ulHead"><input type="search" id="userSearch" placeholder="ابحث بالاسم أو اسم الدخول"><button type="button" class="btn alt" id="printUsersBtn">طباعة القائمة</button><button type="button" class="btn alt" id="printCardsBtn">بطاقات الكوادر</button><button type="button" class="btn alt" id="bulkBtn">+ مجموعة</button><button type="button" class="btn" id="newUserBtn">+ مستخدم جديد</button></div>
+      <div class="ulHead"><input type="search" id="userSearch" placeholder="ابحث بالاسم أو اسم الدخول"><button type="button" class="btn alt" id="printUsersBtn">طباعة القائمة</button><button type="button" class="btn alt" id="printCardsBtn">بطاقات الكوادر</button><button type="button" class="btn" id="newUserBtn">+ مستخدم جديد</button></div>
       <table>
         <thead>
           <tr>
@@ -384,7 +375,7 @@ function renderTiles() {
   document.getElementById('noTiles').style.display = box.children.length ? 'none' : 'block';
   document.getElementById('adminArea').style.display = (can('manage') || can('support')) ? 'block' : 'none';
   // Support staff help with passwords/unlock only: no creating users, no editing permissions.
-  document.getElementById('newUserBtn').style.display = can('manage') ? '' : 'none'; document.getElementById('bulkBtn').style.display = can('manage') ? '' : 'none';
+  document.getElementById('newUserBtn').style.display = can('manage') ? '' : 'none';
   document.getElementById('readyCard').hidden = !can('readiness');
   applyView();
 }
@@ -593,46 +584,6 @@ document.getElementById('readyBtn').addEventListener('click', async () => {
   finally { btn.disabled = false; btn.textContent = 'تحديث'; }
 });
 
-// ---- Many accounts at once: one line per person, sent in parts of 20; each new password is shown ONCE, here.
-const BULK_ROLE = { 'مشرف': 'supervisor', 'مشرف باص': 'supervisor', 'قائد': 'camp_leader', 'قائد المخيم': 'camp_leader', 'supervisor': 'supervisor', 'camp_leader': 'camp_leader' };
-function bulkParse() {
-  return document.getElementById('bulkText').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
-    const c = l.split(/\t|،|,|؛|;/).map(x => x.trim());
-    return { fullName: c[0] || '', username: (c[1] || '').replace(/\s+/g, ''), phone: c[2] || '', bus: (c[3] || '').replace(/[^\d\w]/g, ''), role: BULK_ROLE[c[4] || 'مشرف'] || 'x:' + (c[4] || '') };
-  });
-}
-document.getElementById('bulkBtn').addEventListener('click', () => {
-  const c = document.getElementById('bulkCard'); const show = c.style.display === 'none';
-  c.style.display = show ? 'block' : 'none'; if (show) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-document.getElementById('bulkText').addEventListener('input', () => {
-  const rows = bulkParse(), bad = rows.filter(r => !r.fullName || !r.username || r.role.startsWith('x:'));
-  document.getElementById('bulkPreview').textContent = rows.length ? rows.length + ' شخص' + (bad.length ? ' · ' + bad.length + ' سطر ناقص أو دوره غير معروف (سيُرفض)' : ' · جاهز') : '';
-});
-const bulkMsg = r => 'السلام عليكم ' + r.fullName + '\nحسابك في تطبيق المخيم:\n' + location.href.replace(/[^\/]*$/, '') + 'login.html\nاسم الدخول: ' + r.username + '\nكلمة المرور: ' + r.password + '\n\n1) افتح الرابط (الآيفون: في Safari) وثبّت التطبيق على الشاشة الرئيسية.\n2) ادخل، ثم فعّل الدخول بالوجه والتنبيهات.';
-document.getElementById('bulkGo').addEventListener('click', async () => {
-  const rows = bulkParse(), out = document.getElementById('bulkOut'), btn = document.getElementById('bulkGo');
-  if (!rows.length) return;
-  if (!confirm('إنشاء ' + rows.length + ' حساب؟')) return;
-  btn.disabled = true; const results = [];
-  for (let i = 0; i < rows.length; i += 20) {
-    btn.textContent = 'جارٍ الإنشاء... ' + Math.min(i + 20, rows.length) + ' من ' + rows.length;
-    try { const d = await api({ action: 'createUsersBulk', users: rows.slice(i, i + 20).map(r => Object.assign({}, r, { role: r.role.startsWith('x:') ? r.role.slice(2) || '?' : r.role })) });
-      if (d.success) results.push.apply(results, d.results); else rows.slice(i, i + 20).forEach(r => results.push({ username: r.username, ok: false, error: d.error || 'تعذّر' }));
-    } catch (e) { rows.slice(i, i + 20).forEach(r => results.push({ username: r.username, ok: false, error: 'تعذّر الاتصال' })); }
-  }
-  btn.disabled = false; btn.textContent = 'إنشاء الحسابات';
-  const ok = results.filter(r => r.ok), bad = results.filter(r => !r.ok);
-  const esc = v => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  out.innerHTML = '<div class="msg ' + (bad.length ? 'error' : 'success') + '" style="display:block;margin-top:10px">أُنشئ ' + ok.length + ' حساب' + (bad.length ? ' · لم يُنشأ ' + bad.length : '') + '</div>'
-    + (ok.length ? '<p style="font-size:13px;color:#B3261E;font-weight:700;margin:8px 0">⚠️ كلمات المرور تظهر الآن فقط. أرسل لكل شخص رسالته (زر «نسخ») قبل مغادرة هذه الصفحة.</p><table><thead><tr><th>الاسم</th><th>اسم الدخول</th><th>كلمة المرور</th><th></th></tr></thead><tbody>'
-      + ok.map((r, i) => '<tr><td>' + esc(r.fullName) + '</td><td dir="ltr">' + esc(r.username) + '</td><td dir="ltr" style="font-weight:800">' + esc(r.password) + '</td><td><button type="button" class="btn alt" data-bulkcopy="' + i + '" style="padding:6px 10px">نسخ الرسالة</button></td></tr>').join('') + '</tbody></table>' : '')
-    + (bad.length ? '<h3 style="margin-top:12px">لم تُنشأ</h3>' + bad.map(r => '<div style="font-size:13px">• <b dir="ltr">' + esc(r.username || '—') + '</b>: ' + esc(r.error) + '</div>').join('') : '');
-  out.querySelectorAll('[data-bulkcopy]').forEach(b => b.addEventListener('click', async () => {
-    const r = ok[Number(b.dataset.bulkcopy)]; try { await navigator.clipboard.writeText(bulkMsg(r)); b.textContent = '✓ نُسخت'; } catch (e) { prompt('انسخ الرسالة:', bulkMsg(r)); }
-  }));
-  if (ok.length) { document.getElementById('bulkText').value = ''; document.getElementById('bulkPreview').textContent = ''; try { await loadUsersList(); } catch (e) {} }
-});
 function cell(text) { const td = document.createElement('td'); td.textContent = text; return td; }
 
 // Requests sent from "Forgot password?" on the login page.
