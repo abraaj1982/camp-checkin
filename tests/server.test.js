@@ -706,6 +706,17 @@ assert(book.AuditLog.rows.some(x=>x[2]==='GATE_EXIT'&&x[1]==='scout1'),'audit: g
  q=post({action:'medClearReturn',token:ts,id:mid2,reason:''});assert(!q.success,'a reason is required to return it');
  q=post({action:'medClearReturn',token:ts,id:mid2,reason:'نحتاج تقريرًا مكتوبًا'});assert(q.success,'returned to the doctor with a reason');
  q=post({action:'medClearList',token:td});assert(q.list.find(x=>x.id===mid2).status==='returned'&&q.list.find(x=>x.id===mid2).returnReason.includes('تقرير'),'the doctor sees the reason');
+ // ---- Security V-03: the reason typed when returning to the doctor is stored as TEXT (never a formula); normal text is unchanged
+ { const inputs=['=1+1','=HYPERLINK("https://example.invalid","x")','+123','-123','@SUM(A1:A2)','نحتاج تقريرًا مكتوبًا + صورة الوصفة'];
+   const MC=()=>book.MedClearances.rows, mh=()=>MC()[0];
+   inputs.forEach((txt,n)=>{ FORMULAS.length=0;
+     const c=post({action:'medClearCreate',token:td,studentId:'3004',note:'v03',clientId:'v03-c'+n});assert(c.success,'(V-03 setup: a new proposal for 3004)');
+     const r3=post({action:'medClearReturn',token:ts,id:c.id,reason:txt});assert(r3.success,'(V-03 setup: returned)');
+     const row=MC().find(x=>x[mh().indexOf('Id')]===c.id), cell=row[mh().indexOf('ReturnReason')];
+     assert(FORMULAS.length===0,'V-03: «'+txt+'» is not written to the sheet as a formula');
+     assert(cell===txt,'V-03: the sheet keeps exactly the typed text «'+txt+'»');
+     const back=post({action:'medClearList',token:td}).list.find(x=>x.id===c.id);assert(back&&back.returnReason===txt,'V-03: the doctor reads back the same text «'+txt+'»');
+   }); }
  q=post({action:'gateList',token:tsc});assert(!q.waiting.some(x=>x.id==='3004'),'a returned proposal never reaches the gate');
  assert(book.AuditLog.rows.some(x=>x[2]==='MED_CLEARANCE_APPROVED')&&book.AuditLog.rows.some(x=>x[2]==='MED_CLEARANCE_RETURNED'),'audit: approved and returned are logged');
  // birth date column (any header that mentions it): the doctor gets the date and the age; nobody else gets the date
@@ -958,6 +969,16 @@ r=post({action:'roster',token:t1});assert(r.counterOn===false,'roster says the r
 r=post({action:'createUser',token:T,username:'desk1',password:'d1-12345',fullName:'مشرف استلام 1',role:'supervisor',assignedBus:'1',permissions:['counter'],committees:[]});assert(r.success,'a reception supervisor (permission «counter», desk of bus 1) is created from the app');
 const td=post({action:'login',username:'desk1',password:'d1-12345'}).token;
 let n0=nScans();r=post({action:'scan',token:t1,studentId:'7102',op:'board',clientId:'rc-c1'});assert(!r.success&&r.code==='NO_COUNTER'&&/الاستلام/.test(r.error)&&nScans()===n0,'now the bus door refuses a student who did not pass reception (nothing written)');
+// ---- Security V-02: a bus supervisor cannot skip the reception step by sending method «guardian» (or any unknown method)
+{ const nA=book.AuditLog.rows.length; let n1=nScans();
+  let v=post({action:'scan',token:t1,studentId:'7102',op:'board',method:'guardian',clientId:'v02-g1'});
+  assert(!v.success&&v.code==='BAD_METHOD'&&nScans()===n1,'V-02: method «guardian» on a bus scan is refused and nothing is recorded');
+  assert(book.AuditLog.rows.slice(nA).some(x=>x[2]==='SCAN_METHOD_REFUSED'&&x[1]==='sup1'&&/method=guardian/.test(x[4])),'V-02: the refused attempt is in the audit log (who, which student, which method)');
+  v=post({action:'scan',token:t1,studentId:'7102',op:'board',method:'GUARDIAN ',clientId:'v02-g2'});assert(!v.success&&v.code==='BAD_METHOD','V-02: case / spacing tricks are refused too');
+  v=post({action:'scan',token:t1,studentId:'7102',op:'board',method:'counter',clientId:'v02-g3'});assert(!v.success&&v.code==='BAD_METHOD'&&nScans()===n1,'V-02: any method outside qr / num / name / face is refused');
+  for(const m of ['qr','num','name','face']){v=post({action:'scan',token:t1,studentId:'7102',op:'board',method:m,clientId:'v02-'+m});assert(!v.success&&v.code==='NO_COUNTER'&&nScans()===n1,'V-02: a normal «'+m+'» scan still meets the reception check (no reception yet -> refused, nothing written)');}
+  assert(!book.Scans.rows.some(x=>x[1]==='7102'&&x[5]==='guardian'),'V-02: no guardian row was ever written for this student by a bus scan');
+}
 r=post({action:'roster',token:td});assert(r.success&&r.counterOn===true&&r.bus==='1'&&r.students.find(x=>x.id==='7102').counter===null,'the reception supervisor gets the list of his desk (bus 1), nobody received yet');
 r=post({action:'scan',token:td,studentId:'7102',op:'board'});assert(!r.success,'the reception supervisor cannot record a boarding');
 r=post({action:'counter',token:t1,studentId:'7102',op:'arrive',phone:'yes',passport:true});assert(!r.success,'a bus supervisor cannot record the reception step');

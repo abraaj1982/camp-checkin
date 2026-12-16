@@ -321,7 +321,9 @@ function readMedClear_() {
 }
 function setMedClear_(rowNum, fields) {
   const sheet = medClearSheet_(), h = sheet.getDataRange().getValues()[0];
-  Object.keys(fields).forEach(function(k) { const i = h.indexOf(k); if (i !== -1) sheet.getRange(rowNum, i + 1).setValue(fields[k]); });
+  // Security (V-03): every value goes through cellSafe_ (text starting with = + - @ is kept as text, never run as a formula).
+  // Dates, numbers and normal text are unchanged; the reason typed by the secretariat (ReturnReason) is the field this protects.
+  Object.keys(fields).forEach(function(k) { const i = h.indexOf(k); if (i !== -1) sheet.getRange(rowNum, i + 1).setValue(cellSafe_(fields[k])); });
 }
 function handleMedClearCreate_(data) {
   return withAuth_(data, requirePerm_('medical'), function(user) {
