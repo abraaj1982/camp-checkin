@@ -1274,6 +1274,26 @@ r=post({action:'callsCheck',token:tS2b});const hin=r.incoming.find(x=>x.id===h1.
 r=post({action:'callsCheck',token:tL});assert(!r.incoming.some(x=>x.id===h1.call.id),'the leader does not receive a call meant for the head');
 r=post({action:'callAck',token:tS2b,id:h1.call.id});r=post({action:'callsCheck',token:tS});assert(r.mine.find(x=>x.id===h1.call.id).seenCount===1,'the supervisor sees «the head saw your call»');
 }
+// ---- staff activity (who is online, what they did last)
+{
+for(const k of Object.keys(cache))if(/^users|^staff_act/.test(k))delete cache[k];
+const tA=post({action:'login',username:'Admin',password:'pw-12345'}).token, tS=post({action:'login',username:'sup1',password:'p1-12345'}).token;
+let r=post({action:'staffActivity',token:tS});assert(!r.success,'staff activity is not for everyone');
+r=post({action:'staffActivity',token:tA});assert(r.success&&r.users.length>=3&&r.counts.total===r.users.length,'staff activity lists the active staff (not the admins)');
+assert(!r.users.some(u=>u.username==='Admin'),'administrators are not in the list');
+const s1=r.users.find(u=>u.username==='sup1');assert(s1&&s1.status==='online'&&s1.ageMin<=1,'sup1 just signed in -> online now');
+assert(r.users.find(u=>u.status==='never')&&r.counts.never>=1,'someone who never signed in is marked');
+// a scan by sup1 today shows as his last action and counts
+const st1=(book.Bus.rows.find(x=>x[2]==='1'||x[3]==='1')||[]);
+book.Scans.rows.push([new Date(),'S-ACT-1','board','1','sup1','num','cid-act-1','','']);
+delete cache['staff_act'];r=post({action:'staffActivity',token:tA});const s2=r.users.find(u=>u.username==='sup1');
+assert(s2.today>=1&&s2.lastAction==='سجّل صعود طالب','his scan counts today and is his last action: '+s2.lastAction);
+const dump=JSON.stringify(r);assert(!/S-ACT-1/.test(dump)&&!dump.includes('Medical'),'no student id or medical data in the answer');
+// idle: last seen 3 hours ago
+const iL=book.Users.rows[0].indexOf('LastActivityAt'),iG=book.Users.rows[0].indexOf('LastLogin'),ur=book.Users.rows.find(x=>x[0]==='sup2');
+ur[iL]=new Date(Date.now()-3*3600000);ur[iG]=new Date(Date.now()-3*3600000);for(const k of Object.keys(cache))if(/^users|^staff_act/.test(k))delete cache[k];
+r=post({action:'staffActivity',token:tA});assert(r.users.find(u=>u.username==='sup2').status==='idle','seen 3 hours ago -> idle');
+}
 // ---- camp readiness + closing the camp by itself
 {
 for(const k of Object.keys(cache))if(/^users/.test(k))delete cache[k];

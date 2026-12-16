@@ -102,6 +102,8 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
 
   <div id="mkCalls" data-role="inbox"></div>
 
+  <div class="card" id="actCard" hidden><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">👥 نشاط الكوادر <span id="actN" style="font-size:14px;font-weight:700;color:var(--muted)"></span></h2><button type="button" class="btn alt" id="actBtn" style="padding:8px 14px">عرض</button></div><input type="search" id="actSearch" placeholder="ابحث بالاسم" hidden style="width:100%;margin-top:8px"><div id="actBody" style="margin-top:8px;font-size:14px"></div></div>
+
   <div class="card" id="readyCard" hidden><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">✅ جاهزية المخيم</h2><button type="button" class="btn alt" id="readyBtn" style="padding:8px 14px">عرض</button></div><div id="readyBody" style="margin-top:8px;font-size:14px;line-height:1.8"></div></div><!-- the committee head (permission «callsin»): supervisors' calls; empty for everyone else -->
 
   <div class="card" id="bulletinCard" style="display:none;"><h2 id="bulletinH">📢 إعلانات</h2><div id="bulletinList"></div></div>
@@ -376,7 +378,7 @@ function renderTiles() {
   document.getElementById('adminArea').style.display = (can('manage') || can('support')) ? 'block' : 'none';
   // Support staff help with passwords/unlock only: no creating users, no editing permissions.
   document.getElementById('newUserBtn').style.display = can('manage') ? '' : 'none';
-  document.getElementById('readyCard').hidden = !can('readiness');
+  document.getElementById('readyCard').hidden = !can('readiness'); document.getElementById('actCard').hidden = !can('activity');
   applyView();
 }
 
@@ -557,6 +559,39 @@ async function printCards() {
   window.addEventListener('afterprint', done); setTimeout(() => window.print(), 300);
 }
 document.getElementById('printCardsBtn').addEventListener('click', printCards);
+
+// ---- Staff activity (permission «activity»): who is online, what they did last, how many operations today. No student data.
+let actTimer = null;
+async function loadActivity() {
+  const b = document.getElementById('actBody'), btn = document.getElementById('actBtn');
+  const esc = v => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  try {
+    const d = await api({ action: 'staffActivity' });
+    if (!d.success) { b.textContent = d.error || 'تعذّر'; return; }
+    const ago = m => m === null ? '—' : m < 1 ? 'الآن' : m < 60 ? 'منذ ' + m + ' د' : m < 1440 ? 'منذ ' + Math.round(m / 60) + ' س' : 'منذ ' + Math.round(m / 1440) + ' يوم';
+    const G = { online: ['🟢 متصل الآن', '#1F6B2E'], recent: ['🟡 نشط خلال ساعتين', '#8A5A12'], idle: ['⚪ خامل', '#6E5D50'], never: ['🔴 لم يفتح التطبيق بعد', '#B3261E'] };
+    document.getElementById('actN').textContent = '· متصل ' + d.counts.online + ' من ' + d.counts.total;
+    const q = (document.getElementById('actSearch') || {}).value || '';
+    let h = '';
+    ['online', 'recent', 'idle', 'never'].forEach(k => {
+      const list = d.users.filter(u => u.status === k && (!q || (u.name + ' ' + u.username).toLowerCase().indexOf(q.toLowerCase()) !== -1)); if (!list.length) return;
+      h += '<div style="margin-top:10px;font-weight:800;color:' + G[k][1] + '">' + G[k][0] + ' (' + list.length + ')</div>' + list.map(u =>
+        '<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(u.name) + (u.bus ? ' <span style="font-weight:500;color:var(--muted)">· باص ' + esc(u.bus) + '</span>' : '') + '</b><span style="color:var(--muted);font-size:12.5px">' + (u.status === 'never' ? '' : ago(u.ageMin)) + '</span></div>'
+        + (u.status === 'never' ? (u.phone ? '<a href="tel:' + esc(u.phone) + '" style="font-size:13px">📞 اتصل به</a>' : '<span style="font-size:13px;color:var(--muted)">لا يوجد رقم</span>')
+          : '<div style="font-size:13px;color:var(--muted)">' + (u.lastAction ? esc(u.lastAction) + ' · ' + ago(Math.max(0, Math.round((Date.now() - new Date(u.lastActionAt).getTime()) / 60000))) : 'لا عمليات بعد') + ' · عمليات اليوم: <b style="color:var(--ink)">' + u.today + '</b></div>') + '</div>').join('');
+    });
+    b.innerHTML = h;
+    document.getElementById('actSearch').hidden = false;
+  } catch (e) { b.textContent = 'تعذّر الاتصال'; }
+  finally { btn.disabled = false; btn.textContent = 'إخفاء'; }
+}
+document.getElementById('actSearch').addEventListener('input', () => { clearTimeout(actSearchT); actSearchT = setTimeout(loadActivity, 200); });
+let actSearchT = null;
+document.getElementById('actBtn').addEventListener('click', () => {
+  const b = document.getElementById('actBody'), btn = document.getElementById('actBtn');
+  if (actTimer) { clearInterval(actTimer); actTimer = null; b.innerHTML = ''; document.getElementById('actSearch').hidden = true; btn.textContent = 'عرض'; return; }
+  btn.disabled = true; btn.textContent = 'جارٍ التحميل...'; loadActivity(); actTimer = setInterval(() => { if (!document.hidden) loadActivity(); }, 30000); // refreshes by itself while open
+});
 
 // ---- Camp readiness (permission «readiness»): what is still missing before the day, at one glance.
 document.getElementById('readyBtn').addEventListener('click', async () => {

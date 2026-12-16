@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-12.4';
+const BUILD = '2026-12-16.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -44,6 +44,7 @@ const ACTIONS_ = {
   pushPeek: function(d) { return handlePushPeek_(d); },
   createUser: function(d) { return handleCreateUser_(d); },
   readiness: function(d) { return handleReadiness_(d); },
+  staffActivity: function(d) { return handleStaffActivity_(d); },
   listUsers: function(d) { return handleListUsers_(d); },
   resetPassword: function(d) { return handleResetPassword_(d); },
   pwHelpRequest: function(d) { return handlePwHelpRequest_(d); },
@@ -160,7 +161,7 @@ function doPost(e) {
     if (data.clientTime) { const resetAt = Number(getSetting_('DataResetAt')) || 0; if (resetAt && Number(data.clientTime) < resetAt) return json_({ success: false, code: 'BEFORE_RESET', error: 'سُجّل قبل إعادة ضبط البيانات، فلم يُحفظ' }); }
     const out = fn(data);
     if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
-    if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
+    if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
     return json_(out);
   } catch (error) {
@@ -1848,5 +1849,48 @@ function handleReadiness_(data) {
       sheet: { ok: !!(sheet && sheet.ok), problems: (sheet && sheet.problems || []).slice(0, 10), notes: (sheet && sheet.notes || []).length },
       backup: { on: backupOn, last: lastBackup }, resetPin: !!resetPinState_(),
       close: { at: new Date(campCloseAt_()).toISOString(), done: String(getSetting_('CampClosedAt') || ''), auto: backupOn } };
+  });
+}
+
+
+// ================= Staff activity (who is online, what they did last, how many operations today) =================
+// For the administration (permission «activity»). NO student names, NO medical or custody details: only the person, the kind
+// of operation and the time. «Last seen» comes from LastActivityAt, which is stamped at most every 5 minutes, so «online»
+// means «seen in the last 10 minutes».
+const ACT_LABELS_ = { board: 'سجّل صعود طالب', exit: 'سجّل خروج طالب', undo: 'تراجع عن تسجيل', counter: 'نقطة الاستلام', counter_undo: 'تراجع في الاستلام', temp_exit: 'خروج مؤقت من الباص', temp_return: 'عودة من خروج مؤقت' };
+const ACT_AUDIT_LABELS_ = { LOGIN_SUCCESS: 'سجّل الدخول', LOGIN_PASSKEY: 'دخل بالوجه', CALL_SENT: 'أرسل نداءً', PUSH_ON: 'فعّل التنبيهات', PASSKEY_ADDED: 'فعّل الدخول بالوجه', ROUND_SAVED: 'سجّل جولة تحقق', CREATE_USER: 'أنشأ حسابًا', USER_PROFILE_UPDATED: 'عدّل حسابًا' };
+function handleStaffActivity_(data) {
+  return withAuth_(data, requirePerm_('activity'), function() {
+    const cache = CacheService.getScriptCache();
+    try { const hit = cache.get('staff_act'); if (hit) return JSON.parse(hit); } catch (e) { /* recompute */ }
+    const now = Date.now(), dayStart = Math.floor((now + MUSCAT_MS_) / 86400000) * 86400000 - MUSCAT_MS_;
+    const last = {}, count = {};
+    const note = function(u, at, label) { if (!u) return; if (!last[u] || at > last[u].at) last[u] = { at: at, label: label }; };
+    try {
+      const v = scansSheet_().getDataRange().getValues(), h = v[0], iT = h.indexOf('Time'), iA = h.indexOf('Action'), iU = h.indexOf('Supervisor');
+      for (let r = 1; r < v.length; r++) {
+        const t = v[r][iT] instanceof Date ? v[r][iT].getTime() : new Date(v[r][iT]).getTime(); if (!(t > 0)) continue;
+        const u = String(v[r][iU] || ''); if (t >= dayStart) count[u] = (count[u] || 0) + 1;
+        note(u, t, ACT_LABELS_[String(v[r][iA])] || 'سجّل حركة');
+      }
+    } catch (e) { /* no Scans tab */ }
+    try {
+      const v = getSheetByName_(AUDIT_SHEET).getDataRange().getValues(), from = Math.max(1, v.length - 1500);
+      for (let r = from; r < v.length; r++) { const t = v[r][0] instanceof Date ? v[r][0].getTime() : new Date(v[r][0]).getTime(); if (!(t > 0)) continue;
+        const lab = ACT_AUDIT_LABELS_[String(v[r][2])]; if (lab) note(String(v[r][1] || ''), t, lab); }
+    } catch (e) { /* no audit tab */ }
+    const users = readUsersCached_().filter(function(u) { return u.Active === true && u.Role !== 'admin'; }).map(function(u) {
+      const seen = u.LastActivityAt ? new Date(u.LastActivityAt).getTime() : 0, lg = u.LastLogin ? new Date(u.LastLogin).getTime() : 0, lastSeen = Math.max(seen || 0, lg || 0);
+      const l = last[u.Username];
+      return { username: u.Username, name: u.FullName || u.Username, role: u.Role, bus: String(u.AssignedBus || ''), phone: String(u.Phone || ''),
+        seenAt: lastSeen ? new Date(lastSeen).toISOString() : '', ageMin: lastSeen ? Math.max(0, Math.round((now - lastSeen) / 60000)) : null,
+        status: !lg ? 'never' : (lastSeen && now - lastSeen <= 10 * 60000) ? 'online' : (lastSeen && now - lastSeen <= 2 * 3600000) ? 'recent' : 'idle',
+        today: count[u.Username] || 0, lastAction: l ? l.label : '', lastActionAt: l ? new Date(l.at).toISOString() : '' };
+    });
+    const order = { online: 0, recent: 1, idle: 2, never: 3 };
+    users.sort(function(a, b) { return order[a.status] - order[b.status] || (a.ageMin || 0) - (b.ageMin || 0); });
+    const out = { success: true, now: new Date(now).toISOString(), users: users, counts: { online: users.filter(function(u) { return u.status === 'online'; }).length, total: users.length, never: users.filter(function(u) { return u.status === 'never'; }).length } };
+    try { cache.put('staff_act', JSON.stringify(out), 20); } catch (e) { /* too large: skip */ }
+    return out;
   });
 }
