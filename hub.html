@@ -17,6 +17,7 @@
 <script src="lib/qrcode.js" defer></script>
 <style>
 #adminArea{display:none!important;direction:rtl;text-align:right}.adminView #adminArea{display:block!important}.adminView #tilesCard,.adminView #bulletinCard,.adminView .hero{display:none!important}
+#actCard,#readyCard{display:none!important}.viewAct #actCard,.viewReady #readyCard{display:block!important}.viewAct #tilesCard,.viewAct #bulletinCard,.viewAct .hero,.viewAct #mkCalls,.viewReady #tilesCard,.viewReady #bulletinCard,.viewReady .hero,.viewReady #mkCalls{display:none!important}
 /* aliases kept for older inline styles in this page's script */
 :root,[data-theme=dark]{--sap-gray:var(--muted);--sap-red:var(--bad);--sap-green:var(--ok);--sap-border:var(--line);--sap-bg:var(--soft)}
 .container{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1}
@@ -111,9 +112,9 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
     <div class="hint" id="noTiles" style="display:none;">لا توجد شاشات مفعّلة لحسابك بعد. تواصل مع السكرتارية.</div>
   </div>
 
-  <div class="card sm" id="actCard" hidden><div class="smrow"><h2>👥 متابعة الكوادر <span id="actN" style="font-size:13px;font-weight:700;color:var(--muted)"></span></h2><button type="button" class="btn alt smbtn" id="actBtn">عرض</button></div><input type="search" id="actSearch" placeholder="ابحث بالاسم" hidden style="width:100%;margin-top:8px"><div id="actBody" style="margin-top:8px;font-size:14px"></div></div>
+  <div class="card" id="actCard"><div class="smrow"><h2>👥 متابعة الكوادر <span id="actN" style="font-size:13px;font-weight:700;color:var(--muted)"></span></h2><button type="button" class="btn alt smbtn" id="actBack">→ رجوع</button></div><button type="button" id="actBtn" hidden></button><input type="search" id="actSearch" placeholder="ابحث بالاسم" hidden style="width:100%;margin-top:8px"><div id="actBody" style="margin-top:8px;font-size:14px"></div></div>
 
-  <div class="card sm" id="readyCard" hidden><div class="smrow"><h2>✅ جاهزية المخيم</h2><button type="button" class="btn alt smbtn" id="readyBtn">عرض</button></div><div id="readyBody" style="margin-top:8px;font-size:14px;line-height:1.8"></div></div><!-- the committee head (permission «callsin»): supervisors' calls; empty for everyone else -->
+  <div class="card" id="readyCard"><div class="smrow"><h2>✅ جاهزية المخيم</h2><button type="button" class="btn alt smbtn" id="readyBack">→ رجوع</button></div><button type="button" id="readyBtn" hidden></button><div id="readyBody" style="margin-top:8px;font-size:14px;line-height:1.8"></div></div><!-- the committee head (permission «callsin»): supervisors' calls; empty for everyone else -->
 
 
   <div id="adminArea" style="display:none;">
@@ -368,6 +369,12 @@ function renderTiles() {
     a.innerHTML = '<div class="i">📺</div><div class="t"></div>'; a.querySelector('.t').textContent = H().tv; a.title = H().tvS;
     box.appendChild(a);
   }
+  [['activity', '#activity', '👥', 'متابعة الكوادر', 'Staff follow-up'], ['readiness', '#readiness', '✅', 'جاهزية المخيم', 'Camp readiness']].forEach(x => {
+    if (!can(x[0])) return;
+    const a = document.createElement('a'); a.className = 'tile'; a.href = x[1];
+    a.innerHTML = '<div class="i"></div><div class="t"></div>'; a.querySelector('.i').textContent = x[2]; a.querySelector('.t').textContent = hlang === 'en' ? x[4] : x[3];
+    box.appendChild(a);
+  });
   if (can('manage') || can('support')) {
     const a = document.createElement('a');
     a.className = 'tile admin'; a.href = '#users';
@@ -384,14 +391,13 @@ function renderTiles() {
   document.getElementById('adminArea').style.display = (can('manage') || can('support')) ? 'block' : 'none';
   // Support staff help with passwords/unlock only: no creating users, no editing permissions.
   document.getElementById('newUserBtn').style.display = can('manage') ? '' : 'none';
-  document.getElementById('readyCard').hidden = !can('readiness'); document.getElementById('actCard').hidden = !can('activity');
   applyView();
 }
 
 // Users management is its own view inside the hub: the tile opens it, "back" returns to the screens.
 // The user administration (catalogue, users list, bus list, reset state) is loaded the FIRST time that view is opened, not on the home screen:
 // an administrator's home screen used to fire all of these requests at once and slowed everything on a slow script.
-let adminLoaded = false;
+let adminLoaded = false, actTimer = null;
 async function loadAdminData() {
   if (adminLoaded) return; adminLoaded = true;
   if (can('manage')) { try { await ensureCatalog(); applyPresetToNewForm(); } catch (err) { setMsg(createMsg, '❌ ' + err.message, 'error'); } }
@@ -402,9 +408,16 @@ function applyView() {
   const on = location.hash === '#users' && (can('manage') || can('support'));
   document.body.classList.toggle('adminView', on);
   if (on) loadAdminData();
+  // the staff follow-up and readiness screens: opened from their tile, loaded by themselves, left with «رجوع»
+  const act = location.hash === '#activity' && can('activity'), rdy = location.hash === '#readiness' && can('readiness');
+  document.body.classList.toggle('viewAct', act); document.body.classList.toggle('viewReady', rdy);
+  if (act && !actTimer) document.getElementById('actBtn').click();
+  if (!act && actTimer) document.getElementById('actBtn').click();   // leaving: stop its 30-second refresh
+  if (rdy) document.getElementById('readyBtn').click();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', applyView);
+['actBack', 'readyBack'].forEach(id => document.getElementById(id).addEventListener('click', () => { location.hash = ''; history.replaceState(null, '', location.pathname + location.search); applyView(); }));
 document.getElementById('backBtn').addEventListener('click', () => { location.hash = ''; history.replaceState(null, '', location.pathname + location.search); applyView(); });
 
 // ---------------- tick-box helpers ----------------
@@ -578,7 +591,6 @@ async function printCards() {
 document.getElementById('printCardsBtn').addEventListener('click', printCards);
 
 // ---- Staff activity (permission «activity»): who is online, what they did last, how many operations today. No student data.
-let actTimer = null;
 async function loadActivity() {
   const b = document.getElementById('actBody'), btn = document.getElementById('actBtn');
   const esc = v => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
