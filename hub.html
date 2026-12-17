@@ -534,6 +534,7 @@ const PE_ROLES = ['supervisor', 'general_supervisor', 'camp_leader', 'activity_s
 
 // The editor. o = { selected, committees, bus, ids: {bus, busBox, comm, commBox}, onChange(text) }.
 // Returns { el, perms(), committees(), bus(), setPerms(list, text) }. Every row is a real checkbox (role=switch), so keyboard and screen readers work.
+const PE_LIVE = []; // open editors: their bus list is redrawn once the student sheet's buses arrive
 function permEditor(o) {
   const on = new Set((o.selected || []).filter(k => PERM_DEAD.indexOf(k) === -1));
   const kept = (o.selected || []).filter(k => PERM_DEAD.indexOf(k) !== -1);   // never removed behind the admin's back
@@ -578,9 +579,19 @@ function permEditor(o) {
 
   // bus number: inside «الباصات», shown while «تسجيل الحضور» is on (or a bus is already saved)
   const busBox = document.createElement('div'); busBox.className = 'pe-extra'; if (o.ids && o.ids.busBox) busBox.id = o.ids.busBox;
-  const bl = document.createElement('label'); bl.textContent = 'رقم الباص'; const busSel = document.createElement('select'); if (o.ids && o.ids.bus) busSel.id = o.ids.bus;
-  bl.htmlFor = busSel.id || ''; busBox.appendChild(bl); busBox.appendChild(busSel); fillBusSelect(busSel, o.bus || '');
-  busSel.addEventListener('change', () => { paint(); if (o.onChange) o.onChange('حُفظ رقم الباص'); });
+  // one bus or several: a supervisor of two small buses gets both (he picks which one he is on, on his screen)
+  const bl = document.createElement('label'); bl.textContent = 'الباص (اختر باصاً واحداً، أو أكثر لمشرف مسؤول عن عدة باصات)';
+  const busTicks = document.createElement('div'); busTicks.className = 'ticks'; if (o.ids && o.ids.bus) busTicks.id = o.ids.bus;
+  busBox.appendChild(bl); busBox.appendChild(busTicks);
+  let busVal = String(o.bus || '').split(',').map(b => b.trim()).filter(Boolean);
+  const buses = () => busVal.slice();
+  function paintBuses() {
+    const items = busOpts.loaded ? busOpts.buses.map(b => ({ key: String(b.bus), label: 'باص ' + b.bus + ' · ' + b.total + ' طالبًا' })) : Array.from({ length: 12 }, (_, i) => ({ key: String(i + 1), label: 'باص ' + (i + 1) }));
+    busVal.forEach(b => { if (!items.some(x => x.key === b)) items.push({ key: b, label: '⚠ باص ' + b + ' (غير موجود في شيت الطلاب)' }); });
+    renderTicks(busTicks, items, busVal);
+  }
+  paintBuses();
+  busTicks.addEventListener('change', e => { if (e.target.type !== 'checkbox') return; busVal = ticked(busTicks); paint(); if (o.onChange) o.onChange(busVal.length > 1 ? 'حُفظت الباصات (' + busVal.join('، ') + ')' : 'حُفظ الباص'); });
   (boxes.bus || root).appendChild(busBox);
   // activity committee: inside «الأنشطة», shown while one of the two activity permissions is on
   const commBox = document.createElement('div'); commBox.className = 'pe-extra'; if (o.ids && o.ids.commBox) commBox.id = o.ids.commBox;
@@ -594,14 +605,15 @@ function permEditor(o) {
     sum.innerHTML = ''; const t = document.createElement('b'); t.textContent = list.length ? 'سيرى ' + list.length + (list.length === 1 ? ' شاشة / صلاحية' : ' شاشات / صلاحيات') : 'لن يرى أي شاشة بعد'; sum.appendChild(t);
     if (list.length) { const c = document.createElement('div'); c.className = 'pe-chips'; list.forEach(k => { const x = document.createElement('span'); x.textContent = permName(k); c.appendChild(x); }); sum.appendChild(c); }
     const warn = [];
-    if (on.has('checkin') && !on.has('allbuses') && !busSel.value) warn.push('⚠ «تسجيل الحضور» مفعّلة بلا رقم باص: اختر الباص من قسم الباصات.');
+    if (on.has('checkin') && !on.has('allbuses') && !busVal.length) warn.push('⚠ «تسجيل الحضور» مفعّلة بلا باص: اختر الباص من قسم الباصات.');
+    if (busVal.length > 1) warn.push('🚌 مسؤول عن ' + busVal.length + ' باصات (' + busVal.join('، ') + '): يختار الباص من شاشته ويتنقّل بينها.');
     if (on.has('results') || on.has('verify')) warn.push('⚠ صلاحية من النظام القديم مفعّلة (تُظهر «اللجنة الإعلامية» القديمة). أطفئها إن لم يكن يحتاجها.');
     const sens = list.filter(k => PERM_META[k] && PERM_META[k][3]).length; if (sens) warn.push('🔒 ' + sens + ' صلاحية حساسة: امنحها لأقل عدد ممكن.');
     warn.forEach(w => { const d = document.createElement('div'); d.className = 'pe-warn'; d.textContent = w; sum.appendChild(d); });
     if (undoList) { const u = document.createElement('button'); u.type = 'button'; u.className = 'pe-undo'; u.textContent = 'تراجع عن تطبيق الدور';
       u.addEventListener('click', () => { const back = undoList; undoList = null; setPerms(back, 'أُعيدت الصلاحيات السابقة', false); }); sum.appendChild(u); }
     PERM_SECS.forEach(([id]) => { if (counts[id]) { const n = keys.filter(k => secOf(k) === id && on.has(k)).length; counts[id].textContent = n ? n + ' مفعّلة' : ''; } });
-    busBox.hidden = !(on.has('checkin') || busSel.value);
+    busBox.hidden = !(on.has('checkin') || busVal.length);
     commBox.hidden = !(on.has('actenter') || on.has('actpublish'));
   }
   function setPerms(list, text, keepUndo) {
@@ -610,14 +622,17 @@ function permEditor(o) {
     if (!keepUndo) undoList = null; paint(); if (o.onChange && text) o.onChange(text);
   }
   paint();
-  return {
+  const api_ = {
     el: root,
     perms: () => keys.filter(k => on.has(k)).concat(kept),
     committees: () => commBox.hidden ? [] : ticked(comm),
-    bus: () => busBox.hidden ? '' : busSel.value.trim(),
-    busSelect: busSel,
+    bus: () => busBox.hidden ? '' : buses().join(','),
+    busAll: () => buses().join(','),
+    refreshBuses: paintBuses,
     setPerms: setPerms
   };
+  PE_LIVE.push(api_); if (PE_LIVE.length > 8) PE_LIVE.shift();
+  return api_;
 }
 
 function ticked(container) {
@@ -746,7 +761,7 @@ function paintPermChips(box, u) {
     const names = (u.permissions || []).filter(k => PERM_DEAD.indexOf(k) === -1).map(permName);
     if (!names.length) add('بلا صلاحيات', 'none'); else names.forEach(n => add(n));
   }
-  if (u.assignedBus) add('باص ' + u.assignedBus, 'bus');
+  if (u.assignedBus) add((String(u.assignedBus).indexOf(',') !== -1 ? 'باصات ' : 'باص ') + String(u.assignedBus).split(',').join('، '), 'bus');
 }
 function permSummary(u) {
   if (u.role === 'admin') return 'كل الصلاحيات';
@@ -885,18 +900,7 @@ async function loadPwRequests() {
 
 // The buses of the student sheet (with the supervisors already tied to each): a drop-down, never free text.
 let busOpts = { loaded: false, buses: [] };
-async function loadBusOptions() { try { const d = await api({ action: 'busOptions' }); if (d.success) busOpts = { loaded: !!d.loaded, buses: d.buses || [] }; } catch (e) {} fillBusSelect(document.getElementById('newAssignedBus'), ''); }
-// Fills a <select> (or, before the student sheet exists, turns it into a numbers-only box). A saved value that is not a bus of the sheet is shown as a warning option.
-function fillBusSelect(sel, current, selfName) {
-  if (!sel) return; current = String(current || '');
-  const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
-  sel.innerHTML = ''; sel.appendChild(opt('', 'بلا باص'));
-  if (!busOpts.loaded) { for (let i = 1; i <= 12; i++) sel.appendChild(opt(String(i), 'باص ' + i + ' (شيت الطلاب لم يُحمَّل بعد)')); }
-  busOpts.buses.forEach(b => sel.appendChild(opt(b.bus, 'باص ' + b.bus + ' · ' + b.total + ' طالبًا'))); // a bus may have several supervisors: only the number and its students are shown
-  if (current && !(busOpts.loaded ? busOpts.buses.some(b => b.bus === current) : /^\d{1,2}$/.test(current) && +current <= 12)) sel.appendChild(opt(current, '⚠ ' + current + ' (غير موجود في شيت الطلاب)'));
-  sel.value = current;
-}
-
+async function loadBusOptions() { try { const d = await api({ action: 'busOptions' }); if (d.success) busOpts = { loaded: !!d.loaded, buses: d.buses || [] }; } catch (e) {} PE_LIVE.forEach(ed => { if (ed.el.isConnected) ed.refreshBuses(); }); }
 async function loadUsersList() {
   // if the answer is slow, say so and offer a retry (the list must never sit on «loading» without a way out)
   const slowT = setTimeout(() => { if (usersListBody.querySelector('td') && /جاري التحميل/.test(usersListBody.textContent)) { usersListBody.innerHTML = '<tr><td colspan="5" style="text-align:center"><div class="hint">القائمة تأخرت. ما زال الطلب يعمل.</div></td></tr>'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn secondary'; b.textContent = 'إعادة التحميل'; b.addEventListener('click', loadUsersList); usersListBody.querySelector('td').appendChild(b); } }, 12000);
@@ -1041,7 +1045,7 @@ async function openEditor(u, passwordOnly) {
         const keepComms = (u.committees || []).filter(c => ACT_COMMS.indexOf(c) === -1); // only the activity committees are edited here
         const payload = { action: 'updateUserAccess', targetUsername: u.username,
           permissions: isAdmin ? [] : ed.perms(), committees: isAdmin ? (u.committees || []) : keepComms.concat(ed.committees()) };
-        if (!isAdmin) payload.assignedBus = ed.busSelect.value.trim(); // the saved bus stays even when «تسجيل الحضور» is switched off
+        if (!isAdmin) payload.assignedBus = ed.busAll(); // the saved bus stays even when «تسجيل الحضور» is switched off
         const d = await api(payload);
         if (d.success) { flash('✓ ' + what + ' — يسري فوراً'); u.permissions = payload.permissions; if (!isAdmin) u.assignedBus = payload.assignedBus; u.committees = payload.committees; refreshUserRow(u); }
         else { flash('❌ ' + (d.error || 'فشل الحفظ'), true); }

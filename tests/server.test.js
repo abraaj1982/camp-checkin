@@ -1443,4 +1443,21 @@ ctx.setCellByColumnName_(u2.sheet,u2.headers,rw._rowNumber,'LastActivityAt',new 
 b=lgn('devB');assert(b.success,'after the first device is idle (30 min) the second device may sign in');
 assert(!post({action:'roster',token:ts}).success,'and the old device session is revoked');
 }
+{ // one supervisor, several buses ("1,2")
+const TA=post({action:'login',username:'Admin',password:'pw-12345',deviceId:'adm'}).token;
+let c=post({action:'createUser',token:TA,username:'twoBus',password:'tb-12345',fullName:'باصان',role:'supervisor',assignedBus:'1 و 2',permissions:['checkin']});
+assert(c.success,'a supervisor can be given two buses ('+(c.error||'')+')');
+assert(book.Users.rows.find(r=>r[0]==='twoBus')[5]==='1,2','stored as "1,2"');
+assert(!post({action:'createUser',token:TA,username:'badBus',password:'bb-12345',fullName:'خطأ',role:'supervisor',assignedBus:'1,9',permissions:['checkin']}).success,'an unknown bus in the list is refused');
+const L=post({action:'login',username:'twoBus',password:'tb-12345',deviceId:'tb'});assert(L.success&&L.assignedBus==='1,2','login carries both buses');
+let r=post({action:'roster',token:L.token});assert(r.success&&r.needBus&&r.buses.map(b=>b.bus).join()==='1,2','without a chosen bus: he picks, only among his two');
+r=post({action:'roster',token:L.token,bus:'2'});assert(r.success&&r.bus==='2'&&r.students.every(s=>s.bus==='2')&&r.buses.length===2,'bus 2 chosen: its students, and the switch list');
+r=post({action:'roster',token:L.token,bus:'3'});assert(r.success&&r.needBus,'a bus that is not his: asked to pick again');
+const ids=['1','2'].map(b=>{const q=post({action:'roster',token:L.token,bus:b});return q.students&&q.students[0]&&q.students[0].id;});assert(ids[0]&&ids[1],'both buses have students ('+ids.join()+')');
+for(const id of ids.filter(Boolean)){const x=post({action:'scan',token:L.token,studentId:id,op:'board',method:'qr',clientId:'tb'+id});assert(x.success||x.code==='DUPLICATE','may record a student of either bus ('+id+': '+(x.code||'ok')+')');}
+r=post({action:'busState',token:L.token,bus:'2'});assert(r.success&&r.bus==='2','bus state of the chosen bus');
+r=post({action:'busState',token:L.token,bus:'7'});assert(r.success&&r.bus==='','another bus is never served');
+const one=post({action:'login',username:'sup1',password:'p1-12345',deviceId:'s1x'});
+if(one.success){r=post({action:'roster',token:one.token,bus:'2'});assert(r.success&&r.bus==='1','a one-bus supervisor still gets only his bus, whatever he sends');}
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

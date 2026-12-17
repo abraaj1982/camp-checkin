@@ -51,6 +51,10 @@ const canOverride = () => perms.indexOf('*') !== -1 || perms.indexOf('override')
 window.addEventListener('hashchange', () => { if (HAS_COUNTER && HAS_BUS) location.reload(); });
 const IS_ADMIN = sessionStorage.getItem('mukhayyam_role') === 'admin';
 const canPick = !OWN_BUS && (perms.indexOf('*') !== -1 || perms.indexOf('allbuses') !== -1);
+// A supervisor of several buses ("3,7"): he picks one of HIS buses and can switch; everything he sends carries the bus he is on.
+const OWN_BUSES = OWN_BUS.split(',').map(b => b.trim()).filter(Boolean), MULTI = OWN_BUSES.length > 1;
+const picks = canPick || MULTI;
+if (MULTI) me.bus = '';
 const ME_USER = (() => { try { return String(JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''); } catch (e) { return ''; } })();
 const NS = 'mk_sup_' + (ME_USER ? 'u:' + ME_USER.toLowerCase() : (me.name || 'x'));
 (function moveOldQueue() { // records saved by the previous version under the display name are kept, not lost
@@ -97,6 +101,7 @@ async function api(payload) {
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), API_TIMEOUT_MS) : null;
   try {
+    if (MULTI && st.pick && payload && payload.bus === undefined) payload = Object.assign({ bus: st.pick }, payload);
     const res = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)), signal: ctl ? ctl.signal : undefined });
     return await res.json();
   } finally { if (timer) clearTimeout(timer); }
@@ -166,7 +171,7 @@ function applyServerResult(op, r) {
     st.banner = { cls: 'bad', msg: (r.code === 'OTHER_BUS' ? L().other(r.student ? r.student.bus : '', r.student ? r.student.supervisor : '') : L().notFound) };
   }
 }
-function enqueue(kind, body, extra) { queue.push(Object.assign({ kind: kind, body: Object.assign({ clientId: uid(), clientTime: Date.now() }, body), at: new Date().toTimeString().slice(0, 5) }, extra || {})); saveQueue(); flush(); } // clientTime: when it was scanned (the server places an offline scan in the right stage by it)
+function enqueue(kind, body, extra) { queue.push(Object.assign({ kind: kind, body: Object.assign({ clientId: uid(), clientTime: Date.now() }, MULTI && st.pick ? { bus: st.pick } : {}, body), at: new Date().toTimeString().slice(0, 5) }, extra || {})); saveQueue(); flush(); } // clientTime: when it was scanned (the server places an offline scan in the right stage by it)
 
 /* ---------- roster ---------- */
 function isMyBus(b) { const mb = (st.roster && st.roster.bus) || me.bus; return !!mb && String(b).trim() === String(mb).trim(); }
@@ -193,7 +198,7 @@ function withQueue(r) {
 async function refreshRoster(silent) {
   if (!navigator.onLine) return;
   try {
-    const body = { action: 'roster' }; if (canPick && st.pick) body.bus = st.pick; if (MODE === 'counter') body.mode = 'counter';
+    const body = { action: 'roster' }; if (picks && st.pick) body.bus = st.pick; if (MODE === 'counter') body.mode = 'counter';
     body.pending = queue.length; body.pendingMins = queue.length ? Math.floor((Date.now() - Math.min.apply(null, queue.map(op => op.body.clientTime || Date.now()))) / 60000) : 0; // server health: the leader sees a phone whose records are stuck
     const r = await api(body); lastRosterAt = Date.now();
     if (r.success && r.buses) st.buses = r.buses;
@@ -716,13 +721,13 @@ function head() {
   const hb = $('homeBtn'); hb.textContent = l.homeBtn; hb.style.display = (perms.length === 1 && (perms[0] === 'checkin' || perms[0] === 'counter')) ? 'none' : '';
 }
 // Top card: "Welcome" + the user's name, and his bus underneath.
-function roleLine() { const l = L(); if (canPick) return st.pick ? (IS_ADMIN ? l.roleAdminView(st.pick) : l.roleGeneralView(st.pick)) : l.rolePick; return me.bus ? l.roleBus(me.bus) : (perms.indexOf('*') !== -1 || perms.indexOf('allbuses') !== -1 ? l.roleGeneral : l.roleNoBus); }
+function roleLine() { const l = L(); if (MULTI) return st.pick ? l.roleBus(st.pick) : l.rolePick; if (canPick) return st.pick ? (IS_ADMIN ? l.roleAdminView(st.pick) : l.roleGeneralView(st.pick)) : l.rolePick; return me.bus ? l.roleBus(me.bus) : (perms.indexOf('*') !== -1 || perms.indexOf('allbuses') !== -1 ? l.roleGeneral : l.roleNoBus); }
 function pickCard() {
-  if (!canPick || MODE === 'counter') return '';
+  if (!picks || MODE === 'counter') return '';
   const l = L(), bs = st.buses || [];
   return `<section class="card"><div class="kl" style="margin-bottom:8px">${l.pickTitle}</div><div style="display:flex;flex-wrap:wrap;gap:8px">${bs.map(b => `<button class="chip ${String(b.bus) === String(st.pick) ? 'on' : ''}" onclick="pickBus('${esc(b.bus)}')">${esc(l.busBtn(b.bus))} <span style="opacity:.7;font-size:12px">(${b.total})</span></button>`).join('') || `<span class="muted">…</span>`}</div>${st.pick ? '' : `<div class="muted" style="margin-top:8px;font-size:13px">${l.pickHint}</div>`}</section>`;
 }
-function pickBus(b) { st.pick = String(b); store.set('pick', st.pick); st.roster = null; st.cur = null; st.last = null; st.q = ''; st.remote = []; paintHero(); render(); refreshRoster().then(render); }
+function pickBus(b) { st.pick = String(b); if (MULTI) me.bus = st.pick; store.set('pick', st.pick); st.roster = null; st.cur = null; st.last = null; st.q = ''; st.remote = []; paintHero(); render(); refreshRoster().then(render); }
 function paintHero() {
   const h = $('busTitle'); h.textContent = L().hello + ' ' + (me.name || ME_USER); h.style.direction = ''; h.style.textAlign = '';
   const desk = MODE === 'counter' ? '' : ((st.roster && st.roster.bus) || st.pick || me.bus);
@@ -740,7 +745,7 @@ function render() {
   const keepReader = st.cam ? document.getElementById('reader') : null; if (keepReader) keepReader.remove(); // the live video must survive re-renders
   head(); bar();
   const l = L(), c = counts(), left = c.t - c.b, R = st.roster;
-  if (!R && canPick && MODE !== 'counter') { $('app').innerHTML = `${failBox()}${pickCard()}`; return; }
+  if (!R && picks && MODE !== 'counter') { $('app').innerHTML = `${failBox()}${pickCard()}`; return; }
   if (!R) { $('app').innerHTML = st.loadErr ? `<div class="banner bad">${esc(st.loadErr)}</div><div class="card muted"><a href="hub.html">${l.home || 'الرئيسية'}</a></div>` : `<div class="card muted">${l.loading}</div>`; return; }
   const methods = [['qr', l.m_qr, '▣'], ['name', l.m_name, 'Aa'], ['num', l.m_num, '#']].concat(MODE === 'bus' ? [['face', LK().faceM, '☺']] : []);
   let body = '';
@@ -1038,7 +1043,7 @@ setInterval(() => { if (navigator.onLine) refreshRoster(true).then(render); }, 1
 if ((store.get('myrep', []) || []).length) loadMyReports(); setInterval(() => { if ((st.myRep || store.get('myrep', []) || []).length) loadMyReports(); }, 300000); // only for a supervisor who has sent a report; also right after he sends one
 render();
 if (!canPick && MODE !== 'counter' && !locOffByUser()) startLoc();
-st.pick = store.get('pick', '') || ''; if (st.pick) { /* restored */ }
+st.pick = store.get('pick', '') || ''; if (MULTI) { if (OWN_BUSES.indexOf(st.pick) === -1) st.pick = ''; me.bus = st.pick; }
 refreshRoster().then(() => { render(); flush(); postStatus('', false).then(render); });
 </script>
 </body></html>

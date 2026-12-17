@@ -38,9 +38,12 @@ let cat = 0, fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL 
   await p.locator('.editBox label.pe-row:has(input[value="actenter"])').click(); await p.waitForSelector('.editBox ~ * .saved.show, .saved.show', { timeout: 10000 }); await p.waitForFunction(() => /يسري فوراً/.test((document.querySelector('.saved') || {}).textContent || ''), null, { timeout: 10000 });
   ok(/سيرى 3/.test(await p.locator('.editBox .pe-sum').innerText()), 'switching one on updates the summary (3)');
   await p.click('.editBox details.pe-sec > summary:has-text("تطبيق دور جاهز")'); await p.locator('.editBox .pe-roles button', { hasText: 'مشرف باص' }).click(); await p.waitForTimeout(400);
-  const busVis = await p.locator('.editBox .pe-extra select').first().isVisible();
-  ok(busVis && /بلا رقم باص/.test(await p.locator('.editBox .pe-sum').innerText()), 'a bus role: the bus number appears, with a warning until it is chosen');
+  const busVis = await p.locator('.editBox .pe-extra .ticks').first().isVisible();
+  ok(busVis && /بلا باص/.test(await p.locator('.editBox .pe-sum').innerText()), 'a bus role: the bus number appears, with a warning until it is chosen');
   ok(await p.locator('.editBox .pe-undo').isVisible(), 'an undo button after applying a role');
+  { const bx = p.locator('.editBox .pe-extra .ticks').first().locator('label'); if (await bx.count() >= 2) { await bx.nth(0).click(); await p.waitForTimeout(150); await bx.nth(1).click(); await p.waitForTimeout(300);
+    ok(/مسؤول عن 2 باصات/.test(await p.locator('.editBox .pe-sum').innerText()), 'two buses can be ticked for one supervisor'); await p.waitForFunction(() => /يسري فوراً/.test((document.querySelector('.saved') || {}).textContent || '') && !/جارٍ/.test(document.querySelector('.saved').textContent), null, { timeout: 10000 });
+    ok(/باصات 1، 2/.test(await p.locator('tr[data-user="actuser9"] .pchips').innerText()), 'the row shows both buses'); } else ok(false, 'bus list has 2 buses'); }
   await p.waitForFunction(() => !/جارٍ الحفظ/.test((document.querySelector('.saved') || {}).textContent || ''), null, { timeout: 10000 });
   await p.click('.editBox .pe-undo'); await p.waitForTimeout(300);
   await p.waitForFunction(() => /يسري فوراً/.test((document.querySelector('.saved') || {}).textContent || '') && /أُعيدت/.test(document.querySelector('.saved').textContent), null, { timeout: 10000 });

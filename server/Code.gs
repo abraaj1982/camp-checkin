@@ -303,9 +303,19 @@ function findStudent_(id) {
   return readStudents_().students.find(function(s) { return s.id === key; }) || null;
 }
 
+// A supervisor looks after one bus or several: AssignedBus holds "3" or "3,7".
+function userBuses_(user) { return String((user && user.AssignedBus) || '').split(',').map(function(b) { return b.trim(); }).filter(function(b) { return b !== ''; }); }
+function hasBus_(user, bus) { return userBuses_(user).indexOf(String(bus === undefined || bus === null ? '' : bus).trim()) !== -1; }
+// The bus a request works on. One bus: always his own. Several: the one his screen picked, only among his. allbuses: any picked bus.
+function workBus_(user, data) {
+  const mine = userBuses_(user), want = data && data.bus ? String(data.bus).trim().slice(0, 10) : '';
+  if (hasPerm_(user, 'allbuses')) return want || (mine.length === 1 ? mine[0] : '');
+  if (mine.length <= 1) return mine[0] || '';
+  return mine.indexOf(want) !== -1 ? want : '';
+}
 function busSupervisorName_(bus) {
   const rows = readUsersCached_();
-  const u = rows.find(function(r) { return r.Active === true && String(r.AssignedBus).trim() === String(bus).trim(); });
+  const u = rows.find(function(r) { return r.Active === true && hasBus_(r, bus); });
   return u ? u.FullName : '';
 }
 
@@ -315,8 +325,7 @@ function busSupervisorName_(bus) {
 const SCAN_METHODS_ = ['', 'qr', 'num', 'name', 'face', 'undo'];
 function canRecordFor_(user, student) {
   if (hasPerm_(user, 'allbuses')) return true;
-  return hasPerm_(user, 'checkin') && String(user.AssignedBus).trim() !== '' &&
-    String(user.AssignedBus).trim() === String(student.bus).trim();
+  return hasPerm_(user, 'checkin') && String(student.bus || '').trim() !== '' && hasBus_(user, student.bus);
 }
 
 // ---------------- Scans (attendance log) ----------------
@@ -427,8 +436,8 @@ function buildRoster_(user, data) {
   if (data.pending !== undefined) noteQueue_(user, data); // what this phone still has to send (server health)
   {
     const students = readStudents_().students;
-    const all = hasPerm_(user, 'allbuses');
-    const bus = all && data.bus ? String(data.bus) : String(user.AssignedBus).trim();
+    const all = hasPerm_(user, 'allbuses'), myBuses = userBuses_(user), multi = !all && myBuses.length > 1;
+    const bus = workBus_(user, data);
     const busList = function() { const t = {}; students.forEach(function(s) { if (s.bus) t[s.bus] = (t[s.bus] || 0) + 1; }); return Object.keys(t).sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).map(function(b) { return { bus: b, total: t[b] }; }); };
     // The reception supervisor sees EVERY student (a student comes to any desk), with who has already been received. No bus needed.
     if (data.mode === 'counter' && hasPerm_(user, 'counter')) {
@@ -440,6 +449,7 @@ function buildRoster_(user, data) {
     if (bus && !students.some(function(s) { return s.bus === bus; })) return { success: true, busMissing: true, bus: bus, students: [], total: 0, boarded: 0, counterOn: counterInUse_() }; // his bus is not in the student sheet: say so instead of an empty list
     if (!bus) { // the admin / a general supervisor without a bus of his own: he picks the bus to look at (and record for)
       if (all) return { success: true, needBus: true, buses: busList() };
+      if (multi) return { success: true, needBus: true, buses: busList().filter(function(b) { return myBuses.indexOf(String(b.bus)) !== -1; }) };
       return { success: false, error: 'حسابك غير مرتبط بباص. يُرجى التواصل مع السكرتارية لتعيين باص لك' };
     }
     const sc = scanStates_(), states = sc.states;
@@ -451,7 +461,7 @@ function buildRoster_(user, data) {
       return o;
     });
     const c = busCounts_(bus, students, states);
-    const out = { success: true, bus: bus, students: list, total: c.total, boarded: c.boarded, lastRound: null, counterOn: counterInUse_(), photoEpoch: photoEpoch_() }; if (all) out.buses = busList(); // (the round check is switched off: its tab is no longer read here, one Sheets call less)
+    const out = { success: true, bus: bus, students: list, total: c.total, boarded: c.boarded, lastRound: null, counterOn: counterInUse_(), photoEpoch: photoEpoch_() }; if (all) out.buses = busList(); else if (multi) out.buses = busList().filter(function(b) { return myBuses.indexOf(String(b.bus)) !== -1; }); // (the round check is switched off: its tab is no longer read here, one Sheets call less)
     // What the supervisor is doing NOW, from the clock: the stages open at this moment (movement, who is accepted, his share) and the next one.
     if (stages) {
       out.stages = true;
@@ -514,7 +524,7 @@ function handleScan_(data) {
     if (action !== 'undo' && !anyBus && !canRecordFor_(user, student)) {
       return { success: false, code: 'OTHER_BUS', error: 'هذا الطالب ليس في باصك', student: publicStudent_(student, scanStates_().states[student.id], true) };
     }
-    const recBus = anyBus ? (hasPerm_(user, 'allbuses') && data.bus ? String(data.bus).slice(0, 10) : (String(user.AssignedBus || '').trim() || student.bus)) : student.bus;
+    const recBus = anyBus ? (hasPerm_(user, 'allbuses') && data.bus ? String(data.bus).slice(0, 10) : (workBus_(user, data) || student.bus)) : student.bus;
     const clientId = String(data.clientId || '').slice(0, 60);
     const sheet = scansSheet_(); // C2: open the spreadsheet BEFORE taking the lock (opening costs ~0.4 s; the lock is shared by every write)
     const iStage = stage ? scanHeaders_(sheet).indexOf('StageId') : -1;
@@ -710,11 +720,11 @@ function stageForStudent_(stages, student, ms) {
 function stageRec_(sc, id, stage) { const l = sc.hist[id] || []; for (let i = l.length - 1; i >= 0; i--) if (l[i].stage === stage.id) return l[i]; return null; }
 // The supervisor's own share of the stage: his bus (or, on a trip stage, everyone he scanned + all trip students).
 function stageMine_(stage, user, students, sc) {
-  const bus = String(user.AssignedBus || '').trim();
-  const everyBus = stage.anyBus || (!bus && hasPerm_(user, 'allbuses'));
-  const mine = students.filter(function(s) { return stageIncludes_(stage, s) && (everyBus || s.bus === bus); });
+  const buses = userBuses_(user);
+  const everyBus = stage.anyBus || (!buses.length && hasPerm_(user, 'allbuses'));
+  const mine = students.filter(function(s) { return stageIncludes_(stage, s) && (everyBus || buses.indexOf(s.bus) !== -1); });
   const done = mine.filter(function(s) { return stageRec_(sc, s.id, stage); });
-  const byMe = stage.anyBus ? students.filter(function(s) { const x = stageRec_(sc, s.id, stage); return x && String(x.bus) === bus; }).length : done.length;
+  const byMe = stage.anyBus ? students.filter(function(s) { const x = stageRec_(sc, s.id, stage); return x && buses.indexOf(String(x.bus)) !== -1; }).length : done.length;
   return { total: mine.length, done: done.length, onMyBus: byMe };
 }
 // Per-stage numbers for the secretariat. Names only when asked (never phones).
@@ -755,7 +765,7 @@ function scanHeaders_(sheet) { return sheet.getRange(1, 1, 1, Math.max(sheet.get
 
 function handleBusState_(data) {
   return withAuth_(data, requirePerm_('checkin'), function(user) {
-    const bus = hasPerm_(user, 'allbuses') && data.bus ? String(data.bus) : String(user.AssignedBus).trim();
+    const bus = workBus_(user, data);
     const students = readStudents_().students;
     const states = scanStates_().states;
     const c = busCounts_(bus, students, states);
@@ -794,7 +804,7 @@ function distMeters_(lat1, lng1, lat2, lng2) {
 
 function handleBusStatus_(data) {
   return withAuth_(data, requirePerm_('checkin'), function(user) {
-    const bus = String(user.AssignedBus).trim();
+    const bus = workBus_(user, data);
     if (!bus) return { success: false, error: 'حسابك غير مرتبط بباص. يُرجى التواصل مع السكرتارية لتعيين باص لك' };
     const status = data.status ? String(data.status) : '';
     if (status && BUS_STATUSES.indexOf(status) === -1) return { success: false, error: 'Invalid status' };
@@ -894,7 +904,7 @@ function handleTrackPing_(data) {
 }
 function handleTrackPingCheck_(data) {
   return withAuth_(data, requirePerm_('checkin'), function(user) {
-    const bus = String(user.AssignedBus).trim();
+    const bus = workBus_(user, data);
     let ping = null;
     if (bus) { try { const v = CacheService.getScriptCache().get('trackping_' + bus); if (v) ping = JSON.parse(v); } catch (e) { ping = null; } }
     return { success: true, ping: ping };
@@ -937,7 +947,7 @@ function leaderExtra_() {
   });
   const users = readUsersCached_().filter(function(u) { return u.Active === true && String(u.AssignedBus || '').trim() !== ''; });
   const supervisors = {};
-  users.forEach(function(u) { const b = String(u.AssignedBus).trim(); (supervisors[b] = supervisors[b] || []).push({ name: u.FullName, phone: String(u.Phone || '').trim() }); });
+  users.forEach(function(u) { userBuses_(u).forEach(function(b) { (supervisors[b] = supervisors[b] || []).push({ name: u.FullName, phone: String(u.Phone || '').trim() }); }); });
   const byTeam = {};
   students.forEach(function(s) {
     const t = s.team || '—', x = byTeam[t] || (byTeam[t] = { team: t, total: 0, present: 0 });
@@ -1176,11 +1186,11 @@ function handlePhotoGet_(data) {
     const want = (Array.isArray(data.ids) ? data.ids : []).map(String).slice(0, 15);
     const ids = photoIds_(), out = {};
     if (!want.length || !Object.keys(ids).length) return { success: true, photos: out, epoch: photoEpoch_() };
-    const sh = photosSheet_(), any = hasPerm_(user, 'counter') || hasPerm_(user, 'allbuses'), myBus = String(user.AssignedBus || '').trim();
+    const sh = photosSheet_(), any = hasPerm_(user, 'counter') || hasPerm_(user, 'allbuses'), myBuses = userBuses_(user);
     const students = any ? null : readStudents_().students;
     want.forEach(function(id) {
       const row = ids[id]; if (!row) return;
-      if (!any) { const s = students.filter(function(x) { return x.id === id; })[0]; if (!s || s.bus !== myBus) return; }
+      if (!any) { const s = students.filter(function(x) { return x.id === id; })[0]; if (!s || myBuses.indexOf(s.bus) === -1) return; }
       const v = String(sh.getRange(row, 4, 1, 1).getValues()[0][0] || '');
       if (PHOTO_RE_.test(v)) out[id] = v;
     });
@@ -1453,7 +1463,7 @@ function handleCreateCase_(data) {
     if (text.length < 3) return { success: false, code: 'BAD_REQUEST', error: 'اكتب وصفاً مختصراً' };
     const clientId = String(data.clientId || '').slice(0, 60);
     let bus = String(data.bus || '').slice(0, 10);
-    if (!hasPerm_(user, 'allbuses') && hasPerm_(user, 'checkin')) bus = String(user.AssignedBus || '');
+    if (!hasPerm_(user, 'allbuses') && hasPerm_(user, 'checkin')) bus = workBus_(user, data) || String(user.AssignedBus || '');
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
@@ -1614,7 +1624,7 @@ function latestRounds_() {
 function handleRoundSave_(data) {
   return withAuth_(data, requirePerm_('checkin'), function(user) {
     const phase = data.phase === 'arrive' ? 'arrive' : 'depart';
-    const bus = hasPerm_(user, 'allbuses') && data.bus ? String(data.bus) : String(user.AssignedBus || '').trim();
+    const bus = workBus_(user, data);
     if (!bus) return { success: false, code: 'BAD_REQUEST', error: 'حسابك غير مرتبط بباص. يُرجى التواصل مع السكرتارية لتعيين باص لك' };
     const clientId = String(data.clientId || '').slice(0, 60);
     const students = readStudents_().students, states = scanStates_().states;
@@ -1679,7 +1689,7 @@ function callRecipients_(to, sender) {
     if (to === 'head') return getUserPermissions_(u).indexOf(CALLS_IN_PERM_) !== -1;
     const sup = hasPerm_(u, 'checkin') || hasPerm_(u, 'counter');
     if (to === 'all') return sup;
-    const m = /^bus:(.+)$/.exec(to); return !!m && sup && String(u.AssignedBus || '').trim() === m[1];
+    const m = /^bus:(.+)$/.exec(to); return !!m && sup && hasBus_(u, m[1]);
   }).map(function(u) { return u.Username; });
 }
 function nameOf_(username) { const u = readUsersCached_().find(function(x) { return x.Username === username; }); return u ? (u.FullName || u.Username) : username; }
@@ -1708,7 +1718,7 @@ function handleCallSend_(data) {
     if (wait > 0) return { success: false, code: 'COOLDOWN', wait: Math.ceil(wait / 1000), error: 'نادِ مجددًا بعد ' + Math.ceil(wait / 1000) + ' ثانية' };
     const rcpt = callRecipients_(to, user.Username);
     if (!rcpt.length) return { success: false, code: 'NO_RECIPIENT', error: to === 'head' ? 'لم يُحدَّد رئيس لجنة بعد. اختر القائد.' : 'لا يوجد من يستلم النداء' };
-    const call = { id: newId_('CL'), at: Date.now(), by: user.Username, to: to, reason: reason, text: text, bus: String(user.AssignedBus || ''), seen: {}, rcpt: rcpt };
+    const call = { id: newId_('CL'), at: Date.now(), by: user.Username, to: to, reason: reason, text: text, bus: workBus_(user, data) || String(user.AssignedBus || ''), seen: {}, rcpt: rcpt };
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
@@ -1874,7 +1884,7 @@ function handleReadiness_(data) {
     const activeSet = function(tab, col) { const set = {}; try { readSheetAsObjects_(tab).rows.forEach(function(r) { if (r.Active === true) set[String(r[col])] = true; }); } catch (e) { /* tab missing */ } return set; };
     const push = activeSet('PushSubs', 'Username'), pk = activeSet(PASSKEY_SHEET, 'Username');
     const buses = {}; try { readStudents_().students.forEach(function(s) { if (s.bus) buses[s.bus] = true; }); } catch (e) { /* no sheet */ }
-    const supByBus = {}; users.forEach(function(u) { const b = String(u.AssignedBus || '').trim(); if (b && isSup(u)) (supByBus[b] = supByBus[b] || []).push(u.FullName || u.Username); });
+    const supByBus = {}; users.forEach(function(u) { if (isSup(u)) userBuses_(u).forEach(function(b) { (supByBus[b] = supByBus[b] || []).push(u.FullName || u.Username); }); });
     const person = function(u) { return { name: u.FullName || u.Username, username: u.Username, bus: String(u.AssignedBus || ''), phone: String(u.Phone || '') }; };
     const neverIn = users.filter(function(u) { return !u.LastLogin; }).map(person);
     const noPush = users.filter(function(u) { return u.LastLogin && !push[u.Username]; }).map(person);

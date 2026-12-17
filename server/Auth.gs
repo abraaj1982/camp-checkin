@@ -591,7 +591,18 @@ function normalizeBus_(v) {
 }
 // Returns { ok: true, bus } or { ok: false, error }. With a loaded student sheet the bus must be one of its buses;
 // before the real sheet arrives (no students yet) a plain number of up to 3 digits is accepted.
+// Several buses for one supervisor: "3,7" (also «3 و 7» / «3، 7»). Each is checked, duplicates dropped, stored as "3,7".
 function checkBus_(v) {
+  const parts = latinDigits_(String(v === undefined || v === null ? '' : v)).split(/[,،+]|\s+و\s*/).map(normalizeBus_).filter(function(b) { return b !== ''; });
+  if (parts.length > 1) {
+    const out = [];
+    for (let i = 0; i < parts.length; i++) { const one = checkOneBus_(parts[i]); if (!one.ok) return one; if (out.indexOf(one.bus) === -1) out.push(one.bus); }
+    if (out.length > 6) return { ok: false, error: 'ستة باصات كحد أقصى للمشرف الواحد' };
+    return { ok: true, bus: out.join(',') };
+  }
+  return checkOneBus_(parts[0] || '');
+}
+function checkOneBus_(v) {
   const bus = normalizeBus_(v);
   if (bus === '') return { ok: true, bus: '' };
   let known = null;
@@ -609,7 +620,7 @@ function handleBusOptions_(data) {
     const students = readStudents_().students, t = {};
     students.forEach(function(s) { if (s.bus) t[String(s.bus)] = (t[String(s.bus)] || 0) + 1; });
     const sup = {};
-    try { readSheetAsObjects_(USERS_SHEET).rows.forEach(function(r) { const b = String(r.AssignedBus || '').trim(); if (b && r.Active === true && r.Role !== 'admin') (sup[b] = sup[b] || []).push(String(r.FullName || r.Username)); }); } catch (e) { /* ignore */ }
+    try { readSheetAsObjects_(USERS_SHEET).rows.forEach(function(r) { if (r.Active === true && r.Role !== 'admin') userBuses_(r).forEach(function(b) { (sup[b] = sup[b] || []).push(String(r.FullName || r.Username)); }); }); } catch (e) { /* ignore */ }
     const buses = Object.keys(t).sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).map(function(b) { return { bus: b, total: t[b], supervisors: sup[b] || [] }; });
     return { success: true, buses: buses, loaded: buses.length > 0 };
   });
