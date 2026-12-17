@@ -953,6 +953,12 @@ async function openEditor(u, passwordOnly) {
       const busNeeded = () => BUS_ROLES.indexOf(u.role) !== -1 || !!u.assignedBus || !!adv.querySelector('input[value="checkin"]:checked');
       const syncBus = () => { busWrap.hidden = !busNeeded(); }; syncBus();
       adv.addEventListener('change', syncBus);
+      // a summary line on top: what this person sees right now (updates with every tick)
+      const sumBox = document.createElement('div'); sumBox.className = 'hint'; sumBox.style.cssText = 'font-weight:700;margin:6px 0';
+      const syncSum = () => { const ks = Array.prototype.slice.call(adv.querySelectorAll('input[type=checkbox]:checked')).map(i => i.value).filter(k => (catalog && catalog.permissions.some(p => p.key === k)));
+        const nm = ks.map(k => { const lab = (PERM_LEGACY[k] || SCREEN_NAMES[k] || (catalog.permissions.find(p => p.key === k) || {}).label || k); return lab.split(':')[0].split('(')[0].trim(); });
+        sumBox.textContent = nm.length ? 'يرى ' + nm.length + ': ' + nm.join('، ') : 'لا يرى أي شاشة بعد'; }; setTimeout(() => { syncSum(); syncBus(); }, 0); // after the tick lists below are drawn
+      adv.addEventListener('change', syncSum); box.insertBefore(sumBox, box.firstChild);
       const showComm = ACT_ROLES.indexOf(u.role) !== -1 || (u.permissions || []).some(k => k === 'actenter' || k === 'actpublish');
       if (showComm) { const h5 = document.createElement('h3'); h5.textContent = 'لجنة الأنشطة (فارغة = يرى كل الأنشطة)'; box.appendChild(h5); box.appendChild(commDiv);
         renderTicks(commDiv, actCommItems(), (u.committees || []).filter(c => ACT_COMMS.indexOf(c) !== -1));
