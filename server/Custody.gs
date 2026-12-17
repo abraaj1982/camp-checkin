@@ -184,12 +184,14 @@ function handleWithdrawStart_(data) {
   });
 }
 
+// Speed: one row is read once and written once (each Sheets call costs ~0.3-1 s; it used to be one call per cell plus a whole-sheet read).
+function setRowFields_(sheet, rowNum, fields) {
+  const n = sheet.getLastColumn(), h = sheet.getRange(1, 1, 1, n).getValues()[0], rng = sheet.getRange(rowNum, 1, 1, n), cur = rng.getValues();
+  Object.keys(fields).forEach(function(k) { const i = h.indexOf(k); if (i !== -1) cur[0][i] = cellSafe_(fields[k]); });
+  rng.setValues(cur);
+}
 function setWithdrawalStatus_(rowNum, status, user) {
-  const sheet = withdrawalsSheet_();
-  const h = sheet.getDataRange().getValues()[0];
-  sheet.getRange(rowNum, h.indexOf('Status') + 1).setValue(status);
-  sheet.getRange(rowNum, h.indexOf('ClosedAt') + 1).setValue(new Date());
-  sheet.getRange(rowNum, h.indexOf('ClosedBy') + 1).setValue(user.Username);
+  setRowFields_(withdrawalsSheet_(), rowNum, { Status: status, ClosedAt: new Date(), ClosedBy: user.Username });
 }
 
 // Shared by the secretariat ("close") and by the gate ("confirm exit"). Caller holds the script lock.
@@ -320,10 +322,8 @@ function readMedClear_() {
   }
   return out;
 }
-function setMedClear_(rowNum, fields) {
-  const sheet = medClearSheet_(), h = sheet.getDataRange().getValues()[0];
-  Object.keys(fields).forEach(function(k) { const i = h.indexOf(k); if (i !== -1) sheet.getRange(rowNum, i + 1).setValue(fields[k]); });
-}
+// Security (V-03): every value goes through cellSafe_ inside setRowFields_ (text starting with = + - @ is kept as text, never run as a formula).
+function setMedClear_(rowNum, fields) { setRowFields_(medClearSheet_(), rowNum, fields); }
 function handleMedClearCreate_(data) {
   return withAuth_(data, requirePerm_('medical'), function(user) {
     const student = findStudent_(data.studentId);

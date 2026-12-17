@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-17.3';
+const BUILD = '2026-12-17.4';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -303,6 +303,9 @@ function busSupervisorName_(bus) {
 }
 
 // A user may RECORD for a student only if allowed on every bus, or the student is on the user's own bus.
+// The methods a bus / trip scan may carry: '' (older pages and API callers), the three ways of finding the student on the supervisor
+// screen, the face screen, and 'undo'. Anything else, «guardian» first of all, is refused (V-02).
+const SCAN_METHODS_ = ['', 'qr', 'num', 'name', 'face', 'undo'];
 function canRecordFor_(user, student) {
   if (hasPerm_(user, 'allbuses')) return true;
   return hasPerm_(user, 'checkin') && String(user.AssignedBus).trim() !== '' &&
@@ -474,6 +477,14 @@ function handleScan_(data) {
     if (['board', 'undo', 'withdraw'].indexOf(action) === -1) return { success: false, code: 'BAD_REQUEST', error: 'Invalid scan action' };
     // "Left with permission" is approved by the secretariat (custody screen), never by a bus supervisor's scan.
     if (action === 'withdraw' && !hasPerm_(user, 'custody')) return { success: false, code: 'FORBIDDEN', error: 'الخروج بإذن تعتمده السكرتارية من شاشة الاستئذان' };
+    // Security (V-02): the recording method comes from the client, so it is checked against a fixed list. «guardian» is NEVER accepted
+    // here: an arrival with the guardian is recorded only by the reception screen (receptionArrive, permission «reception»), which writes
+    // its own row. Otherwise a crafted request could skip the reception-before-bus check and be counted as «came with his guardian».
+    const method = String(data.method || '').trim().slice(0, 20);
+    if (SCAN_METHODS_.indexOf(method) === -1) {
+      writeAudit_(user.Username, 'SCAN_METHOD_REFUSED', String(data.studentId || '').slice(0, 30), 'method=' + method.replace(/[^\w-]/g, '').slice(0, 20));
+      return { success: false, code: 'BAD_METHOD', error: 'طريقة تسجيل غير مقبولة' };
+    }
     const student = findStudent_(data.studentId);
     if (!student) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
     // Stages: once the Stages tab exists, a scan records the movement of the stage that is open NOW for this student (by date + time).
@@ -516,7 +527,7 @@ function handleScan_(data) {
       if (action === 'board') {
         if (cur && cur.state === 'withdrawn') return { success: false, code: 'WITHDRAWN', error: 'الطالب خرج بإذن', student: publicStudent_(student, cur, false) };
         // The bus door checks the reception step (phone received + passport handed). Only a holder of «override» may let him on, with a reason.
-        if (needsCounter_(stage) && String(data.method || '') !== 'guardian' && !sc.counter[student.id] && !(cur && cur.state === 'boarded')) {
+        if (needsCounter_(stage) && !sc.counter[student.id] && !(cur && cur.state === 'boarded')) { // no exception by method (V-02): only «override» with a reason
           const why = overrideOk_(user, data);
           if (!why) return { success: false, code: 'NO_COUNTER', error: 'لم يمرّ على نقطة الاستلام', student: publicStudent_(student, cur, false) };
           overrideNote = 'تجاوز الاستلام: ' + why;
@@ -542,7 +553,7 @@ function handleScan_(data) {
         }
       }
       if (action === 'withdraw' && cur && cur.state === 'withdrawn') return { success: false, code: 'ALREADY_WITHDRAWN', error: 'خرج مسبقاً' };
-      const now = new Date(), method = String(data.method || '').slice(0, 20);
+      const now = new Date();
       let notes = String(data.notes || '').slice(0, 200);
       if (late) notes = (notes ? notes + ' · ' : '') + 'وصل بعد انتهاء نافذة المرحلة (مسح بلا إنترنت)';
       if (overrideNote) { notes = (notes ? notes + ' · ' : '') + overrideNote; writeAudit_(user.Username, 'COUNTER_OVERRIDE', student.id, overrideNote); }
@@ -555,7 +566,7 @@ function handleScan_(data) {
       if (action === 'undo') writeAudit_(user.Username, 'SCAN_UNDO', student.id, 'bus=' + student.bus + (stageId ? ' stage=' + stageId : ''));
       // C3: the new state comes from the row we just wrote, by the SAME rules as scanStates_ (no second full read of the log inside the lock).
       if (action === 'board') {
-        const viaG = method === 'guardian';
+        const viaG = false; // a bus scan is never «with the guardian» (only the reception screen records that)
         addMove_(sc.hist, student.id, { state: act === 'board' ? 'boarded' : (stage.tripOnly ? 'on_trip' : 'departed'), at: now, by: user.Username, bus: String(recBus),
           via: viaG ? 'guardian' : '', note: viaG ? notes : '', stage: stage ? stage.id : '', anyBus: anyBus, ord: stage ? stage.order : orderNow_(stages), seq: Infinity });
       } else if (action === 'withdraw') sc.wd[student.id] = { state: 'withdrawn', at: now, by: user.Username, bus: String(student.bus) };
