@@ -451,9 +451,9 @@ function renderTiles() {
 let adminLoaded = false, actTimer = null;
 async function loadAdminData() {
   if (adminLoaded) return; adminLoaded = true;
+  if (can('manage') || can('support')) loadUsersList(); // first: the list never waits for the permission catalogue
   if (can('manage') && !catalog) newScreens.innerHTML = '<div class="hint">جارٍ تحميل الصلاحيات…</div>';
-  if (can('manage')) { try { await ensureCatalog(); applyPresetToNewForm(); } catch (err) { catalog = null; applyPresetToNewForm(); } }
-  if (can('manage') || can('support')) loadUsersList();
+  if (can('manage')) { try { await ensureCatalog(); applyPresetToNewForm(); } catch (err) { catalog = null; try { applyPresetToNewForm(); } catch (e) {} } }
   if (role === 'admin') { try { const d = await api({ action: 'resetPreview' }); if (d.success) showPinState(d.hasPin); } catch (e) {} }
 }
 function applyView() {
@@ -748,6 +748,9 @@ form.addEventListener('submit', async (e) => {
 // ---------------- users list / edit access / reset / unlock ----------------
 
 const usersListBody = document.getElementById('usersListBody');
+// iPhone Safari sometimes does not redraw the users table after its rows are replaced (it showed «جاري التحميل…» until something
+// else, like printing, forced a new layout). Every change of the rows forces one.
+new MutationObserver(() => { const tb = usersListBody.closest('table'); if (!tb) return; tb.style.display = 'none'; void tb.offsetHeight; tb.style.display = ''; requestAnimationFrame(() => { tb.style.transform = 'translateZ(0)'; requestAnimationFrame(() => { tb.style.transform = ''; }); }); }).observe(usersListBody, { childList: true });
 const usersListMsg = document.getElementById('usersListMsg');
 const editBox = document.getElementById('editBox');
 let usersCache = [];
