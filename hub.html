@@ -463,9 +463,25 @@ document.getElementById('backBtn').addEventListener('click', () => { location.ha
 
 // Renders a list of {key,label} as tick boxes into `container`; returns nothing.
 // `selected` is an array of keys that start ticked.
+// Permissions are shown in sections (order below); an unknown new permission falls in «أخرى». Old overlapping ones are tagged «قديمة».
+const PERM_SECTIONS = [
+  ['الباصات', ['checkin', 'allbuses', 'undo']],
+  ['الاستقبال', ['counter', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts']],
+  ['الأنشطة', ['actenter', 'actpublish']],
+  ['الطبي والتغذية', ['medical', 'nutrition']],
+  ['الخروج والبوابة', ['custody', 'gate']],
+  ['الإدارة والتقارير', ['dashboard', 'reports', 'print', 'readiness', 'activity', 'users', 'manage', 'support', 'override', 'callsin', 'team']],
+  ['قديمة (تتداخل مع الأنشطة)', ['results', 'verify', 'announce']]
+];
+const PERM_LEGACY = { results: 'اللجنة الإعلامية (إدخال النتائج) — قديمة', verify: 'التحقق من النتائج — قديمة', announce: 'نشر الإعلانات — قديمة' };
+function permSection(k) { const i = PERM_SECTIONS.findIndex(x => x[1].indexOf(k) !== -1); return i === -1 ? PERM_SECTIONS.length : i; }
 function renderTicks(container, items, selected) {
   container.innerHTML = '';
+  const grouped = items.length && items.every(it => it.key && (catalog && catalog.permissions.some(p => p.key === it.key)));
+  if (grouped) items = items.slice().sort((a, b) => permSection(a.key) - permSection(b.key));
+  let lastSec = -1;
   items.forEach(item => {
+    if (grouped) { const sec = permSection(item.key); if (sec !== lastSec) { lastSec = sec; const h = document.createElement('div'); h.className = 'hint'; h.style.cssText = 'grid-column:1/-1;font-weight:700;margin-top:6px'; h.textContent = sec < PERM_SECTIONS.length ? PERM_SECTIONS[sec][0] : 'أخرى'; container.appendChild(h); } if (PERM_LEGACY[item.key]) item = { key: item.key, label: PERM_LEGACY[item.key] }; }
     const lab = document.createElement('label');
     lab.className = 'tick' + (selected.indexOf(item.key) !== -1 ? ' on' : '');
     const cb = document.createElement('input');
