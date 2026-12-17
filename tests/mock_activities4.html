@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تصور شاشات الفعاليات (نموذج للمراجعة فقط)</title>
+<link rel="stylesheet" href="../theme.css">
+<style>
+body{padding:18px;background:#EFE6D2}
+h1.pg{font-family:Lalezar,Tajawal;font-weight:400;color:#372A25;text-align:center;margin:4px 0 2px;font-size:28px}
+p.pg{text-align:center;color:#6B5A4E;margin:0 0 16px;font-size:14px}
+.row{display:flex;gap:22px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.cap{width:370px;text-align:center;font-weight:800;color:#372A25;margin-bottom:6px;font-size:15px}
+.ph{width:370px;background:#FBF6EA;border-radius:30px;overflow:hidden;border:6px solid #372A25;min-height:700px;position:relative}
+.top{background:#372A25;color:#FBF3D7;padding:14px 16px 12px}
+.top .t{font-family:Lalezar,Tajawal;font-size:21px;color:#EBBA4E}.top .s{font-size:12.5px;opacity:.85}
+.back{font-size:13px;color:#EBBA4E;font-weight:700}
+.c{margin:10px 12px 0;background:#fff;border:1px solid #E6D8BC;border-radius:18px;padding:12px}
+.muted{color:#7A6A5E;font-size:12.5px}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800}
+.ok{background:#DCEFD9;color:#1F6B2E}.wait{background:#F3E7CF;color:#7A5A12}.now{background:#EBBA4E;color:#372A25}.red{background:#F8DCD8;color:#B3261E}
+.act{display:flex;align-items:center;gap:12px;cursor:pointer}.ic{width:48px;height:48px;border-radius:15px;background:#372A25;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.act b{font-size:16px}
+.big{display:block;width:100%;border:0;border-radius:16px;padding:15px;font:inherit;font-weight:800;font-size:17px;background:#372A25;color:#FBF3D7;cursor:pointer;margin-top:10px}
+.big.gold{background:#EBBA4E;color:#372A25}.big.green{background:#1F6B2E;color:#fff}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch;margin-top:10px}
+.tm{border:3px solid transparent;border-radius:18px;padding:16px 6px;text-align:center;font-weight:900;font-size:26px;color:#fff;cursor:pointer;user-select:none;transition:transform .1s}
+.tm small{display:block;font-size:12px;font-weight:700;opacity:.9}
+.tm.win{border-color:#EBBA4E;box-shadow:0 0 0 4px #EBBA4E55;transform:scale(1.03)}.tm.lose{opacity:.35}
+.vs .x{align-self:center;font-weight:900;color:#7A6A5E}
+.cA{background:#C0392B}.cB{background:#2471A3}.cC{background:#1E8449}.cD{background:#B9770E}.cE{background:#7D3C98}.cF{background:#17202A}
+.step{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:8px}
+.step button{width:44px;height:44px;border-radius:12px;border:0;background:#F3E7CF;font-size:24px;font-weight:900;color:#372A25;cursor:pointer}
+.step span{min-width:36px;text-align:center;font-size:24px;font-weight:900}
+.prog{display:flex;gap:5px;margin-top:8px}.prog i{flex:1;height:7px;border-radius:9px;background:#E6D8BC}.prog i.d{background:#1F6B2E}.prog i.n{background:#EBBA4E}
+.trow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #F0E6D2}
+.dot{width:38px;height:38px;border-radius:12px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+.num{width:96px;border:2px solid #E6D8BC;border-radius:12px;padding:8px;font:inherit;font-size:20px;font-weight:800;text-align:center}
+.rk{margin-inline-start:auto;font-weight:900;color:#7A5A12;min-width:54px;text-align:center}
+.place{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.place .tm{font-size:22px;padding:12px 4px}
+.badge{position:absolute;top:-8px;inset-inline-start:-6px;background:#EBBA4E;color:#372A25;border-radius:999px;width:26px;height:26px;font-size:14px;display:flex;align-items:center;justify-content:center;font-weight:900}
+.rel{position:relative}
+table.st{width:100%;border-collapse:collapse;font-size:14px}table.st td,table.st th{padding:7px 4px;border-bottom:1px solid #F0E6D2;text-align:center}table.st th{color:#7A6A5E;font-size:12px}
+.toast{position:absolute;left:12px;right:12px;bottom:14px;background:#E3F1DE;color:#1F6B2E;border-radius:999px;padding:8px;text-align:center;font-weight:800;font-size:14px}
+.tv{width:760px;height:430px;background:#1B1411;border-radius:18px;border:8px solid #000;color:#FBF3D7;overflow:hidden;position:relative}
+.tv .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;background:#372A25}
+.tv .hd b{font-family:Lalezar,Tajawal;font-weight:400;font-size:26px;color:#EBBA4E}
+.scene{position:absolute;inset:62px 0 30px 0;padding:14px 26px;opacity:0;transition:opacity .6s}.scene.on{opacity:1}
+.tv table{width:100%;border-collapse:collapse;font-size:20px}.tv td{padding:7px 10px;border-bottom:1px solid #3A2E28}
+.bar{height:16px;border-radius:9px;background:#EBBA4E}
+.dots{position:absolute;bottom:10px;left:0;right:0;display:flex;gap:6px;justify-content:center}.dots i{width:9px;height:9px;border-radius:9px;background:#5A4A40}.dots i.on{background:#EBBA4E}
+.note{max-width:1150px;margin:22px auto 0;background:#fff;border-radius:18px;padding:16px 20px;border:1px solid #E6D8BC;line-height:1.9}
+.note h3{margin:0 0 6px}
+</style></head><body>
+<h1 class="pg">تصور شاشات الفعاليات</h1>
+<p class="pg">نموذج للمراجعة فقط · أسماء الفرق مؤقتة (A–F) · اضغط على الأزرار لتجربة الطريقة</p>
+
+<div class="row">
+  <!-- 1. supervisor home -->
+  <div><div class="cap">١. مشرف النشاط: شاشته</div><div class="ph">
+    <div class="top"><div class="t">الفعاليات</div><div class="s">مشرف: نشاط رياضي · المجموعة أ</div></div>
+    <div class="c"><div class="muted">الآن</div>
+      <div class="act" style="margin-top:6px"><div class="ic">⚽</div><div><b>دوري الفتية</b><div class="muted">الجمعة 10:00 · الملعبان 3 و4</div></div><span class="pill now" style="margin-inline-start:auto">الجولة 2</span></div>
+      <div class="prog"><i class="d"></i><i class="d"></i><i class="n"></i><i></i><i></i><i></i></div><div class="muted" style="margin-top:4px">٢ من ٦ مباريات سُجّلت</div>
+      <button class="big gold">تسجيل نتيجة المباراة ←</button></div>
+    <div class="c"><div class="muted">اليوم</div>
+      <div class="act" style="margin-top:8px"><div class="ic">🏸</div><div><b>بادل</b><div class="muted">الخميس 10:00</div></div><span class="pill ok" style="margin-inline-start:auto">أُرسلت ✓</span></div>
+      <div class="act" style="margin-top:10px"><div class="ic">🗣️</div><div><b>اهمس صح</b><div class="muted">الخميس 4:15</div></div><span class="pill ok" style="margin-inline-start:auto">اعتُمدت ✓</span></div>
+      <div class="act" style="margin-top:10px"><div class="ic">🪺</div><div><b>عبي عشك</b><div class="muted">الجمعة 3:00</div></div><span class="pill wait" style="margin-inline-start:auto">لاحقًا</span></div></div>
+    <div class="c muted">المشرف يرى نشاطه فقط. الجدول والملاعب ومن يلعب ضد من مُدخلة مسبقًا، فلا يكتب أسماء ولا أوقاتًا.</div>
+  </div></div>
+
+  <!-- 2. match entry -->
+  <div><div class="cap">٢. نوع «مباراة»: بادل · كرة قدم · الكرة الحارقة</div><div class="ph rel" id="m">
+    <div class="top"><div class="back">→ رجوع</div><div class="t">دوري الفتية · الجولة 2</div><div class="s">الملعب 3 · الحكم B</div></div>
+    <div class="c"><div style="font-weight:800">من الفائز؟ اضغط على الفريق</div>
+      <div class="vs"><div class="tm cA" data-w="A">A<small>المجموعة أ</small></div><div class="x">ضد</div><div class="tm cE" data-w="E">E<small>المجموعة أ</small></div></div>
+      <div class="muted" style="margin-top:12px">الأهداف (اختياري، تُستخدم لفك التعادل في الترتيب)</div>
+      <div style="display:flex;justify-content:space-around"><div class="step"><button data-s="a,-1">−</button><span id="ga">0</span><button data-s="a,1">+</button></div><div class="step"><button data-s="e,-1">−</button><span id="ge">0</span><button data-s="e,1">+</button></div></div>
+      <button class="big green" id="msave" style="opacity:.4">✓ حفظ النتيجة والانتقال للمباراة التالية</button></div>
+    <div class="c"><div class="muted">الترتيب الآن (يُحسب تلقائيًا: فوز = 3)</div>
+      <table class="st"><tr><th>الفريق</th><th>لعب</th><th>فاز</th><th>نقاط</th></tr><tr><td>B</td><td>1</td><td>1</td><td>3</td></tr><tr><td>C</td><td>1</td><td>1</td><td>3</td></tr><tr><td>A</td><td>1</td><td>0</td><td>0</td></tr></table></div>
+    <div class="toast" id="mt" style="display:none">حُفظ ✓ · المباراة التالية: D ضد F</div>
+  </div></div>
+
+  <!-- 3. number entry -->
+  <div><div class="cap">٣. نوع «رقم لكل فريق»: جسر التحمل · المزاد · الحلقة الأضعف · المصنع</div><div class="ph rel">
+    <div class="top"><div class="back">→ رجوع</div><div class="t">جسر التحمل</div><div class="s">أعلى وزن تحمّله الجسر (كجم) · الأعلى يفوز</div></div>
+    <div class="c" id="nums"></div>
+    <div class="c muted">الترتيب يتغير مباشرة وأنت تكتب. نفس الشاشة للمزاد (نقاط)، والحلقة الأضعف (ريال في المحفظة)، والمصنع (عدد الكرات الصحيحة). المشرف يكتب رقمًا فقط.</div>
+    <div class="c" style="background:#FBF3D7">💰 <b>ربط النشاطين:</b> مبلغ كل فريق في «الحلقة الأضعف» يظهر هنا تلقائيًا كميزانية شراء في «جسر التحمل».</div>
+    <div style="padding:0 12px"><button class="big green">✓ إرسال النتائج لرئيس اللجنة</button></div>
+  </div></div>
+
+  <!-- 4. round places -->
+  <div><div class="cap">٤. نوع «مراكز الجولة» (3 / 2 / 1): اهمس صح · عبي عشك</div><div class="ph rel">
+    <div class="top"><div class="back">→ رجوع</div><div class="t">اهمس صح · الجولة 3 من 6</div><div class="s">الملعب 1 · ثلاثة فرق</div></div>
+    <div class="c"><div style="font-weight:800">اضغط على الفرق بترتيب وصولها</div><div class="muted">الأول ثم الثاني ثم الثالث. ضغطة ثانية تلغي.</div>
+      <div class="place" id="pl"><div class="tm cA rel" data-p="A">A</div><div class="tm cB rel" data-p="B">B</div><div class="tm cC rel" data-p="C">C</div></div>
+      <div class="prog"><i class="d"></i><i class="d"></i><i class="n"></i><i></i><i></i><i></i></div>
+      <button class="big green" id="psave" style="opacity:.4">✓ حفظ الجولة</button></div>
+    <div class="c"><div class="muted">مجموع النقاط حتى الآن</div>
+      <table class="st"><tr><th>الفريق</th><th>نقاط الجولات</th></tr><tr><td>B</td><td>5</td></tr><tr><td>A</td><td>4</td></tr><tr><td>C</td><td>3</td></tr></table></div>
+  </div></div>
+
+  <!-- 5. head review -->
+  <div><div class="cap">٥. رئيس اللجنة: مراجعة واعتماد ونشر</div><div class="ph rel">
+    <div class="top"><div class="t">مراجعة النتائج</div><div class="s">اللجنة الرياضية · الصفوف 7–9</div></div>
+    <div class="c"><div class="act"><div class="ic">⚽</div><div><b>دوري الفتية · المجموعة أ</b><div class="muted">أدخلها: مشرف الملعب 3 · 11:40</div></div><span class="pill wait" style="margin-inline-start:auto">بانتظارك</span></div>
+      <table class="st" style="margin-top:8px"><tr><th>المركز</th><th>الفريق</th><th>النتيجة</th><th>النقاط</th></tr>
+        <tr><td>🥇 1</td><td>B</td><td>3 فوز</td><td>100</td></tr><tr><td>🥈 2</td><td>C</td><td>2 فوز</td><td>85</td></tr><tr><td>🥉 3</td><td>A</td><td>2 فوز</td><td>70</td></tr><tr><td>4</td><td>E</td><td>1 فوز</td><td>60</td></tr><tr><td>5</td><td>D</td><td>1 فوز</td><td>50</td></tr><tr><td>6</td><td>F</td><td>0</td><td>40</td></tr></table>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><button class="big green">✓ اعتماد ونشر</button><button class="big" style="background:#F3E7CF;color:#372A25">↩ تعديل</button></div>
+      <div class="muted" style="margin-top:6px">بعد النشر تظهر النتيجة في شاشة العرض. كل تعديل بعد النشر يُسجَّل باسم من عدّله.</div></div>
+    <div class="c"><div class="act"><div class="ic">🌉</div><div><b>جسر التحمل · المجموعة ب</b><div class="muted">اعتُمد 4:30</div></div><span class="pill ok" style="margin-inline-start:auto">منشور ✓</span></div></div>
+    <div class="c"><div class="act"><div class="ic">🗣️</div><div><b>اهمس صح · المجموعة ب</b><div class="muted">الجولة 4 من 6 جارية</div></div><span class="pill now" style="margin-inline-start:auto">جارٍ</span></div></div>
+  </div></div>
+</div>
+
+<!-- 6. display -->
+<div class="row" style="margin-top:22px"><div><div class="cap" style="width:760px">٦. شاشة العرض (بدون لمس، تتبدّل وحدها كل 10 ثوانٍ): الترتيب · آخر نتيجة · القادم · إعلان</div>
+  <div class="tv"><div class="hd"><b>مخيم نشاط التدريس ١٣</b><span id="clk">10:42</span></div>
+    <div class="scene on"><div style="font-size:22px;color:#EBBA4E;font-weight:800;margin-bottom:6px">🏆 الترتيب العام · الصفوف 7–9 · المجموعة أ</div>
+      <table><tr><td>🥇 B</td><td style="width:60%"><div class="bar" style="width:88%"></div></td><td>612</td></tr><tr><td>🥈 C</td><td><div class="bar" style="width:79%"></div></td><td>548</td></tr><tr><td>🥉 A</td><td><div class="bar" style="width:70%"></div></td><td>486</td></tr><tr><td>E</td><td><div class="bar" style="width:52%"></div></td><td>361</td></tr><tr><td>D</td><td><div class="bar" style="width:45%"></div></td><td>312</td></tr></table></div>
+    <div class="scene"><div style="font-size:22px;color:#EBBA4E;font-weight:800">⚡ آخر نتيجة</div><div style="font-size:64px;font-weight:900;text-align:center;margin-top:24px">B يفوز بدوري الفتية</div><div style="text-align:center;font-size:22px;opacity:.8">المجموعة أ · +100 نقطة</div></div>
+    <div class="scene"><div style="font-size:22px;color:#EBBA4E;font-weight:800">⏭️ القادم</div><div style="font-size:44px;font-weight:900;margin-top:20px">🪺 عبي عشك · 3:00</div><div style="font-size:22px;opacity:.8;margin-top:8px">المجموعة أ · الملعبان 3 و4</div><div style="font-size:44px;font-weight:900;margin-top:18px">🌉 جسر التحمل · 4:15</div></div>
+    <div class="scene"><div style="font-size:22px;color:#EBBA4E;font-weight:800">📢 إعلان</div><div style="font-size:40px;font-weight:900;margin-top:30px;line-height:1.5">صلاة العصر 3:30 في الساحة الرئيسية</div><div style="opacity:.7;font-size:18px;margin-top:10px">(الإعلانات تأتي من السكرتارية · مكان الإعلامية محفوظ لاحقًا)</div></div>
+    <div class="dots"><i class="on"></i><i></i><i></i><i></i></div></div></div></div>
+
+<div class="note">
+<h3>كيف يعمل (اقتراح)</h3>
+• <b>كل نشاط له «نوع إدخال» واحد من ثلاثة</b>، فالمشرف يتعلم ثلاث شاشات فقط مهما كثرت الأنشطة: مباراة (من فاز) · رقم لكل فريق (وزن/نقاط/ريال/كرات) · مراكز الجولة (الأول/الثاني/الثالث).<br>
+• <b>يُجهَّز مرة واحدة قبل المخيم</b> من الهوم: الأنشطة، والفئة، والمجموعة، والجدول ومن يلعب ضد من، وأي مشرف على أي نشاط. يوم المخيم لا يُكتب إلا النتيجة.<br>
+• <b>النتيجة الخام تتحول تلقائيًا إلى مركز ثم إلى نقاط</b> (مثلًا 100 / 85 / 70 / 60 / 50 / 40)، فيمكن جمع أنشطة مختلفة تمامًا (كيلو، ريال، أهداف) في ترتيب واحد عادل.<br>
+• <b>الإرسال فوري</b> بنفس طريقة الطبيب: يُحفظ على الجوال ويُرسل في الخلفية، ويعمل حتى لو ضعفت الشبكة في الملعب.<br>
+• <b>رئيس اللجنة</b> يرى النتائج قبل النشر، يعتمد أو يعيد للتعديل. لا شيء يظهر على شاشة العرض قبل اعتماده.<br>
+• <b>شاشة العرض</b> تجمع: ترتيب الأنشطة + الإعلانات + (لاحقًا) الإعلامية، وتتبدّل وحدها.
+</div>
+<script>
+// match
+let win='',g={a:0,e:0};const ms=document.getElementById('msave');
+document.querySelectorAll('[data-w]').forEach(t=>t.onclick=()=>{win=t.dataset.w;document.querySelectorAll('[data-w]').forEach(x=>{x.classList.toggle('win',x.dataset.w===win);x.classList.toggle('lose',x.dataset.w!==win)});ms.style.opacity=1});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.s.split(',');g[k]=Math.max(0,g[k]+ +d);document.getElementById('g'+k).textContent=g[k]});
+ms.onclick=()=>{if(!win)return;const t=document.getElementById('mt');t.style.display='block';setTimeout(()=>t.style.display='none',1800)};
+// numbers
+const teams=['A','B','C','D','E','F'],v={A:12,B:18,C:9,D:'',E:15,F:''};
+function paintN(){const done=teams.filter(t=>v[t]!=='').sort((a,b)=>v[b]-v[a]);document.getElementById('nums').innerHTML='<div style="font-weight:800;margin-bottom:4px">المجموعة ب</div>'+teams.map(t=>{const r=done.indexOf(t);return`<div class="trow"><div class="dot c${t}">${t}</div><input class="num" inputmode="decimal" data-n="${t}" value="${v[t]}" placeholder="كجم"><div class="rk">${r===-1?'—':['🥇','🥈','🥉'][r]||('#'+(r+1))}</div></div>`}).join('')}
+paintN();document.addEventListener('input',e=>{if(e.target.dataset.n){v[e.target.dataset.n]=e.target.value===''?'':+e.target.value;const f=e.target.dataset.n;paintN();const i=document.querySelector('[data-n="'+f+'"]');i.focus();i.setSelectionRange(i.value.length,i.value.length)}});
+// places
+let ord=[];const ps=document.getElementById('psave');
+document.querySelectorAll('[data-p]').forEach(t=>t.onclick=()=>{const k=t.dataset.p,i=ord.indexOf(k);if(i!==-1)ord.splice(i,1);else ord.push(k);document.querySelectorAll('[data-p]').forEach(x=>{const j=ord.indexOf(x.dataset.p);x.querySelector('.badge')&&x.querySelector('.badge').remove();if(j!==-1)x.insertAdjacentHTML('beforeend','<span class="badge">'+(j+1)+'</span>')});ps.style.opacity=ord.length===3?1:.4});
+// tv
+let si=0;const sc=document.querySelectorAll('.scene'),dt=document.querySelectorAll('.dots i');setInterval(()=>{sc[si].classList.remove('on');dt[si].classList.remove('on');si=(si+1)%sc.length;sc[si].classList.add('on');dt[si].classList.add('on')},4000);
+</script>
+</body></html>
