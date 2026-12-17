@@ -111,11 +111,11 @@ function actStandings_(act, cat, grp, entries) {
 function actTotals_(cat, pub) {
   const groups = actTeams_()[cat] || {}, w = actWeight_(cat), out = [];
   Object.keys(groups).forEach(function(grp) {
-    const done = actList_().filter(function(a) { return a.cats.indexOf(cat) !== -1; }).map(function(a) { const p = pub[actKey_(a.id, cat, grp)]; return p && p.snapshot && p.publishedAt ? p.snapshot : null; }).filter(Boolean);
+    const done = actList_().filter(function(a) { return a.cats.indexOf(cat) !== -1; }).map(function(a) { const p = pub[actKey_(a.id, cat, grp)]; return p && p.snapshot && p.publishedAt ? { snap: p.snapshot, name: a.name } : null; }).filter(Boolean);
     groups[grp].forEach(function(t) {
-      const pts = done.map(function(s) { const r = s.rows.filter(function(x) { return x.team === t; })[0]; return r ? r.points : 0; });
+      const pts = done.map(function(d) { const r = d.snap.rows.filter(function(x) { return x.team === t; })[0]; return r ? r.points : 0; });
       const avg = pts.length ? pts.reduce(function(a, b) { return a + b; }, 0) / pts.length : 0;
-      out.push({ team: t, grp: grp, label: (Object.keys(groups).length > 1 ? grp + '-' : '') + t, avg: Math.round(avg * 10) / 10, score: Math.round(avg * w), max: 100 * w, done: pts.length });
+      out.push({ team: t, grp: grp, label: (Object.keys(groups).length > 1 ? grp + '-' : '') + t, avg: Math.round(avg * 10) / 10, score: Math.round(avg * w), max: 100 * w, done: pts.length, pts: pts, acts: done.map(function(d) { return d.name; }) });
     });
   });
   return out.sort(function(a, b) { return b.score - a.score; });
@@ -235,7 +235,7 @@ function handleActDecide_(data) {
       appendSafe_(actPubSheet_(), [new Date(), key, status, user.Username, note, step === 'publish' ? JSON.stringify({ rows: st.rows }) : '']);
       writeAudit_(user.Username, 'ACT_' + step.toUpperCase(), key, note);
       if (step === 'submit') notifyPermLater_('actpublish', '🏅 نتائج بانتظار الاعتماد', a.name + ' · ' + ACT_CAT_NAME_[cat] + ' · المجموعة ' + grp, 'activities.html');
-      try { CacheService.getScriptCache().remove('act_feed_v1'); } catch (e) { /* ignore */ }
+      try { CacheService.getScriptCache().remove('act_feed_v2'); } catch (e) { /* ignore */ }
       return { success: true, status: status };
     } finally { lock.releaseLock(); }
   });
@@ -248,11 +248,11 @@ function handleActTotals_(data) {
 // For the big screen (public feed): PUBLISHED only, labels only. Cached a minute (the screens ask often).
 function actFeed_() {
   const c = CacheService.getScriptCache();
-  try { const hit = c.get('act_feed_v1'); if (hit) return JSON.parse(hit); } catch (e) { /* rebuild */ }
+  try { const hit = c.get('act_feed_v2'); if (hit) return JSON.parse(hit); } catch (e) { /* rebuild */ }
   let out = { totals: {}, latest: [] };
   try {
     const pub = actReadPub_(), teams = actTeams_();
-    ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), rows: t.slice(0, 12) }; });
+    ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), w: actWeight_(cat), rows: t.slice(0, 12) }; });
     out.latest = Object.keys(pub).map(function(k) { return pub[k]; }).filter(function(p) { return p.status === 'published' && p.snapshot; })
       .sort(function(x, y) { return x.publishedAt < y.publishedAt ? 1 : -1; }).slice(0, 4).map(function(p) {
         const parts = p.key.split('|'), a = actById_(parts[0]) || { name: parts[0], icon: '🏅' }, multi = Object.keys(teams[parts[1]] || {}).length > 1;
@@ -260,6 +260,6 @@ function actFeed_() {
           rows: p.snapshot.rows.filter(function(r) { return r.place; }).slice(0, 6).map(function(r) { return { team: r.team, place: r.place, points: r.points, value: r.value }; }), unit: a.unit || '' };
       });
   } catch (e) { out = { totals: {}, latest: [] }; }
-  try { c.put('act_feed_v1', JSON.stringify(out), 60); } catch (e) { /* ignore */ }
+  try { c.put('act_feed_v2', JSON.stringify(out), 60); } catch (e) { /* ignore */ }
   return out;
 }

@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
 <script src="outbox.js"></script>
+<script src="sbscenes.js"></script>
 <script src="calls.js" defer></script>
 <style>
 .act{display:flex;align-items:center;gap:12px}.aic{width:48px;height:48px;border-radius:15px;background:#372A25;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
@@ -38,6 +39,7 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}table.st td,table.st
 .erow.pend{opacity:.65}
 .sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 6px}
 .tot{display:grid;grid-template-columns:42px 1fr 70px;gap:8px;align-items:center;padding:6px 0}.tot .bar{height:12px;border-radius:9px;background:var(--soft);overflow:hidden}.tot .bar i{display:block;height:100%;background:#EBBA4E}
+.pvw{position:relative;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line,#0003);background:#2b201c}.pvw .sbw{position:absolute;top:0;right:0;transform-origin:top right}.pvb{display:flex;gap:8px;margin-top:10px}.pvb .btn{flex:1}
 </style>
 </head>
 <body>
@@ -169,12 +171,24 @@ function decisionView() {
   } else if (s !== 'published') h += `<button class="btn full" style="margin-top:10px" data-dec="submit" ${n && s !== 'submitted' ? '' : 'disabled'}>📨 ${s === 'submitted' ? 'أُرسلت لرئيس اللجنة' : 'إرسال النتائج لرئيس اللجنة'}</button>`;
   return `<section class="card">${h}</section>`;
 }
+function previewView() {
+  const c = st.cur, a = c.act, tt = st.totals; if (!tt) return `<section class="card muted">جارٍ تجهيز المعاينة…</section>`;
+  const rows = tt.totals[c.cat] || [], name = st.cfg.cats[c.cat], pp = st.cfg.placePts || [];
+  const g = { activity: a.name, cat: name, grp: '', rows: standings(a, teamsOf(c.cat, c.grp), liveEntries()).filter(r => r.place).slice(0, 8).map(r => ({ team: r.team, place: r.place, points: pp[r.place - 1] || 0 })) };
+  const T = { name, max: rows[0] ? rows[0].max : 100 * (tt.weights[c.cat] || 1), w: tt.weights[c.cat] || 1, rows };
+  const kind = st.pv === 'race' ? 'race' : 'last';
+  const inner = kind === 'race' && !rows.length ? '<div class="empty">لا توجد نتائج منشورة بعد</div>' : SB.one(kind, T, g, 'pv-' + c.cat);
+  return `<section class="card"><h2 class="h2" style="margin-bottom:2px">👁 هكذا ستظهر على الشاشة بعد النشر</h2><div class="muted" style="font-size:12.5px;margin-bottom:10px">معاينة حيّة — لا تُنشر حتى تضغط «اعتماد ونشر»</div>
+    <div class="pvw" id="pvw"><div class="sbw" id="pvs">${SB.frame(inner, { theme: 'dark', sub: 'مخيم نشاط التدريس ١٣ · ' + name, cats: [name], cur: 0, dots: [2, kind === 'last' ? 0 : 1], note: 'معاينة' })}</div></div>
+    <div class="pvb"><button class="btn ${kind === 'last' ? '' : 'alt'}" data-pv="last">النتيجة</button><button class="btn ${kind === 'race' ? '' : 'alt'}" data-pv="race">الترتيب الحالي</button></div></section>`;
+}
+function fitPreview() { const w = $('pvw'), s = $('pvs'); if (!w || !s) return; const k = w.clientWidth / 1600; s.style.transform = 'scale(' + k + ')'; w.style.height = (900 * k) + 'px'; SB.play(s); }
 function groupView() {
   const c = st.cur;
   return `<button class="chip" data-back="1">→ رجوع</button>
     <section class="card"><div class="act"><div class="aic">${c.act.icon}</div><div><b>${esc(c.act.name)}</b><div class="muted">${esc(st.cfg.cats[c.cat])} · المجموعة ${esc(c.grp)}</div></div></div>
     ${st.data && !HEAD ? `<div style="margin-top:10px">${entryForm()}</div>` : '<div class="muted" style="margin-top:10px">...</div>'}</section>
-    ${st.data ? tableView() + decisionView() + entriesView() : ''}`;
+    ${st.data ? tableView() + (HEAD ? previewView() : '') + decisionView() + entriesView() : ''}`;
 }
 function totalsView() {
   if (!st.totals) return `<div class="card muted">...</div>`;
@@ -189,6 +203,7 @@ function render() {
   const tabs = `<div class="tabs"><button class="${st.tab === 'enter' ? 'on' : ''}" data-tab="enter">${HEAD ? '📨 للمراجعة' : '🏅 الأنشطة'}</button><button class="${st.tab === 'totals' ? 'on' : ''}" data-tab="totals">🏆 الترتيب العام</button></div>`;
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${!st.cfg ? '<div class="card muted">...</div>' : st.cur ? groupView() : tabs + (st.tab === 'totals' ? totalsView() : homeView())}`;
   if (keep && $(keep.id) && ['INPUT', 'TEXTAREA'].indexOf($(keep.id).tagName) !== -1) { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
+  if (HEAD && st.cur && st.data) { if (!st.totals && !st.totalsAsk) { st.totalsAsk = 1; api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); } fitPreview(); }
   if (window.mkShowBuild) window.mkShowBuild();
 }
 
@@ -211,7 +226,7 @@ async function decide(step, again) {
   catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); }
   await loadState(); loadCfg(); render();
 }
-function openGroup(k) { const p = k.split('|'), a = actOf(p[0]); if (!a) return; st.cur = { act: a, cat: p[1], grp: p[2] }; st.data = null; st.m = { a: '', b: '', w: '', ga: 0, gb: 0 }; st.order = []; st.vals = {}; st.msg = null; render(); window.scrollTo({ top: 0 }); loadState().then(render); }
+function openGroup(k) { const p = k.split('|'), a = actOf(p[0]); if (!a) return; st.cur = { act: a, cat: p[1], grp: p[2] }; st.data = null; st.totals = null; st.totalsAsk = 0; st.pv = 'last'; st.m = { a: '', b: '', w: '', ga: 0, gb: 0 }; st.order = []; st.vals = {}; st.msg = null; render(); window.scrollTo({ top: 0 }); loadState().then(render); }
 
 document.addEventListener('input', e => { const t = e.target;
   if (t.dataset && t.dataset.val !== undefined) { st.vals[t.dataset.val] = t.value; const b = document.querySelector('[data-saven]'); if (b) { const n = Object.keys(st.vals).filter(k => st.vals[k] !== '').length; b.disabled = !n; } t.classList.add('chg'); }
@@ -220,6 +235,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.da
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.tab) { st.tab = d.tab; st.msg = null; render(); if (d.tab === 'totals') api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); }
+  else if (d.pv) { st.pv = d.pv; render(); }
   else if (d.open) openGroup(d.open);
   else if (d.back) { st.cur = null; st.data = null; st.msg = null; render(); loadCfg().then(render); }
   else if (d.fx) { const p = d.fx.split('-'); st.m = { a: p[0], b: p[1], w: '', ga: 0, gb: 0, round: d.round }; render(); }

@@ -1383,6 +1383,7 @@ assert(r.totals['10-11'][0].score===500,'grades 10-11: weight 5 (up to 500)');
 fd=post({action:'feed',key:props.FEED_KEY});
 assert(fd.activities.latest.length===2&&fd.activities.latest.some(x=>x.activity==='دوري الفتية'&&x.grp==='أ'&&x.rows[0].team==='D')&&fd.activities.totals['7-9'].rows.length===12,'the big screen gets the published results and the totals');
 assert(!JSON.stringify(fd.activities).match(/sport1|acthead|مشرف/),'no staff names on the public screen');
+assert(fd.activities.totals['7-9'].w===6&&fd.activities.totals['7-9'].rows[0].pts.length===1&&fd.activities.totals['7-9'].rows[0].acts[0]==='دوري الفتية','the screen gets each team points per published activity (for the line, rank and heat scenes)');
 }
 // ---- lock-screen alerts: doctor -> secretariat, approved exit -> gate
 {
