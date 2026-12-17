@@ -948,8 +948,11 @@ async function openEditor(u, passwordOnly) {
       note.textContent = 'هذا الحساب بدور «أدمن» ويملك كل الصلاحيات دائماً. يمكنك فقط تحديد لجانه.';
       box.appendChild(note);
     } else {
-      const showBus = BUS_ROLES.indexOf(u.role) !== -1 || !!u.assignedBus;   // others have nothing to do with buses
-      if (showBus) { const h4 = document.createElement('h3'); h4.textContent = 'رقم الباص (اختياري، لمشرف الباص)'; box.appendChild(h4); box.appendChild(busInput); }
+      // the bus number shows for bus supervisors, for anyone who already has a bus, and the moment «تسجيل الحضور» is ticked by hand
+      const busWrap = document.createElement('div'); const h4 = document.createElement('h3'); h4.textContent = 'رقم الباص (لمشرف الباص)'; busWrap.appendChild(h4); busWrap.appendChild(busInput); box.appendChild(busWrap);
+      const busNeeded = () => BUS_ROLES.indexOf(u.role) !== -1 || !!u.assignedBus || !!adv.querySelector('input[value="checkin"]:checked');
+      const syncBus = () => { busWrap.hidden = !busNeeded(); }; syncBus();
+      adv.addEventListener('change', syncBus);
       const showComm = ACT_ROLES.indexOf(u.role) !== -1 || (u.permissions || []).some(k => k === 'actenter' || k === 'actpublish');
       if (showComm) { const h5 = document.createElement('h3'); h5.textContent = 'لجنة الأنشطة (فارغة = يرى كل الأنشطة)'; box.appendChild(h5); box.appendChild(commDiv);
         renderTicks(commDiv, actCommItems(), (u.committees || []).filter(c => ACT_COMMS.indexOf(c) !== -1));
