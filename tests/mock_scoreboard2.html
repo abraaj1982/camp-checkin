@@ -4,29 +4,31 @@
 <style>
 :root{--bg:#2b201c;--panel:#372A25;--ink:#FBF3D7;--mute:rgba(251,243,215,.62);--line:rgba(251,243,215,.12);--gold:#EBBA4E;
  --t0:#338ced;--t1:#e76624;--t2:#00a888;--t3:#d28e05;--t4:#e24d8b;--t5:#9887ef}
+body[data-t=light]{--bg:#FBF3D7;--ink:#372A25;--mute:rgba(55,42,37,.66);--line:rgba(55,42,37,.14);--gold:#a8740f;--heat:168,116,15;--t0:#257de0;--t1:#f47230;--t2:#00b894;--t3:#f2a600;--t4:#ee7fac;--t5:#6a4ce2}
+body{--heat:235,186,78;}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#14100e;color:var(--ink);font-family:Tajawal,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .ctl{position:fixed;top:8px;left:8px;z-index:9;display:flex;gap:6px}.ctl button{background:#372A25;color:#FBF3D7;border:1px solid #ffffff30;border-radius:8px;padding:6px 10px;font:700 13px Tajawal}
 .fit{position:fixed;inset:0;display:grid;place-items:center}
-.stage{width:1600px;height:900px;background:var(--bg);position:relative;overflow:hidden;transform-origin:center;flex:none;
- background-image:radial-gradient(1200px 600px at 85% -10%,rgba(235,186,78,.08),transparent 60%)}
+.stage{width:1600px;height:900px;background:var(--bg);color:var(--ink);position:relative;overflow:hidden;transform-origin:center;flex:none}
 .hd{position:absolute;inset:40px 64px auto;display:flex;align-items:center;gap:22px;height:70px}
 .hd img{height:64px}.hd .t{font:400 40px Lalezar,Tajawal}.hd .s{font-size:19px;color:var(--mute);font-weight:700}
 .hd .sp{margin-inline-start:auto;display:flex;gap:10px}
-.chip{padding:8px 20px;border:1px solid var(--line);border-radius:99px;font-weight:800;font-size:20px;color:var(--mute)}.chip.on{background:var(--gold);color:#372A25;border-color:var(--gold)}
+.chip{padding:8px 20px;border:1px solid var(--line);border-radius:99px;font-weight:800;font-size:20px;color:var(--mute)}.chip.on{background:var(--gold);color:var(--bg);border-color:var(--gold)}
 .sc{position:absolute;inset:140px 64px 70px;opacity:0;pointer-events:none;transition:opacity .6s}.sc.on{opacity:1}
 .ttl{font:400 34px Lalezar,Tajawal;margin-bottom:6px}.sub{color:var(--mute);font-size:19px;font-weight:700;margin-bottom:22px}
 .foot{position:absolute;inset:auto 0 0;height:46px;border-top:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 64px;color:var(--mute);font-weight:700;font-size:18px}
 .dots{margin-inline-start:auto;display:flex;gap:8px}.dots i{width:28px;height:4px;border-radius:2px;background:var(--line)}.dots i.on{background:var(--gold)}
 /* race */
-.r{display:grid;grid-template-columns:54px 56px 190px 1fr 150px 210px;align-items:center;gap:20px;height:92px;border-bottom:1px solid var(--line);position:absolute;inset-inline:0;transition:top 1s cubic-bezier(.2,.8,.2,1)}
+.r{display:grid;grid-template-columns:54px 56px 190px 1fr 150px 290px;align-items:center;gap:20px;height:92px;border-bottom:1px solid var(--line);position:absolute;inset-inline:0;transition:top 1s cubic-bezier(.2,.8,.2,1)}
 .r .n{font:400 40px Lalezar;color:var(--mute);text-align:center}.r.l .n{color:var(--gold)}
 .tile{width:56px;height:56px;border-radius:10px;display:grid;place-items:center;font:400 30px Lalezar;color:#fff}
+.tile.y{color:#2b201c}
 .r .nm{font-weight:800;font-size:27px}.r .nm small{display:block;color:var(--mute);font-size:16px;font-weight:700}
-.trk{height:12px;background:rgba(251,243,215,.1);border-radius:6px;position:relative}.trk i{position:absolute;inset:0 auto 0 0;display:block;border-radius:6px;width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.trk{height:12px;background:color-mix(in srgb,var(--ink) 11%,transparent);border-radius:6px;position:relative}.trk i{position:absolute;inset:0 auto 0 0;display:block;border-radius:6px;width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
 [dir=rtl] .trk i{inset:0 0 0 auto}
 .pt{font:400 54px Lalezar;text-align:left;direction:ltr;line-height:1}.r.l .pt{color:var(--gold)}
-.gp{font-weight:800;font-size:19px;color:var(--mute);text-align:left;direction:rtl;display:flex;gap:10px;align-items:center}
+.gp{white-space:nowrap;font-weight:800;font-size:19px;color:var(--mute);text-align:left;direction:rtl;display:flex;gap:10px;align-items:center}
 .d{font-size:16px;font-weight:800;padding:2px 9px;border-radius:99px}.d.up{background:rgba(0,168,136,.2);color:#3fd9b8}.d.dn{background:rgba(231,102,36,.2);color:#ff9a63}
 /* line chart */
 svg{display:block;width:100%;direction:ltr}svg text{fill:var(--mute);font:700 17px Tajawal}
@@ -37,7 +39,7 @@ svg{display:block;width:100%;direction:ltr}svg text{fill:var(--mute);font:700 17
 .rb{display:grid;grid-template-columns:44px 56px 1fr 140px;gap:18px;align-items:center;height:84px;border-bottom:1px solid var(--line)}
 .rb .n{font:400 36px Lalezar;color:var(--mute);text-align:center}.rb:first-child .n{color:var(--gold)}
 .plus{font:400 40px Lalezar;color:var(--gold);direction:ltr;text-align:left}
-.card{border:1px solid var(--line);border-radius:18px;padding:28px;background:rgba(251,243,215,.03)}
+.card{border:1px solid var(--line);border-radius:18px;padding:28px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .big{font:400 110px Lalezar;line-height:1;direction:ltr;text-align:right}
 /* heat */
 .hm{display:grid;grid-template-columns:200px repeat(5,1fr) 130px;gap:6px;align-items:stretch}
@@ -46,6 +48,7 @@ svg{display:block;width:100%;direction:ltr}svg text{fill:var(--mute);font:700 17
 @keyframes fi{to{opacity:1}}
 .hm .tm{display:flex;align-items:center;gap:14px;font-weight:800;font-size:25px}.hm .tm .tile{width:44px;height:44px;font-size:24px;border-radius:9px}
 .hm .tot{display:grid;place-items:center;font:400 40px Lalezar;color:var(--gold)}
+.hm .tile.y,.rb .tile.y{color:#2b201c}
 /* head preview page */
 body.head{background:#f6efd8;color:#372A25}
 .ph{max-width:430px;margin:0 auto;padding:16px}.ph h1{font:400 26px Lalezar;margin:8px 0 2px}.ph p{color:#6b5a52;font-size:14px;margin-bottom:12px}
@@ -66,37 +69,45 @@ const W=6;const tot=t=>Math.round(P[t].reduce((a,b)=>a+b,0)/5*W);
 const rank=()=>TEAMS.slice().sort((a,b)=>tot(b)-tot(a));
 const cum=t=>P[t].map((_,i)=>Math.round(P[t].slice(0,i+1).reduce((a,b)=>a+b,0)/(i+1)*W));
 const head=`<div class="hd">${document.getElementById('logo').innerHTML}<div><div class="t">لوحة نقاط الفرق</div><div class="s">مخيم نشاط التدريس ١٣ · الصفوف 7–9</div></div><div class="sp"><span class="chip on">7–9</span><span class="chip">10–11</span></div></div>`;
-const foot=n=>`<div class="foot"><span>آخر تحديث 09:41</span><span>٥ أنشطة منشورة من ٩</span><div class="dots">${[0,1,2,3].map(i=>`<i class="${i===n?'on':''}"></i>`).join('')}</div></div>`;
+const foot=n=>`<div class="foot"><span>آخر تحديث 09:41</span><span>٥ أنشطة منشورة من ٩</span><div class="dots">${[0,1,2,3,4].map(i=>`<i class="${i===n?'on':''}"></i>`).join('')}</div></div>`;
 function race(){const R=rank(),top=tot(R[0]),mx=600;return `<div class="ttl">الترتيب العام</div><div class="sub">النقاط من ${mx} · بعد ٥ أنشطة</div><div style="position:relative;height:560px">`+R.map((t,i)=>{const k=TEAMS.indexOf(t),g=top-tot(t),prev=[0,1,2,3,4,5][i];
- return `<div class="r ${i?'':'l'}" style="top:${i*94}px"><div class="n">${i+1}</div><div class="tile" style="background:${COL(k)}">${t}</div><div class="nm">الفريق ${t}<small>${P[t].length} أنشطة</small></div><div class="trk"><i data-w="${tot(t)/mx*100}" style="background:${COL(k)}"></i></div><div class="pt" data-n="${tot(t)}">0</div><div class="gp">${i?'<span style="direction:ltr;unicode-bidi:isolate">'+g+'</span> نقطة خلف المتصدر':'المتصدر'}${i===1?'<span class="d up">▲ 2</span>':i===3?'<span class="d dn">▼ 1</span>':''}</div></div>`}).join('')+`</div>`}
+ return `<div class="r ${i?'':'l'}" style="top:${i*94}px"><div class="n">${i+1}</div><div class="tile${k===3?' y':''}" style="background:${COL(k)}">${t}</div><div class="nm">الفريق ${t}<small>${P[t].length} أنشطة</small></div><div class="trk"><i data-w="${tot(t)/mx*100}" style="background:${COL(k)}"></i></div><div class="pt" data-n="${tot(t)}">0</div><div class="gp">${i?'<span style="direction:ltr;unicode-bidi:isolate">'+g+'</span> نقطة خلف المتصدر':'المتصدر'}${i===1?'<span class="d up">▲ 2</span>':i===3?'<span class="d dn">▼ 1</span>':''}</div></div>`}).join('')+`</div>`}
 function line(){const W_=1470,H=470,x=i=>W_-300-i*(W_-560)/4,y=v=>H-30-((v-200)/400)*(H-60);
- let g='';[200,300,400,500,600].forEach(v=>g+=`<line x1="40" x2="${W_-250}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(251,243,215,.1)"/><text x="${W_-230}" y="${y(v)+5}">${v}</text>`);
+ let g='';[200,300,400,500,600].forEach(v=>g+=`<line x1="40" x2="${W_-250}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${W_-230}" y="${y(v)+5}">${v}</text>`);
  ACT.forEach((a,i)=>g+=`<text x="${x(i)}" y="${H+10}" text-anchor="middle">${a}</text>`);
  const R=rank();let L='';const ends=TEAMS.map((t,k)=>({t,k,v:cum(t)[4]})).sort((p,q)=>q.v-p.v);let ly=-1e9;
  ends.forEach(e=>{e.y=Math.max(y(e.v),ly+26);ly=e.y});
  TEAMS.forEach((t,k)=>{const c=cum(t),d=c.map((v,i)=>(i?'L':'M')+x(i)+','+y(v)).join(' '),e=ends.find(z=>z.t===t),lead=R[0]===t;
-  L+=`<path class="ln" style="--len:2000;stroke:${COL(k)};${lead?'stroke-width:4.5':'opacity:.85'}" d="${d}"/>`+c.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===4?7:4.5}" fill="${COL(k)}" stroke="#2b201c" stroke-width="2"/>`).join('')+`<line x1="${x(4)-12}" x2="${x(4)-34}" y1="${y(c[4])}" y2="${e.y}" stroke="${COL(k)}" stroke-width="1.5" opacity=".6"/><text x="${x(4)-42}" y="${e.y+6}" text-anchor="end" style="fill:#FBF3D7;font-size:21px;font-weight:800">${t} · ${c[4]}</text>`});
+  L+=`<path class="ln" style="--len:2000;stroke:${COL(k)};${lead?'stroke-width:4.5':'opacity:.85'}" d="${d}"/>`+c.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===4?7:4.5}" fill="${COL(k)}" stroke="var(--bg)" stroke-width="2"/>`).join('')+`<line x1="${x(4)-12}" x2="${x(4)-34}" y1="${y(c[4])}" y2="${e.y}" stroke="${COL(k)}" stroke-width="1.5" opacity=".6"/><text x="${x(4)-42}" y="${e.y+6}" text-anchor="end" style="fill:var(--ink);font-size:21px;font-weight:800">${t} · ${c[4]}</text>`});
  return `<div class="ttl">مسار النقاط</div><div class="sub">المتوسط التراكمي بعد كل نشاط منشور — الأقدم إلى اليمين</div><svg viewBox="0 0 ${W_} ${H+30}" height="${H+30}">${g}${L}</svg>`}
+function bump(){const W_=1470,H=470,x=i=>W_-300-i*(W_-560)/4,y=r=>40+r*(H-90)/5;
+ const ord=ACT.map((_,i)=>TEAMS.slice().sort((a,b)=>cum(b)[i]-cum(a)[i]||a.localeCompare(b)));
+ let g='';[0,1,2,3,4,5].forEach(r=>g+=`<line x1="40" x2="${W_-250}" y1="${y(r)}" y2="${y(r)}" stroke="var(--line)"/><text x="${W_-230}" y="${y(r)+6}">المركز ${r+1}</text>`);
+ ACT.forEach((a,i)=>g+=`<text x="${x(i)}" y="${H+10}" text-anchor="middle">${a}</text>`);let L='';
+ TEAMS.forEach((t,k)=>{const pts=ACT.map((_,i)=>[x(i),y(ord[i].indexOf(t))]);let d='M'+pts[0].join(',');for(let i=1;i<5;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i],m=(x0+x1)/2;d+=` C${m},${y0} ${m},${y1} ${x1},${y1}`}
+  L+=`<path class="ln" style="--len:2000;stroke:${COL(k)};stroke-width:7;opacity:.95" d="${d}"/>`+pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="16" fill="${COL(k)}" stroke="var(--bg)" stroke-width="3"/><text x="${q[0]}" y="${q[1]+7}" text-anchor="middle" style="fill:${k===3?'#2b201c':'#fff'};font-weight:800;font-size:19px">${t}</text>`).join('')});
+ return `<div class="ttl">تغيّر المراكز</div><div class="sub">مركز كل فريق بعد كل نشاط — الأقدم إلى اليمين</div><svg viewBox="0 0 ${W_} ${H+30}" height="${H+30}">${g}${L}</svg>`}
 function last(){const o=[2,1,0,3,4,5].map(i=>TEAMS[i]);const pts=[100,85,70,60,50,40];
- return `<div class="res"><div><div class="ttl">نتيجة جديدة · دوري الفتية</div><div class="sub">الصفوف 7–9 · المجموعة أ · انتهت الجولة الثالثة</div>`+o.map((t,i)=>{const k=TEAMS.indexOf(t);return `<div class="rb"><div class="n">${i+1}</div><div class="tile" style="background:${COL(k)}">${t}</div><div class="trk"><i data-w="${pts[i]}" style="background:${COL(k)}"></i></div><div class="plus">+${pts[i]}</div></div>`}).join('')+`</div><div><div class="card"><div class="sub" style="margin:0">المتصدّر بعد هذه النتيجة</div><div class="big" style="color:var(--gold)" data-n="${tot(rank()[0])}">0</div><div class="nm" style="font:800 30px Tajawal;margin-top:6px">الفريق ${rank()[0]}</div></div><div class="card" style="margin-top:20px"><div class="sub" style="margin:0 0 10px">الفارق بين الأول والثاني</div><div class="big" style="font-size:80px">${tot(rank()[0])-tot(rank()[1])}</div></div></div></div>`}
-function heat(){const cell=v=>`background:rgba(235,186,78,${(.12+(v-40)/60*.78).toFixed(2)});color:${v>75?'#2b201c':'#FBF3D7'}`;
+ return `<div class="res"><div><div class="ttl">نتيجة جديدة · دوري الفتية</div><div class="sub">الصفوف 7–9 · المجموعة أ · انتهت الجولة الثالثة</div>`+o.map((t,i)=>{const k=TEAMS.indexOf(t);return `<div class="rb"><div class="n">${i+1}</div><div class="tile${k===3?' y':''}" style="background:${COL(k)}">${t}</div><div class="trk"><i data-w="${pts[i]}" style="background:${COL(k)}"></i></div><div class="plus">+${pts[i]}</div></div>`}).join('')+`</div><div><div class="card"><div class="sub" style="margin:0">المتصدّر بعد هذه النتيجة</div><div class="big" style="color:var(--gold)" data-n="${tot(rank()[0])}">0</div><div class="nm" style="font:800 30px Tajawal;margin-top:6px">الفريق ${rank()[0]}</div></div><div class="card" style="margin-top:20px"><div class="sub" style="margin:0 0 10px">الفارق بين الأول والثاني</div><div class="big" style="font-size:80px">${tot(rank()[0])-tot(rank()[1])}</div></div></div></div>`}
+function heat(){const cell=v=>`background:rgba(var(--heat),${(.14+(v-40)/60*.78).toFixed(2)});color:${v>75?'#2b201c':'var(--ink)'}`;
  let h=`<div class="h"></div>`+ACT.map(a=>`<div class="h">${a}</div>`).join('')+`<div class="h">المجموع</div>`;
- rank().forEach(t=>{const k=TEAMS.indexOf(t);h+=`<div class="tm"><div class="tile" style="background:${COL(k)}">${t}</div>الفريق ${t}</div>`+P[t].map((v,i)=>`<div class="c" style="${cell(v)};animation-delay:${(i*.1+TEAMS.indexOf(t)*.12).toFixed(2)}s">${v}</div>`).join('')+`<div class="tot">${tot(t)}</div>`});
+ rank().forEach(t=>{const k=TEAMS.indexOf(t);h+=`<div class="tm"><div class="tile${k===3?' y':''}" style="background:${COL(k)}">${t}</div>الفريق ${t}</div>`+P[t].map((v,i)=>`<div class="c" style="${cell(v)};animation-delay:${(i*.1+TEAMS.indexOf(t)*.12).toFixed(2)}s">${v}</div>`).join('')+`<div class="tot">${tot(t)}</div>`});
  return `<div class="ttl">خريطة النقاط</div><div class="sub">نقاط كل فريق في كل نشاط — الأغمق ذهبياً هو الأعلى</div><div class="hm">${h}</div>`}
-const SC=[race,line,last,heat];
+const SC=[race,line,bump,last,heat];
 function mount(el,single){el.innerHTML=head+SC.map((f,i)=>`<div class="sc" id="${(single?'p':'s')+i}">${f()}</div>`).join('')+foot(0)}
 function count(el){const to=+el.dataset.n,t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/1500);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)}
 function show(root,pre,i){root.querySelectorAll('.sc').forEach((s,j)=>{s.classList.toggle('on',j===i);if(j===i){s.querySelectorAll('[data-w]').forEach(e=>{e.style.width='0';setTimeout(()=>e.style.width=e.dataset.w+'%',60)});s.querySelectorAll('[data-n]').forEach(count);s.querySelectorAll('.hm .c').forEach(c=>{c.style.animation='none';void c.offsetWidth;c.style.animation=''});s.querySelectorAll('.ln').forEach(c=>{c.style.animation='none';void c.offsetWidth;c.style.animation=''})}});
  root.querySelectorAll('.foot .dots i').forEach((d,j)=>d.classList.toggle('on',j===i))}
 const st=document.getElementById('st');let cur=0;
 function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);st.style.transform=`scale(${s})`}
+if(location.search.includes('light'))document.body.dataset.t='light';
 if(location.search.includes('view=head')){document.body.className='head';document.getElementById('fit').remove();document.getElementById('ctl').remove();
  document.body.insertAdjacentHTML('beforeend',`<div class="ph"><h1>رئيس الأنشطة</h1><p>مراجعة النتائج المُرسلة واعتمادها</p>
  <div class="pc"><div style="display:flex;justify-content:space-between;align-items:center"><b>🏅 دوري الفتية · أ</b><span class="tag">بانتظار الاعتماد</span></div><div style="color:#6b5a52;font-size:13px;margin-top:4px">6 مباريات · أرسلها المشرف 09:38</div></div>
  <div class="pc"><b>👁 هكذا ستظهر على الشاشة بعد النشر</b><div style="color:#6b5a52;font-size:13px;margin:2px 0 10px">معاينة حيّة، لا تُنشر حتى تضغط «اعتماد»</div><div class="pv" id="pv"><div class="stage" id="pst"></div></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pa" style="margin:0;background:#fff;color:#372A25;border:1px solid #bba">النتيجة</button><button class="btn" id="pb" style="margin:0;background:#fff;color:#372A25;border:1px solid #bba">الترتيب بعد النشر</button></div></div>
  <button class="btn g">✓ اعتماد ونشر على الشاشة</button><button class="btn" style="background:#fff;color:#372A25;border:1px solid #bba">↩ إعادة للمشرف</button></div>`);
  const p=document.getElementById('pst'),pv=document.getElementById('pv');mount(p,true);const sc=()=>{p.style.transform=`scale(${pv.clientWidth/1600})`;p.style.right='0'};sc();addEventListener('resize',sc);
- const go=i=>show(p,true,i);go(2);document.getElementById('pa').onclick=()=>go(2);document.getElementById('pb').onclick=()=>go(0);
-}else{mount(st);fit();addEventListener('resize',fit);const ctl=document.getElementById('ctl');ctl.innerHTML=['الترتيب','المسار','آخر نتيجة','الخريطة'].map((n,i)=>`<button data-i="${i}">${n}</button>`).join('');
- const go=i=>{cur=i;show(st,false,i)};ctl.onclick=e=>{if(e.target.dataset.i!==undefined){go(+e.target.dataset.i);clearInterval(tm)}};go(0);var tm=setInterval(()=>go((cur+1)%4),9000);window.go=go}
+ const go=i=>show(p,true,i);go(3);document.getElementById('pa').onclick=()=>go(3);document.getElementById('pb').onclick=()=>go(0);
+}else{mount(st);fit();addEventListener('resize',fit);const ctl=document.getElementById('ctl');ctl.innerHTML=['الترتيب','المسار','المراكز','آخر نتيجة','الخريطة','☀/🌙'].map((n,i)=>`<button data-i="${i}">${n}</button>`).join('');
+ const go=i=>{cur=i;show(st,false,i)};ctl.onclick=e=>{const i=e.target.dataset.i;if(i==='5'){document.body.dataset.t=document.body.dataset.t==='light'?'':'light';return}if(i!==undefined){go(+i);clearInterval(tm)}};go(0);var tm=setInterval(()=>go((cur+1)%5),9000);window.go=go}
 </script></body></html>
