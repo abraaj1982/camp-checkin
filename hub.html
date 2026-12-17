@@ -69,6 +69,7 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
 .editBox .title{font-weight:700;font-size:15px;margin-bottom:6px}
 .report{margin-top:12px;font-size:14px;line-height:1.8}.report .bad{color:var(--bad)}.report .good{color:var(--ok)}
 .pwrow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}.pwrow input{flex:1 1 220px;min-width:0}.pwrow .pwbtn{min-height:48px}
+.creds{border:1.5px solid var(--field);border-radius:16px;padding:14px;margin-top:10px;background:var(--card)}.creds .ct{font-weight:800;margin-bottom:8px}.creds .cr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--field)}.creds .cr bdi{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700;direction:ltr;unicode-bidi:isolate;user-select:all}.creds .cn{font-size:12.5px;color:var(--muted,#7a6a5f);margin:8px 0}
 .pwbtn{flex:none;border:1px solid var(--field);background:var(--card);color:var(--brand);border-radius:14px;padding:0 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .edHead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .saved{position:sticky;bottom:10px;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--okbg);color:var(--ok);font-weight:600;text-align:center;display:none;box-shadow:var(--shadow)}.saved.show{display:block}.saved.bad{background:var(--badbg);color:var(--bad)}
@@ -437,7 +438,8 @@ function renderTiles() {
 let adminLoaded = false, actTimer = null;
 async function loadAdminData() {
   if (adminLoaded) return; adminLoaded = true;
-  if (can('manage')) { try { await ensureCatalog(); applyPresetToNewForm(); } catch (err) { setMsg(createMsg, '❌ ' + err.message, 'error'); } }
+  if (can('manage') && !catalog) newScreens.innerHTML = '<div class="hint">جارٍ تحميل الصلاحيات…</div>';
+  if (can('manage')) { try { await ensureCatalog(); applyPresetToNewForm(); } catch (err) { catalog = null; applyPresetToNewForm(); } }
   if (can('manage') || can('support')) loadUsersList();
   if (role === 'admin') { try { const d = await api({ action: 'resetPreview' }); if (d.success) showPinState(d.hasPin); } catch (e) {} }
 }
@@ -493,6 +495,23 @@ async function ensureCatalog() {
 }
 
 // Screens cancelled after the planning meeting (finance/budgets) are hidden from the tick-boxes.
+// Line icons (no emoji): eye, eye with a slash, refresh.
+const ICON = {
+  eye: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.8.6 5.3 1.5M22 12s-3.6 7-10 7c-2 0-3.8-.6-5.3-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>'
+};
+const escH = v => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pwLabel = (icon, text) => '<span style="display:inline-flex;align-items:center;gap:6px">' + ICON[icon] + text + '</span>';
+// The login details after creating an account or changing a password: one clear card, left-to-right values (the @ and the digits keep their place), with a copy button.
+function credsCard(title, username, password) {
+  const box = document.createElement('div'); box.className = 'creds';
+  const row = (lab, val) => '<div class="cr"><span>' + lab + '</span><bdi dir="ltr">' + escH(val) + '</bdi></div>';
+  box.innerHTML = '<div class="ct">' + escH(title) + '</div>' + (username ? row('اسم الدخول', username) : '') + row('كلمة المرور', password) + '<div class="cn">لن تظهر كلمة المرور مرة أخرى. انسخها الآن أو صوّر الشاشة.</div>';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn secondary'; b.textContent = 'نسخ البيانات';
+  b.addEventListener('click', async () => { const txt = (username ? 'اسم الدخول: ' + username + '\n' : '') + 'كلمة المرور: ' + password; try { await navigator.clipboard.writeText(txt); b.textContent = 'تم النسخ'; } catch (e) { b.textContent = 'تعذّر النسخ، صوّر الشاشة'; } });
+  box.appendChild(b); return box;
+}
 const BUS_ROLES = ['supervisor', 'general_supervisor'];            // only these work on buses
 const ACT_ROLES = ['activity_supervisor', 'activity_head'];       // activity staff: choose their committee
 const ACT_COMMS = ['C07', 'C08', 'C09', 'C10'];                   // religious/cultural 7-9, sports 7-9, 10-11, general religious
@@ -513,8 +532,23 @@ const roleSelect = document.getElementById('newRole');
 const newScreens = document.getElementById('newScreens');
 const newPowers = document.getElementById('newPowers');
 
+// The permission lists are never left blank: while loading we say so, a failed load is retried twice by itself, and the reason plus a retry button are shown inside the list.
+let catLoading = false;
+async function loadCatalogForForm() {
+  if (catLoading) return; catLoading = true;
+  newScreens.innerHTML = '<div class="hint">جارٍ تحميل الصلاحيات…</div>'; newPowers.innerHTML = '';
+  let err = null;
+  for (let i = 0; i < 3 && !catalog; i++) { try { await ensureCatalog(); } catch (e) { err = e; await new Promise(r => setTimeout(r, 2000 * (i + 1))); } }
+  catLoading = false;
+  if (catalog) { applyPresetToNewForm(); return; }
+  newScreens.innerHTML = '<div class="hint" style="color:var(--bad)">❌ تعذّر تحميل الصلاحيات: ' + escH((err && err.message) || 'خطأ في الاتصال') + '</div>';
+  const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'btn secondary'; rb.textContent = 'إعادة المحاولة'; rb.addEventListener('click', loadCatalogForForm); newScreens.appendChild(rb);
+}
 function applyPresetToNewForm() {
-  if (!catalog) return;
+  { const isBus0 = BUS_ROLES.indexOf(roleSelect.value) !== -1, isAct0 = ACT_ROLES.indexOf(roleSelect.value) !== -1;   // these two follow the account type even before the lists arrive
+    document.getElementById('newBusBox').style.display = isBus0 ? '' : 'none'; if (!isBus0) document.getElementById('newAssignedBus').value = '';
+    document.getElementById('newCommBox').style.display = isAct0 ? '' : 'none'; }
+  if (!catalog) { loadCatalogForForm(); return; }
   const preset = ROLE_PRESETS[roleSelect.value] || [];
   renderTicks(newScreens, screenItems(), preset);
   renderTicks(newPowers, powerItems(), preset);
@@ -550,7 +584,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const data = await api(payload);
     if (data.success) {
-      setMsg(createMsg, 'تم إنشاء الحساب. سلّم المستخدم: اسم الدخول «' + payload.username + '» وكلمة المرور «' + payload.password + '». (لن تظهر كلمة المرور مرة أخرى)', 'ok');
+      setMsg(createMsg, '✓ تم إنشاء الحساب', 'ok'); createMsg.appendChild(credsCard('بيانات الدخول (سلّمها للمستخدم)', payload.username, payload.password));
       form.reset();
       applyPresetToNewForm();
     } else {
@@ -604,9 +638,9 @@ async function printUsers() {
   try { await ensureCatalog(); } catch (e) { /* the names fall back to the screen names */ }
   const names = u => u.role === 'admin' ? ['كل الصلاحيات'] : (u.permissions || []).map(k => SCREEN_NAMES[k] || (catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k);
   const st = u => !u.active ? 'معطَّل' : (u.locked ? 'مقفول' : 'نشط');
-  const rows = (usersCache || []).map((u, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(u.fullName) + '</td><td dir="ltr" style="text-align:start">' + esc(u.username) + '</td><td>' + esc(roleLabels[u.role] || u.role) + '</td><td>' + esc(u.assignedBus || '—') + '</td><td>' + st(u) + '</td><td>' + (names(u).map(esc).join('، ') || 'بلا صلاحيات') + '</td></tr>').join('');
+  const rows = (usersCache || []).map((u, i) => '<tr><td>' + (i + 1) + '</td><td>' + escH(u.fullName) + '</td><td dir="ltr" style="text-align:start">' + escH(u.username) + '</td><td>' + escH(roleLabels[u.role] || u.role) + '</td><td>' + escH(u.assignedBus || '—') + '</td><td>' + st(u) + '</td><td>' + (names(u).map(esc).join('، ') || 'بلا صلاحيات') + '</td></tr>').join('');
   const when = new Date().toLocaleString('ar-u-nu-latn', { dateStyle: 'long', timeStyle: 'short' });
-  document.getElementById('userPrint').innerHTML = '<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">' + esc((document.getElementById('campT') || {}).textContent || '') + '</div><h2>قائمة المستخدمين وصلاحياتهم</h2></div><div class="w">' + esc(when) + '<br>طُبعت بواسطة: ' + esc(fullName) + '</div></div>'
+  document.getElementById('userPrint').innerHTML = '<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">' + escH((document.getElementById('campT') || {}).textContent || '') + '</div><h2>قائمة المستخدمين وصلاحياتهم</h2></div><div class="w">' + escH(when) + '<br>طُبعت بواسطة: ' + escH(fullName) + '</div></div>'
     + '<table><thead><tr><th>#</th><th>الاسم</th><th>اسم الدخول</th><th>الدور</th><th>الباص</th><th>الحالة</th><th>الصلاحيات</th></tr></thead><tbody>' + rows + '</tbody></table>'
     + '<div class="nt">عدد المستخدمين: ' + (usersCache || []).length + ' · لا تحتوي هذه الورقة على كلمات المرور (لا يمكن استرجاعها). احفظها في مكان آمن.</div><div class="ft"></div>';
   document.body.classList.add('printUsers');
@@ -623,8 +657,8 @@ async function printCards() {
   if (!list.length) { alert('لا توجد حسابات نشطة'); return; }
   const url = location.href.replace(/[^\/]*$/, '') + 'login.html';
   const camp = (document.getElementById('campT') || {}).textContent || '';
-  document.getElementById('userPrint').innerHTML = '<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">' + esc(camp) + '</div><h2>بطاقات الكوادر: الدخول إلى تطبيق المخيم</h2></div></div><div class="cards">'
-    + list.map((u, i) => '<div class="sc"><div class="t"><div class="q" id="scq' + i + '"></div><div><div class="nm">' + esc(u.fullName) + '</div><div>اسم الدخول: <span class="u">' + esc(u.username) + '</span></div>' + (u.assignedBus ? '<div>الباص: <b>' + esc(u.assignedBus) + '</b></div>' : '') + '</div></div>'
+  document.getElementById('userPrint').innerHTML = '<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">' + escH(camp) + '</div><h2>بطاقات الكوادر: الدخول إلى تطبيق المخيم</h2></div></div><div class="cards">'
+    + list.map((u, i) => '<div class="sc"><div class="t"><div class="q" id="scq' + i + '"></div><div><div class="nm">' + escH(u.fullName) + '</div><div>اسم الدخول: <span class="u">' + escH(u.username) + '</span></div>' + (u.assignedBus ? '<div>الباص: <b>' + escH(u.assignedBus) + '</b></div>' : '') + '</div></div>'
       + '<ol><li>امسح الرمز بكاميرا الجوال (الآيفون: افتحه في Safari).</li><li>ثبّت التطبيق: زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية» (أندرويد: «تثبيت»).</li><li>افتحه من الأيقونة، ادخل، ثم فعّل <b>الوجه</b> و<b>التنبيهات</b>.</li></ol>'
       + '<div class="pw">كلمة المرور: تُسلَّم لك يدًا بيد. بعد تفعيل الوجه لن تحتاجها غالبًا.</div></div>').join('') + '</div><div class="ft"></div>';
   list.forEach((u, i) => { try { new QRCode(document.getElementById('scq' + i), { text: url, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { /* no QR library: the steps still print */ } });
@@ -649,9 +683,9 @@ async function loadActivity() {
     ['online', 'recent', 'idle', 'never'].forEach(k => {
       const list = d.users.filter(u => u.status === k && (!q || (u.name + ' ' + u.username).toLowerCase().indexOf(q.toLowerCase()) !== -1)); if (!list.length) return;
       h += '<div style="margin-top:10px;font-weight:800;color:' + G[k][1] + '">' + G[k][0] + ' (' + list.length + ')</div>' + list.map(u =>
-        '<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(u.name) + (u.bus ? ' <span style="font-weight:500;color:var(--muted)">· باص ' + esc(u.bus) + '</span>' : '') + '</b><span style="color:var(--muted);font-size:12.5px">' + (u.status === 'never' ? '' : ago(u.ageMin)) + '</span></div>'
-        + (u.status === 'never' ? (u.phone ? '<a href="tel:' + esc(u.phone) + '" style="font-size:13px">📞 اتصل به</a>' : '<span style="font-size:13px;color:var(--muted)">لا يوجد رقم</span>')
-          : '<div style="font-size:13px;color:var(--muted)">' + (u.lastAction ? esc(u.lastAction) + ' · ' + ago(Math.max(0, Math.round((Date.now() - new Date(u.lastActionAt).getTime()) / 60000))) : 'لا عمليات بعد') + ' · عمليات اليوم: <b style="color:var(--ink)">' + u.today + '</b></div>') + '</div>').join('');
+        '<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + escH(u.name) + (u.bus ? ' <span style="font-weight:500;color:var(--muted)">· باص ' + escH(u.bus) + '</span>' : '') + '</b><span style="color:var(--muted);font-size:12.5px">' + (u.status === 'never' ? '' : ago(u.ageMin)) + '</span></div>'
+        + (u.status === 'never' ? (u.phone ? '<a href="tel:' + escH(u.phone) + '" style="font-size:13px">📞 اتصل به</a>' : '<span style="font-size:13px;color:var(--muted)">لا يوجد رقم</span>')
+          : '<div style="font-size:13px;color:var(--muted)">' + (u.lastAction ? escH(u.lastAction) + ' · ' + ago(Math.max(0, Math.round((Date.now() - new Date(u.lastActionAt).getTime()) / 60000))) : 'لا عمليات بعد') + ' · عمليات اليوم: <b style="color:var(--ink)">' + u.today + '</b></div>') + '</div>').join('');
     });
     b.innerHTML = h;
     document.getElementById('actSearch').hidden = false;
@@ -677,10 +711,10 @@ document.getElementById('readyBtn').addEventListener('click', async () => {
     const okc = (c, t) => '<div style="padding:6px 0;border-bottom:1px solid var(--line)">' + (c ? '✅' : '⚠️') + ' ' + t + '</div>';
     const pct = (a, n) => n ? Math.round(a * 100 / n) + '%' : '—';
     const noSup = d.buses.filter(x => !x.supervisors.length);
-    const who = l => l.slice(0, 40).map(p => '<span style="display:inline-block;background:var(--soft,#F3E7CF);border-radius:999px;padding:1px 9px;margin:2px;font-size:12.5px">' + esc(p.name) + (p.bus ? ' · باص ' + esc(p.bus) : '') + (p.phone ? ' · <a href="tel:' + esc(p.phone) + '">📞</a>' : '') + '</span>').join('') + (l.length > 40 ? ' …' : '');
+    const who = l => l.slice(0, 40).map(p => '<span style="display:inline-block;background:var(--soft,#F3E7CF);border-radius:999px;padding:1px 9px;margin:2px;font-size:12.5px">' + escH(p.name) + (p.bus ? ' · باص ' + escH(p.bus) : '') + (p.phone ? ' · <a href="tel:' + escH(p.phone) + '">📞</a>' : '') + '</span>').join('') + (l.length > 40 ? ' …' : '');
     const s = d.staff, close = new Date(d.close.at);
     b.innerHTML =
-      okc(!noSup.length, 'الباصات: ' + d.buses.length + (noSup.length ? ' · <b>بلا مشرف: ' + noSup.map(x => esc(x.bus)).join('، ') + '</b>' : ' · لكل باص مشرف'))
+      okc(!noSup.length, 'الباصات: ' + d.buses.length + (noSup.length ? ' · <b>بلا مشرف: ' + noSup.map(x => escH(x.bus)).join('، ') + '</b>' : ' · لكل باص مشرف'))
       + okc(s.signedIn === s.total, 'دخلوا مرة على الأقل: <b>' + s.signedIn + ' من ' + s.total + '</b> (' + pct(s.signedIn, s.total) + ')' + (d.neverIn.length ? '<div style="margin-top:4px">لم يدخلوا بعد: ' + who(d.neverIn) + '</div>' : ''))
       + okc(s.push === s.total, 'فعّلوا التنبيهات (الشاشة مقفلة): <b>' + s.push + ' من ' + s.total + '</b> (' + pct(s.push, s.total) + ')' + (d.noPush.length ? '<div style="margin-top:4px">دخلوا ولم يفعّلوا التنبيهات: ' + who(d.noPush) + '</div>' : ''))
       + okc(s.face > 0, 'فعّلوا الدخول بالوجه: <b>' + s.face + ' من ' + s.total + '</b> (اختياري)')
@@ -781,13 +815,14 @@ async function loadUsersList() {
 function passwordField(id, withGenerate) {
   const wrap = document.createElement('div'); wrap.className = 'pwrow';
   const inp = document.createElement('input'); inp.type = 'password'; inp.autocomplete = 'new-password'; if (id) inp.id = id;
-  inp.placeholder = '8 أحرف على الأقل';
-  const show = document.createElement('button'); show.type = 'button'; show.className = 'pwbtn'; show.textContent = '👁 إظهار';
-  show.addEventListener('click', () => { inp.type = inp.type === 'password' ? 'text' : 'password'; show.textContent = inp.type === 'password' ? '👁 إظهار' : '🙈 إخفاء'; });
+  inp.placeholder = '8 أحرف على الأقل'; inp.dir = 'ltr'; inp.style.textAlign = 'left'; inp.spellcheck = false; inp.autocapitalize = 'none';
+  const show = document.createElement('button'); show.type = 'button'; show.className = 'pwbtn'; show.innerHTML = pwLabel('eye', 'إظهار');
+  const sync = () => { show.innerHTML = inp.type === 'password' ? pwLabel('eye', 'إظهار') : pwLabel('eyeOff', 'إخفاء'); };
+  show.addEventListener('click', () => { inp.type = inp.type === 'password' ? 'text' : 'password'; sync(); });
   wrap.appendChild(inp); wrap.appendChild(show);
   if (withGenerate) {
-    const gen = document.createElement('button'); gen.type = 'button'; gen.className = 'pwbtn'; gen.textContent = '🎲 توليد';
-    gen.addEventListener('click', () => { inp.value = makePassword(); inp.type = 'text'; show.textContent = '🙈 إخفاء'; inp.dispatchEvent(new Event('input')); });
+    const gen = document.createElement('button'); gen.type = 'button'; gen.className = 'pwbtn'; gen.innerHTML = pwLabel('refresh', 'توليد');
+    gen.addEventListener('click', () => { inp.value = makePassword(); inp.type = 'text'; sync(); inp.dispatchEvent(new Event('input')); });
     wrap.appendChild(gen);
   }
   return { wrap: wrap, input: inp };
@@ -832,7 +867,7 @@ async function openEditor(u, passwordOnly) {
     pBtn.disabled = true;
     try {
       const d = await api({ action: 'resetPassword', targetUsername: u.username, newPassword: v });
-      if (d.success) { flash('✓ تغيّرت كلمة المرور. سلّمها للمستخدم: ' + v); pf.input.value = ''; loadPwRequests(); }
+      if (d.success) { flash('✓ تغيّرت كلمة المرور'); const old = pwSection.querySelector('.creds'); if (old) old.remove(); pwSection.appendChild(credsCard('كلمة المرور الجديدة', u.username, v)); pf.input.value = ''; loadPwRequests(); }
       else flash('❌ ' + (d.error || 'فشلت العملية'), true);
     } catch (e) { flash('تعذّر الاتصال بالخادم', true); }
     pBtn.disabled = false;
