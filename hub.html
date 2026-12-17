@@ -49,8 +49,6 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
 .pchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.pchip{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--soft);color:var(--ink);font-size:12px;font-weight:600;border:1px solid var(--line)}.pchip.all{background:var(--brand);color:var(--btnink);border-color:var(--brand)}.pchip.bus{background:var(--gold);color:#372A25;border-color:var(--gold)}.pchip.none{opacity:.6}
 #usersListCard td.stt,#usersListCard td.act{flex:none}
 .ulHead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.ulHead input{flex:1 1 180px;min-width:0}.ulHead .btn{margin:0;width:auto;padding:0 16px;flex:none}
-details.adv{border:1px solid var(--line);border-radius:14px;padding:4px 12px 12px;margin-top:14px;background:var(--card)}
-details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5px}
 .qa{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
 .badge-active{background:var(--okbg);color:var(--ok)}.badge-locked{background:var(--badbg);color:var(--bad)}.badge-disabled{background:var(--bar);color:var(--muted)}
@@ -65,6 +63,35 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
 .ticks.power .tick.on{border-color:#C98A1E;background:var(--warnbg)}
 .preset{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 14px;min-height:42px;font-size:13.5px;cursor:pointer;font-family:inherit}
 .preset:hover{border-color:var(--brand)}
+/* permission editor: a live summary, ready roles, then sections of switches (one row = one permission, with what it opens) */
+.pe{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.pe-sum{position:sticky;top:0;z-index:4;background:var(--brand);color:var(--btnink);border-radius:16px;padding:12px 14px}
+.pe-sum b{font-size:15.5px}
+.pe-sum .pe-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pe-sum .pe-chips span{background:rgba(255,255,255,.16);border-radius:999px;padding:2px 10px;font-size:12.5px}
+.pe-sum .pe-warn{margin-top:8px;font-size:13px;line-height:1.6}
+.pe-sum .pe-undo{margin-top:8px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+.pe-roles{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 10px}
+.pe-roles .lbl{width:100%;font-size:13px;color:var(--muted)}
+.pe-roles button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;min-height:38px;cursor:pointer}
+.pe-roles button:hover{border-color:var(--brand)}
+.pe-sec{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:6px 14px}
+.pe-sec>h4,.pe-sec>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:8px 0;font-size:15px;font-weight:700}
+.pe-sec>summary{cursor:pointer}
+.pe-sec .pe-n{font-size:12.5px;font-weight:500;color:var(--muted)}
+.pe-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.pe-row .tx{flex:1;min-width:0}
+.pe-row .tx b{display:block;font-size:14.5px}
+.pe-row .tx small{display:block;color:var(--muted);font-size:12.5px;line-height:1.5}
+.pe-tag{display:inline-block;font-size:11px;font-weight:600;border-radius:6px;padding:0 6px;margin-inline-start:6px;background:var(--warnbg);color:var(--warn);vertical-align:middle}
+.pe-sw{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;border-radius:999px;background:var(--bar);border:1px solid var(--line);position:relative;cursor:pointer;margin:0;transition:background .15s}
+.pe-sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:inset-inline-start .15s}
+.pe-sw:checked{background:var(--ok);border-color:var(--ok)}
+.pe-sw:checked::after{background:#fff;inset-inline-start:23px}
+.pe-sw:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.pe-extra{border-top:1px dashed var(--line);padding:10px 0 6px}
+.pe-extra>label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+@media (prefers-reduced-motion:reduce){.pe-sw,.pe-sw::after{transition:none}}
 .editBox{border:2px solid var(--brand);border-radius:18px;padding:16px;margin-top:14px;background:var(--note)}
 .editBox .title{font-weight:700;font-size:15px;margin-bottom:6px}
 .report{margin-top:12px;font-size:14px;line-height:1.8}.report .bad{color:var(--bad)}.report .good{color:var(--ok)}
@@ -165,21 +192,7 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
           <option value="admin">أدمن (السكرتارية) — كل الصلاحيات</option>
         </select>
 
-        <div id="newBusBox">
-          <label class="field">رقم الباص المخصَّص (اختياري، لمن يسجّل حضور باص محدد)</label>
-          <select id="newAssignedBus"><option value="">بلا باص</option></select>
-        </div>
-        <div id="newCommBox" style="display:none">
-          <label class="field">لجنة الأنشطة (تحدّد أي أنشطة يراها. اتركها فارغة ليرى كل الأنشطة)</label>
-          <div class="ticks" id="newComm"></div>
-        </div>
-
-        <div id="newTicksArea">
-          <h3>الشاشات (ضع علامة صح على ما يحتاجه)</h3>
-          <div class="ticks" id="newScreens"></div>
-          <h3>صلاحيات خاصة</h3>
-          <div class="ticks power" id="newPowers"></div>
-        </div>
+        <div id="newTicksArea"><div id="newScreens"></div></div>
 
         <button type="submit" class="btn" id="createBtn">إنشاء الحساب</button>
       </form>
@@ -463,25 +476,9 @@ document.getElementById('backBtn').addEventListener('click', () => { location.ha
 
 // Renders a list of {key,label} as tick boxes into `container`; returns nothing.
 // `selected` is an array of keys that start ticked.
-// Permissions are shown in sections (order below); an unknown new permission falls in «أخرى». Old overlapping ones are tagged «قديمة».
-const PERM_SECTIONS = [
-  ['الباصات', ['checkin', 'allbuses', 'undo']],
-  ['الاستقبال', ['counter', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts']],
-  ['الأنشطة', ['actenter', 'actpublish', 'display']],
-  ['الطبي والتغذية', ['medical', 'nutrition']],
-  ['الخروج والبوابة', ['custody', 'gate']],
-  ['الإدارة والتقارير', ['dashboard', 'reports', 'print', 'readiness', 'activity', 'users', 'manage', 'support', 'override', 'callsin', 'team']],
-  ['قديمة (تتداخل مع الأنشطة)', ['results', 'verify', 'announce']]
-];
-const PERM_LEGACY = { results: 'اللجنة الإعلامية (إدخال النتائج) — قديمة', verify: 'التحقق من النتائج — قديمة', announce: 'نشر الإعلانات — قديمة' };
-function permSection(k) { const i = PERM_SECTIONS.findIndex(x => x[1].indexOf(k) !== -1); return i === -1 ? PERM_SECTIONS.length : i; }
 function renderTicks(container, items, selected) {
   container.innerHTML = '';
-  const grouped = items.length && items.every(it => it.key && (catalog && catalog.permissions.some(p => p.key === it.key)));
-  if (grouped) items = items.slice().sort((a, b) => permSection(a.key) - permSection(b.key));
-  let lastSec = -1;
   items.forEach(item => {
-    if (grouped) { const sec = permSection(item.key); if (sec !== lastSec) { lastSec = sec; const h = document.createElement('div'); h.className = 'hint'; h.style.cssText = 'grid-column:1/-1;font-weight:700;margin-top:6px'; h.textContent = sec < PERM_SECTIONS.length ? PERM_SECTIONS[sec][0] : 'أخرى'; container.appendChild(h); } if (PERM_LEGACY[item.key]) item = { key: item.key, label: PERM_LEGACY[item.key] }; }
     const lab = document.createElement('label');
     lab.className = 'tick' + (selected.indexOf(item.key) !== -1 ? ' on' : '');
     const cb = document.createElement('input');
@@ -494,6 +491,133 @@ function renderTicks(container, items, selected) {
     lab.appendChild(cb); lab.appendChild(span);
     container.appendChild(lab);
   });
+}
+
+// ================= Permissions: one place that names and orders every permission =================
+// [section, name, what it opens, sensitive]. A permission the server adds later and is not listed here still shows, in «أخرى».
+const PERM_META = {
+  checkin: ['bus', 'تسجيل الحضور', 'مشرف الباص: يسجّل صعود ونزول طلاب باصه'],
+  allbuses: ['bus', 'كل الباصات', 'يسجّل الحضور لأي باص، لا لباصه فقط', 1],
+  undo: ['bus', 'التراجع عن الصعود', 'يلغي تسجيل صعود أي طالب في أي وقت (المشرف العام)', 1],
+  override: ['bus', 'تجاوز التحقق عند باب الباص', 'يُصعد طالباً لم يمرّ على الاستلام أو من باص آخر', 1],
+  counter: ['arrive', 'نقطة الاستلام', 'تصوير الطالب، استلام الهاتف، تسليم جواز المخيم'],
+  reception: ['arrive', 'الوصول المباشر', 'طلاب وصلوا مع ولي أمرهم أو متأخرين بدون الباص'],
+  addstudent: ['arrive', 'طالب جديد', 'إضافة طالب غير موجود في الكشف', 1],
+  stages: ['arrive', 'جدول الوصول والمغادرة', 'بدء وإنهاء مراحل الوصول والرحلة والمغادرة'],
+  actenter: ['act', 'مشرف الأنشطة', 'إدخال نتائج الأنشطة وإرسالها للرئيس'],
+  actpublish: ['act', 'رئيس الأنشطة', 'مراجعة النتائج واعتمادها ونشرها على شاشة العرض'],
+  display: ['media', 'شاشة العرض التفاعلية', 'تظهر له الشاشة الكبيرة فقط، بلا نشر'],
+  announce: ['media', 'اللجنة الإعلامية: الإعلانات والبرنامج', 'نشر الإعلانات وبرنامج اليوم على شاشة العرض'],
+  medical: ['health', 'الصفحة الطبية', 'الحالات الطبية والعلاج والحساسية'],
+  nutrition: ['health', 'لجنة التغذية', 'أعداد الوجبات والحساسية الغذائية'],
+  custody: ['exit', 'استئذان الخروج', 'اعتماد خروج الطالب مع ولي أمره'],
+  gate: ['exit', 'البوابة (الكشافة)', 'تأكيد خروج من اعتمدت السكرتارية خروجه'],
+  shirts: ['serv', 'توزيع القمصان', 'تسليم القمصان ومتابعة المخزون'],
+  lostfound: ['serv', 'المفقودات', 'تصوير الغرض وعرضه على الشاشة وتسليمه'],
+  print: ['serv', 'الطباعة', 'الأساور والتاجات والكشوف'],
+  dashboard: ['follow', 'لوحة المعلومات', 'متابعة الباصات والحضور مباشرة (لقائد المخيم)'],
+  reports: ['follow', 'التقارير', 'استخراج الكشوف وطباعتها'],
+  readiness: ['follow', 'جاهزية المخيم', 'من دخل، ومن فعّل التنبيهات والوجه، والباصات بلا مشرف'],
+  activity: ['follow', 'متابعة الكوادر', 'من متصل الآن وآخر عملياته (بلا بيانات طلاب)'],
+  callsin: ['follow', 'استقبال النداءات', 'يستقبل نداءات المشرفين بصوت وتنبيه'],
+  manage: ['admin', 'إدارة المستخدمين', 'إنشاء الحسابات وتعديل كل الصلاحيات', 1],
+  support: ['admin', 'الدعم الفني', 'تغيير كلمات المرور وفك القفل', 1],
+  results: ['old', 'إدخال النتائج (النظام القديم)', 'استُبدل بالأنشطة. يفتح شاشة اللجنة الإعلامية القديمة'],
+  verify: ['old', 'التحقق من النتائج (النظام القديم)', 'استُبدل برئيس الأنشطة']
+};
+const PERM_SECS = [['bus', 'الباصات'], ['arrive', 'الاستقبال والوصول'], ['act', 'الأنشطة'], ['media', 'الإعلام وشاشة العرض'], ['health', 'الطبي والتغذية'], ['exit', 'الخروج والبوابة'], ['serv', 'الخدمات'], ['follow', 'المتابعة والتقارير'], ['admin', 'الإدارة (حساسة)'], ['other', 'أخرى'], ['old', 'صلاحيات قديمة']];
+// No screen and no server check any more: never shown, never counted.
+const PERM_DEAD = ['committee', 'finance', 'approve', 'budget', 'team', 'users'];
+function permName(k) { return PERM_META[k] ? PERM_META[k][1] : (SCREEN_NAMES[k] || ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k).split(':')[0].split('(')[0].trim()); }
+// Ready roles shown as buttons inside the editor (the account type list stays for new accounts).
+const PE_ROLES = ['supervisor', 'general_supervisor', 'camp_leader', 'activity_supervisor', 'activity_head', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
+
+// The editor. o = { selected, committees, bus, ids: {bus, busBox, comm, commBox}, onChange(text) }.
+// Returns { el, perms(), committees(), bus(), setPerms(list, text) }. Every row is a real checkbox (role=switch), so keyboard and screen readers work.
+function permEditor(o) {
+  const on = new Set((o.selected || []).filter(k => PERM_DEAD.indexOf(k) === -1));
+  const kept = (o.selected || []).filter(k => PERM_DEAD.indexOf(k) !== -1);   // never removed behind the admin's back
+  const keys = (catalog ? catalog.permissions.map(p => p.key) : Object.keys(PERM_META)).filter(k => PERM_DEAD.indexOf(k) === -1);
+  on.forEach(k => { if (keys.indexOf(k) === -1) keys.push(k); });
+  const secOf = k => PERM_META[k] ? PERM_META[k][0] : 'other';
+  const metaOrder = Object.keys(PERM_META), secIdx = k => PERM_SECS.findIndex(x => x[0] === secOf(k));
+  keys.sort((a, b) => secIdx(a) - secIdx(b) || ((metaOrder.indexOf(a) + 1 || 999) - (metaOrder.indexOf(b) + 1 || 999)));
+  const root = document.createElement('div'); root.className = 'pe';
+  const sum = document.createElement('div'); sum.className = 'pe-sum'; sum.setAttribute('aria-live', 'polite'); root.appendChild(sum);
+  let undoList = null;
+
+  // ready roles: folded by default (13 buttons would push the permissions down); applying one can be undone
+  const rolesD = document.createElement('details'); rolesD.className = 'pe-sec'; const rs = document.createElement('summary'); rs.textContent = 'تطبيق دور جاهز ▾'; rolesD.appendChild(rs);
+  const roles = document.createElement('div'); roles.className = 'pe-roles'; rolesD.appendChild(roles);
+  const rl = document.createElement('div'); rl.className = 'lbl'; rl.textContent = 'يستبدل الصلاحيات الحالية بصلاحيات الدور، ويمكنك التراجع:'; roles.appendChild(rl);
+  PE_ROLES.forEach(r => { const b = document.createElement('button'); b.type = 'button'; b.textContent = roleLabels[r] || r;
+    b.addEventListener('click', () => { undoList = Array.from(on); rolesD.open = false; setPerms(ROLE_PRESETS[r] || [], 'طُبّق دور «' + (roleLabels[r] || r) + '»', true); }); roles.appendChild(b); });
+  root.appendChild(rolesD);
+
+  const boxes = {}, counts = {};
+  PERM_SECS.forEach(([id, name]) => {
+    const ks = keys.filter(k => secOf(k) === id); if (!ks.length) return;
+    const old = id === 'old';
+    const sec = document.createElement(old ? 'details' : 'section'); sec.className = 'pe-sec';
+    const h = document.createElement(old ? 'summary' : 'h4'); const hn = document.createElement('span'); hn.textContent = name; const hc = document.createElement('span'); hc.className = 'pe-n';
+    h.appendChild(hn); h.appendChild(hc); sec.appendChild(h); counts[id] = hc;
+    if (old) { const note = document.createElement('small'); note.className = 'hint'; note.textContent = 'لا تمنحها لحساب جديد. الأفضل إطفاؤها عند من يملكها.'; sec.appendChild(note); if (ks.some(k => on.has(k))) sec.open = true; }
+    ks.forEach(k => {
+      const row = document.createElement('label'); row.className = 'pe-row';
+      const tx = document.createElement('span'); tx.className = 'tx'; const b = document.createElement('b'); b.textContent = permName(k);
+      if (PERM_META[k] && PERM_META[k][3]) { const t = document.createElement('span'); t.className = 'pe-tag'; t.textContent = 'حساسة'; b.appendChild(t); }
+      tx.appendChild(b);
+      const d = PERM_META[k] ? PERM_META[k][2] : ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || '');
+      if (d) { const sm = document.createElement('small'); sm.textContent = d; tx.appendChild(sm); }
+      const sw = document.createElement('input'); sw.type = 'checkbox'; sw.className = 'pe-sw'; sw.setAttribute('role', 'switch'); sw.value = k; sw.checked = on.has(k);
+      sw.addEventListener('change', () => { if (sw.checked) on.add(k); else on.delete(k); undoList = null; paint(); if (o.onChange) o.onChange((sw.checked ? 'أُضيفت «' : 'أُزيلت «') + permName(k) + '»'); });
+      row.appendChild(tx); row.appendChild(sw); sec.appendChild(row);
+    });
+    boxes[id] = sec; root.appendChild(sec);
+  });
+
+  // bus number: inside «الباصات», shown while «تسجيل الحضور» is on (or a bus is already saved)
+  const busBox = document.createElement('div'); busBox.className = 'pe-extra'; if (o.ids && o.ids.busBox) busBox.id = o.ids.busBox;
+  const bl = document.createElement('label'); bl.textContent = 'رقم الباص'; const busSel = document.createElement('select'); if (o.ids && o.ids.bus) busSel.id = o.ids.bus;
+  bl.htmlFor = busSel.id || ''; busBox.appendChild(bl); busBox.appendChild(busSel); fillBusSelect(busSel, o.bus || '');
+  busSel.addEventListener('change', () => { paint(); if (o.onChange) o.onChange('حُفظ رقم الباص'); });
+  (boxes.bus || root).appendChild(busBox);
+  // activity committee: inside «الأنشطة», shown while one of the two activity permissions is on
+  const commBox = document.createElement('div'); commBox.className = 'pe-extra'; if (o.ids && o.ids.commBox) commBox.id = o.ids.commBox;
+  const cl = document.createElement('label'); cl.textContent = 'لجنة الأنشطة (فارغة = يرى كل الأنشطة)'; const comm = document.createElement('div'); comm.className = 'ticks'; if (o.ids && o.ids.comm) comm.id = o.ids.comm;
+  commBox.appendChild(cl); commBox.appendChild(comm); renderTicks(comm, catalog ? actCommItems() : [], (o.committees || []).filter(c => ACT_COMMS.indexOf(c) !== -1));
+  comm.addEventListener('change', e => { if (e.target.type === 'checkbox' && o.onChange) o.onChange('حُفظت لجنة الأنشطة'); });
+  (boxes.act || root).appendChild(commBox);
+
+  function paint() {
+    const list = keys.filter(k => on.has(k));
+    sum.innerHTML = ''; const t = document.createElement('b'); t.textContent = list.length ? 'سيرى ' + list.length + (list.length === 1 ? ' شاشة / صلاحية' : ' شاشات / صلاحيات') : 'لن يرى أي شاشة بعد'; sum.appendChild(t);
+    if (list.length) { const c = document.createElement('div'); c.className = 'pe-chips'; list.forEach(k => { const x = document.createElement('span'); x.textContent = permName(k); c.appendChild(x); }); sum.appendChild(c); }
+    const warn = [];
+    if (on.has('checkin') && !on.has('allbuses') && !busSel.value) warn.push('⚠ «تسجيل الحضور» مفعّلة بلا رقم باص: اختر الباص من قسم الباصات.');
+    if (on.has('results') || on.has('verify')) warn.push('⚠ صلاحية من النظام القديم مفعّلة (تُظهر «اللجنة الإعلامية» القديمة). أطفئها إن لم يكن يحتاجها.');
+    const sens = list.filter(k => PERM_META[k] && PERM_META[k][3]).length; if (sens) warn.push('🔒 ' + sens + ' صلاحية حساسة: امنحها لأقل عدد ممكن.');
+    warn.forEach(w => { const d = document.createElement('div'); d.className = 'pe-warn'; d.textContent = w; sum.appendChild(d); });
+    if (undoList) { const u = document.createElement('button'); u.type = 'button'; u.className = 'pe-undo'; u.textContent = 'تراجع عن تطبيق الدور';
+      u.addEventListener('click', () => { const back = undoList; undoList = null; setPerms(back, 'أُعيدت الصلاحيات السابقة', false); }); sum.appendChild(u); }
+    PERM_SECS.forEach(([id]) => { if (counts[id]) { const n = keys.filter(k => secOf(k) === id && on.has(k)).length; counts[id].textContent = n ? n + ' مفعّلة' : ''; } });
+    busBox.hidden = !(on.has('checkin') || busSel.value);
+    commBox.hidden = !(on.has('actenter') || on.has('actpublish'));
+  }
+  function setPerms(list, text, keepUndo) {
+    on.clear(); (list || []).forEach(k => { if (PERM_DEAD.indexOf(k) === -1) { on.add(k); if (keys.indexOf(k) === -1) keys.push(k); } });
+    root.querySelectorAll('input.pe-sw').forEach(i => { i.checked = on.has(i.value); });
+    if (!keepUndo) undoList = null; paint(); if (o.onChange && text) o.onChange(text);
+  }
+  paint();
+  return {
+    el: root,
+    perms: () => keys.filter(k => on.has(k)).concat(kept),
+    committees: () => commBox.hidden ? [] : ticked(comm),
+    bus: () => busBox.hidden ? '' : busSel.value.trim(),
+    busSelect: busSel,
+    setPerms: setPerms
+  };
 }
 
 function ticked(container) {
@@ -532,10 +656,7 @@ const BUS_ROLES = ['supervisor', 'general_supervisor'];            // only these
 const ACT_ROLES = ['activity_supervisor', 'activity_head'];       // activity staff: choose their committee
 const ACT_COMMS = ['C07', 'C08', 'C09', 'C10'];                   // religious/cultural 7-9, sports 7-9, 10-11, general religious
 const actCommItems = () => catalog.committees.filter(c => ACT_COMMS.indexOf(c.id) !== -1).map(c => ({ key: c.id, label: c.name }));
-const HIDDEN_PERMS = ['committee', 'finance', 'approve', 'budget'];
-function screenItems() { return catalog.permissions.filter(p => p.group === 'شاشة' && HIDDEN_PERMS.indexOf(p.key) === -1).map(p => ({ key: p.key, label: p.label })); }
-const PERM_LABEL_FIX = { activity: 'متابعة الكوادر: من متصل الآن، وآخر عملية له، وعدد عملياته اليوم (بلا بيانات طلاب)' }; // the name shown in the app (the stored catalogue name may be older)
-function powerItems() { return catalog.permissions.filter(p => p.group !== 'شاشة' && HIDDEN_PERMS.indexOf(p.key) === -1).map(p => ({ key: p.key, label: PERM_LABEL_FIX[p.key] || p.label })); }
+const HIDDEN_PERMS = ['committee', 'finance', 'approve', 'budget', 'team'];
 function committeeItems() { return catalog.committees.map(c => ({ key: c.id, label: c.name })); }
 
 // ---------------- create user ----------------
@@ -546,13 +667,13 @@ const createBtn = document.getElementById('createBtn');
 { const pf = passwordField('newPassword', true); pf.input.required = true; document.getElementById('newPasswordBox').appendChild(pf.wrap); }
 const roleSelect = document.getElementById('newRole');
 const newScreens = document.getElementById('newScreens');
-const newPowers = document.getElementById('newPowers');
+let newEd = null; // the permission editor of the «new account» form
 
 // The permission lists are never left blank: while loading we say so, a failed load is retried twice by itself, and the reason plus a retry button are shown inside the list.
 let catLoading = false;
 async function loadCatalogForForm() {
   if (catLoading) return; catLoading = true;
-  newScreens.innerHTML = '<div class="hint">جارٍ تحميل الصلاحيات…</div>'; newPowers.innerHTML = '';
+  newScreens.innerHTML = '<div class="hint">جارٍ تحميل الصلاحيات…</div>';
   let err = null;
   for (let i = 0; i < 3 && !catalog; i++) { try { await ensureCatalog(); } catch (e) { err = e; await new Promise(r => setTimeout(r, 2000 * (i + 1))); } }
   catLoading = false;
@@ -561,17 +682,11 @@ async function loadCatalogForForm() {
   const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'btn secondary'; rb.textContent = 'إعادة المحاولة'; rb.addEventListener('click', loadCatalogForForm); newScreens.appendChild(rb);
 }
 function applyPresetToNewForm() {
-  { const isBus0 = BUS_ROLES.indexOf(roleSelect.value) !== -1, isAct0 = ACT_ROLES.indexOf(roleSelect.value) !== -1;   // these two follow the account type even before the lists arrive
-    document.getElementById('newBusBox').style.display = isBus0 ? '' : 'none'; if (!isBus0) document.getElementById('newAssignedBus').value = '';
-    document.getElementById('newCommBox').style.display = isAct0 ? '' : 'none'; }
+  if (roleSelect.value === 'admin') { document.getElementById('newTicksArea').style.display = 'none'; return; }
+  document.getElementById('newTicksArea').style.display = 'block';
   if (!catalog) { loadCatalogForForm(); return; }
-  const preset = ROLE_PRESETS[roleSelect.value] || [];
-  renderTicks(newScreens, screenItems(), preset);
-  renderTicks(newPowers, powerItems(), preset);
-  const isAct = ACT_ROLES.indexOf(roleSelect.value) !== -1, isBus = BUS_ROLES.indexOf(roleSelect.value) !== -1;
-  document.getElementById('newBusBox').style.display = isBus ? '' : 'none'; if (!isBus) document.getElementById('newAssignedBus').value = '';
-  document.getElementById('newCommBox').style.display = isAct ? '' : 'none'; renderTicks(document.getElementById('newComm'), actCommItems(), []);
-  document.getElementById('newTicksArea').style.display = roleSelect.value === 'admin' ? 'none' : 'block';
+  newEd = permEditor({ selected: ROLE_PRESETS[roleSelect.value] || [], ids: { bus: 'newAssignedBus', busBox: 'newBusBox', comm: 'newComm', commBox: 'newCommBox' } });
+  newScreens.innerHTML = ''; newScreens.appendChild(newEd.el);
 }
 roleSelect.addEventListener('change', applyPresetToNewForm);
 
@@ -592,9 +707,9 @@ form.addEventListener('submit', async (e) => {
     password: document.getElementById('newPassword').value,
     fullName: document.getElementById('newFullName').value.trim(),
     role: roleSelect.value,
-    assignedBus: BUS_ROLES.indexOf(roleSelect.value) !== -1 ? document.getElementById('newAssignedBus').value.trim() : '',
-    permissions: isAdminRole ? [] : ticked(newScreens).concat(ticked(newPowers)),
-    committees: ACT_ROLES.indexOf(roleSelect.value) !== -1 ? ticked(document.getElementById('newComm')) : []
+    assignedBus: !isAdminRole && newEd ? newEd.bus() : '',
+    permissions: isAdminRole || !newEd ? [] : newEd.perms(),
+    committees: !isAdminRole && newEd ? newEd.committees() : []
   };
 
   try {
@@ -628,14 +743,14 @@ function paintPermChips(box, u) {
   const add = (t, cls) => { const c = document.createElement('span'); c.className = 'pchip' + (cls ? ' ' + cls : ''); c.textContent = t; box.appendChild(c); };
   if (u.role === 'admin') add('كل الصلاحيات', 'all');
   else {
-    const names = (u.permissions || []).map(k => SCREEN_NAMES[k] || (catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k);
-    if (!names.length) add('بلا صلاحيات', 'none'); else names.forEach(n => add(n.split(':')[0].split('(')[0].trim()));
+    const names = (u.permissions || []).filter(k => PERM_DEAD.indexOf(k) === -1).map(permName);
+    if (!names.length) add('بلا صلاحيات', 'none'); else names.forEach(n => add(n));
   }
   if (u.assignedBus) add('باص ' + u.assignedBus, 'bus');
 }
 function permSummary(u) {
   if (u.role === 'admin') return 'كل الصلاحيات';
-  const names = (u.permissions || []).map(k => SCREEN_NAMES[k] || (catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k);
+  const names = (u.permissions || []).filter(k => PERM_DEAD.indexOf(k) === -1).map(permName);
   return names.length ? names.join('، ') : '—';
 }
 
@@ -895,7 +1010,7 @@ async function openEditor(u, passwordOnly) {
 
   if (!passwordOnly) {
     const isAdmin = u.role === 'admin';
-    const adv = document.createElement('details'); adv.className = 'adv'; const sy = document.createElement('summary'); sy.textContent = 'تعديل الصلاحيات يدويًا'; adv.appendChild(sy);
+    const permH = document.createElement('h3'); permH.textContent = 'الصلاحيات (كل تغيير يُحفظ فوراً)';
     // ---- name
     const hn = document.createElement('h3'); hn.textContent = 'الاسم الكامل'; box.appendChild(hn);
     const nameIn = document.createElement('input'); nameIn.type = 'text'; nameIn.value = u.fullName || ''; nameIn.maxLength = 60;
@@ -916,61 +1031,34 @@ async function openEditor(u, passwordOnly) {
       } catch (e) { flash('تعذّر الاتصال بالخادم', true); }
     });
 
-    const screensDiv = document.createElement('div'); screensDiv.className = 'ticks';
-    const powersDiv = document.createElement('div'); powersDiv.className = 'ticks power';
-    const busInput = document.createElement('select'); fillBusSelect(busInput, u.assignedBus || '', u.fullName);
-    const commDiv = document.createElement('div'); commDiv.className = 'ticks';
-
+    let ed = null;
     // Save the whole access state; queued so fast clicks never overwrite each other.
     let saving = false, again = false;
     async function saveAccess(what) {
       if (saving) { again = true; return; }
       saving = true; flash('… جارٍ الحفظ');
       try {
+        const keepComms = (u.committees || []).filter(c => ACT_COMMS.indexOf(c) === -1); // only the activity committees are edited here
         const payload = { action: 'updateUserAccess', targetUsername: u.username,
-          permissions: isAdmin ? [] : ticked(screensDiv).concat(ticked(powersDiv)), committees: (u.committees || []).filter(c => ACT_COMMS.indexOf(c) === -1).concat(commDiv.isConnected ? ticked(commDiv) : (u.committees || []).filter(c => ACT_COMMS.indexOf(c) !== -1)) }; // only the activity committees are edited here; the rest stays as saved
-        if (!isAdmin) payload.assignedBus = busInput.isConnected ? busInput.value.trim() : (u.assignedBus || '');
+          permissions: isAdmin ? [] : ed.perms(), committees: isAdmin ? (u.committees || []) : keepComms.concat(ed.committees()) };
+        if (!isAdmin) payload.assignedBus = ed.busSelect.value.trim(); // the saved bus stays even when «تسجيل الحضور» is switched off
         const d = await api(payload);
-        if (d.success) { flash('✓ ' + what + ' — يسري فوراً'); u.permissions = payload.permissions; u.assignedBus = payload.assignedBus; u.committees = payload.committees; refreshUserRow(u); }
-        else { flash('❌ ' + (d.error || 'فشل الحفظ'), true); fillBusSelect(busInput, u.assignedBus || '', u.fullName); }
+        if (d.success) { flash('✓ ' + what + ' — يسري فوراً'); u.permissions = payload.permissions; if (!isAdmin) u.assignedBus = payload.assignedBus; u.committees = payload.committees; refreshUserRow(u); }
+        else { flash('❌ ' + (d.error || 'فشل الحفظ'), true); }
       } catch (e) { flash('تعذّر الاتصال بالخادم. أعد المحاولة.', true); }
       saving = false;
       if (again) { again = false; saveAccess('حُفظت التعديلات'); }
     }
-    const onTick = e => {
-      if (e.target.type !== 'checkbox') return;
-      const label = e.target.parentNode.textContent.trim();
-      saveAccess((e.target.checked ? 'أُضيفت «' : 'أُزيلت «') + label + '»');
-    };
 
     if (isAdmin) {
       const note = document.createElement('div'); note.className = 'hint';
-      note.textContent = 'هذا الحساب بدور «أدمن» ويملك كل الصلاحيات دائماً. يمكنك فقط تحديد لجانه.';
+      note.textContent = 'هذا الحساب بدور «أدمن» ويملك كل الصلاحيات دائماً.';
       box.appendChild(note);
     } else {
-      // the bus number shows for bus supervisors, for anyone who already has a bus, and the moment «تسجيل الحضور» is ticked by hand
-      const busWrap = document.createElement('div'); const h4 = document.createElement('h3'); h4.textContent = 'رقم الباص (لمشرف الباص)'; busWrap.appendChild(h4); busWrap.appendChild(busInput); box.appendChild(busWrap);
-      const busNeeded = () => BUS_ROLES.indexOf(u.role) !== -1 || !!u.assignedBus || !!adv.querySelector('input[value="checkin"]:checked');
-      const syncBus = () => { busWrap.hidden = !busNeeded(); }; syncBus();
-      adv.addEventListener('change', syncBus);
-      // a summary line on top: what this person sees right now (updates with every tick)
-      const sumBox = document.createElement('div'); sumBox.className = 'hint'; sumBox.style.cssText = 'font-weight:700;margin:6px 0';
-      const syncSum = () => { const ks = Array.prototype.slice.call(adv.querySelectorAll('input[type=checkbox]:checked')).map(i => i.value).filter(k => (catalog && catalog.permissions.some(p => p.key === k)));
-        const nm = ks.map(k => { const lab = (PERM_LEGACY[k] || SCREEN_NAMES[k] || (catalog.permissions.find(p => p.key === k) || {}).label || k); return lab.split(':')[0].split('(')[0].trim(); });
-        sumBox.textContent = nm.length ? 'يرى ' + nm.length + ': ' + nm.join('، ') : 'لا يرى أي شاشة بعد'; }; setTimeout(() => { syncSum(); syncBus(); }, 0); // after the tick lists below are drawn
-      adv.addEventListener('change', syncSum); box.insertBefore(sumBox, box.firstChild);
-      const showComm = ACT_ROLES.indexOf(u.role) !== -1 || (u.permissions || []).some(k => k === 'actenter' || k === 'actpublish');
-      if (showComm) { const h5 = document.createElement('h3'); h5.textContent = 'لجنة الأنشطة (فارغة = يرى كل الأنشطة)'; box.appendChild(h5); box.appendChild(commDiv);
-        renderTicks(commDiv, actCommItems(), (u.committees || []).filter(c => ACT_COMMS.indexOf(c) !== -1));
-        commDiv.addEventListener('change', e => { if (e.target.type === 'checkbox') saveAccess('حُفظت لجنة الأنشطة'); }); }
-      const h1 = document.createElement('h3'); h1.textContent = 'الشاشات (علامة صح = تُضاف فوراً)'; adv.appendChild(h1);
-      renderTicks(screensDiv, screenItems(), u.permissions || []); adv.appendChild(screensDiv);
-      const h2 = document.createElement('h3'); h2.textContent = 'صلاحيات خاصة (حساسة: امنحها لأقل عدد ممكن)'; adv.appendChild(h2);
-      renderTicks(powersDiv, powerItems(), u.permissions || []); adv.appendChild(powersDiv);
-      screensDiv.addEventListener('change', onTick); powersDiv.addEventListener('change', onTick);
-      busInput.addEventListener('change', () => saveAccess('حُفظ رقم الباص'));
+      box.appendChild(permH);
+      ed = permEditor({ selected: u.permissions || [], committees: u.committees || [], bus: u.assignedBus || '', onChange: saveAccess });
+      box.appendChild(ed.el);
     }
-    box.appendChild(adv);
   }
 
   box.appendChild(pwSection);

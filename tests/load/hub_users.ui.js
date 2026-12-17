@@ -27,6 +27,27 @@ let cat = 0, fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL 
   ok(await p.locator('.creds bdi').last().evaluate(e => getComputedStyle(e).direction) === 'ltr', 'the password cell is ltr');
   ok(!/🙈|🐵|🙉/.test(await p.locator('#togglePw, #newPasswordBox button').first().innerText().catch(() => '')), 'no monkey on the show/hide button');
   await p.screenshot({ path: __dirname + '/results/hub_users_form.png', fullPage: true });
+  // ---- the user file: the new permission editor (switches in sections, live summary, ready roles with undo), every change saved at once
+  await p.waitForSelector('tr[data-user="actuser9"]', { timeout: 15000 });
+  await p.click('tr[data-user="actuser9"] button.rowBtn'); await p.waitForSelector('.editBox .pe', { timeout: 10000 });
+  const sum0 = await p.locator('.editBox .pe-sum').innerText();
+  ok(/رئيس الأنشطة/.test(sum0) && /شاشة العرض/.test(sum0), 'the summary lists what he sees [' + sum0.replace(/\n/g, ' ').slice(0, 60) + ']');
+  ok(await p.locator('.editBox .pe-sec').count() >= 8, 'permissions shown in sections');
+  ok(!(await p.locator('.editBox input.pe-sw[value="team"], .editBox input.pe-sw[value="finance"]').count()), 'dead permissions are not shown');
+  ok(await p.locator('.editBox #newBusBox, .editBox .pe-extra').first().isVisible() === false, 'no bus box while «تسجيل الحضور» is off');
+  await p.locator('.editBox label.pe-row:has(input[value="actenter"])').click(); await p.waitForSelector('.editBox ~ * .saved.show, .saved.show', { timeout: 10000 }); await p.waitForFunction(() => /يسري فوراً/.test((document.querySelector('.saved') || {}).textContent || ''), null, { timeout: 10000 });
+  ok(/سيرى 3/.test(await p.locator('.editBox .pe-sum').innerText()), 'switching one on updates the summary (3)');
+  await p.click('.editBox details.pe-sec > summary:has-text("تطبيق دور جاهز")'); await p.locator('.editBox .pe-roles button', { hasText: 'مشرف باص' }).click(); await p.waitForTimeout(400);
+  const busVis = await p.locator('.editBox .pe-extra select').first().isVisible();
+  ok(busVis && /بلا رقم باص/.test(await p.locator('.editBox .pe-sum').innerText()), 'a bus role: the bus number appears, with a warning until it is chosen');
+  ok(await p.locator('.editBox .pe-undo').isVisible(), 'an undo button after applying a role');
+  await p.waitForFunction(() => !/جارٍ الحفظ/.test((document.querySelector('.saved') || {}).textContent || ''), null, { timeout: 10000 });
+  await p.click('.editBox .pe-undo'); await p.waitForTimeout(300);
+  await p.waitForFunction(() => /يسري فوراً/.test((document.querySelector('.saved') || {}).textContent || '') && /أُعيدت/.test(document.querySelector('.saved').textContent), null, { timeout: 10000 });
+  ok(/سيرى 3/.test(await p.locator('.editBox .pe-sum').innerText()), 'undo brings the previous permissions back');
+  const chips = await p.locator('tr[data-user="actuser9"] .pchips').innerText();
+  ok(/مشرف الأنشطة/.test(chips) && /رئيس الأنشطة/.test(chips) && !/تسجيل الحضور/.test(chips), 'the row under his name shows the saved permissions [' + chips.replace(/\n/g, ' ') + ']');
+  await p.screenshot({ path: __dirname + '/results/hub_perm_editor.png', fullPage: true });
   ok(!errs.length, 'no page errors ' + errs.join('|'));
   await b.close(); await srv.close(); console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
