@@ -333,6 +333,27 @@ function writeLoginSuccessRow_(sheet, headers, user, now) {
   sheet.getRange(user._rowNumber, n[3], 1, 3).setValues([[now, user.CreatedAt, now]]);
 }
 
+// ---- One account = one device at a time. A second device is refused while the first one is in use (activity within SESSION_BUSY_MS).
+// The device id is a random value kept by the browser; the binding lives in Script Properties (no new sheet column). Admins (manage) are exempt.
+const SESSION_BUSY_MS = 10 * 60 * 1000; // activity is written at most every 5 min, so 10 min = "still in use"
+const SESSION_BUSY_MSG_ = 'هذا الحساب داخل من جهاز آخر حاليا. لا يمكن استخدام الحساب نفسه على جهازين. اطلب من المسؤول إنهاء الجلسة الأخرى أو انتظر بضع دقائق.';
+function devKey_(username) { return 'DEV_' + String(username || '').toLowerCase(); }
+function cleanDeviceId_(d) { return String(d || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64); }
+function clearDeviceBinding_(username) { try { PropertiesService.getScriptProperties().deleteProperty(devKey_(username)); } catch (e) {} }
+// Call under the lock BEFORE writeLoginSuccessRow_ (it overwrites LastActivityAt). Returns true when this login must be refused.
+// Otherwise it binds the device and, when the device changed, bumps cur.TokenEpoch so any older session of this account stops working.
+function deviceBlocks_(cur, deviceId, now) {
+  const dev = cleanDeviceId_(deviceId);
+  if (hasPerm_(cur, 'manage')) return false;
+  const props = PropertiesService.getScriptProperties(), key = devKey_(cur.Username), bound = String(props.getProperty(key) || '');
+  if (bound && bound !== dev) {
+    const last = cur.LastActivityAt ? new Date(cur.LastActivityAt).getTime() : 0;
+    if (last && now.getTime() - last < SESSION_BUSY_MS) return true;
+  }
+  if (bound !== dev) { cur.TokenEpoch = (Number(cur.TokenEpoch) || 0) + 1; props.setProperty(key, dev); }
+  return false;
+}
+
 function handleLogin_(data) {
   // Speed: the first look-up (is there such a user, his salt and hash) uses the 60-second Users cache instead of reading the whole tab
   // (about 1-1.5 s saved when the cache is warm). Everything that decides the login is checked again on a FRESH row under the lock below.
@@ -355,7 +376,7 @@ function handleLogin_(data) {
   // The security decision (count a failure / lock the account / accept the login) is taken under the lock, on a FRESH row:
   // simultaneous wrong guesses are all counted, and a login finishing at the same moment cannot erase a lock they caused.
   // If the lock is busy the request fails with the same generic error whether the password was right or wrong.
-  let failed = false, lockedNow = false, epoch = 0;
+  let failed = false, lockedNow = false, blocked = false, epoch = 0;
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -377,12 +398,16 @@ function handleLogin_(data) {
         setCellByColumnName_(fresh.sheet, fresh.headers, cur._rowNumber, 'PasswordHash', upgrade.hashHex);
         setCellByColumnName_(fresh.sheet, fresh.headers, cur._rowNumber, 'Salt', upgrade.saltB64);
       }
+      if (deviceBlocks_(cur, data.deviceId, now)) { blocked = true; }
+      else {
       writeLoginSuccessRow_(fresh.sheet, fresh.headers, cur, now);
       epoch = Number(cur.TokenEpoch) || 0;
+      }
     }
   } finally {
     lock.releaseLock();
   }
+  if (blocked) { writeAudit_(data.username, 'LOGIN_BLOCKED_OTHER_DEVICE', data.username, ''); return { success: false, code: 'ALREADY_IN', error: SESSION_BUSY_MSG_ }; }
   if (failed) {
     if (lockedNow) writeAudit_(data.username, 'ACCOUNT_LOCKED', data.username, 'too many failed attempts');
     return { success: false, error: 'Invalid username or password' };
@@ -549,6 +574,7 @@ function revokeAllSessions_(username, actorUsername, reason) {
   try {
     const newEpoch = (Number(user.TokenEpoch) || 0) + 1;
     setCellByColumnName_(sheet, headers, user._rowNumber, 'TokenEpoch', newEpoch);
+    clearDeviceBinding_(user.Username);
   } finally {
     lock.releaseLock();
   }
@@ -646,6 +672,7 @@ function handleResetPassword_(data) {
     setCellByColumnName_(fresh.sheet, fresh.headers, cur._rowNumber, 'FailedAttempts', 0);
     setCellByColumnName_(fresh.sheet, fresh.headers, cur._rowNumber, 'LockedUntil', '');
     setCellByColumnName_(fresh.sheet, fresh.headers, cur._rowNumber, 'TokenEpoch', (Number(cur.TokenEpoch) || 0) + 1);
+    clearDeviceBinding_(cur.Username);
   } finally {
     lock.releaseLock();
   }
@@ -1018,6 +1045,7 @@ function ADMIN_resetPassword() {
   setCellByColumnName_(sheet, headers, target._rowNumber, 'LockedUntil', '');
   setCellByColumnName_(sheet, headers, target._rowNumber, 'Active', true);
   setCellByColumnName_(sheet, headers, target._rowNumber, 'TokenEpoch', (Number(target.TokenEpoch) || 0) + 1);
+  clearDeviceBinding_(target.Username);
   writeAudit_('EDITOR_OWNER', 'RESET_PASSWORD', USERNAME, 'from the script editor');
   Logger.log('تم تغيير كلمة مرور ' + USERNAME + '. احذف كلمة المرور من الكود الآن.');
   } finally { lock.releaseLock(); }
@@ -1242,6 +1270,7 @@ function handlePkLogin_(data) {
     if (!cur) return fail('UNKNOWN_DEVICE');
     if (cur.Active !== true) return { success: false, code: 'DISABLED', error: 'Account disabled' };
     if (cur.LockedUntil && new Date(cur.LockedUntil) > now) return { success: false, code: 'LOCKED', error: 'Account temporarily locked. Try again later.' };
+    if (deviceBlocks_(cur, data.deviceId, now)) { writeAudit_(cur.Username, 'LOGIN_BLOCKED_OTHER_DEVICE', cur.Username, 'passkey'); return { success: false, code: 'ALREADY_IN', error: SESSION_BUSY_MSG_ }; }
     writeLoginSuccessRow_(fresh.sheet, fresh.headers, cur, now);
     epoch = Number(cur.TokenEpoch) || 0; user = cur;
     const h = all.headers, ic = h.indexOf('SignCount'), il = h.indexOf('LastUsedAt');

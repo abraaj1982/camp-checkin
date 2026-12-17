@@ -1429,4 +1429,18 @@ r=post({action:'login',username:'Admin',password:'pw-12345'});assert(r.success,'
 r=ctx.autoCloseCamp_(true);assert(r.skipped==='already','it runs once only');
 assert(book.AuditLog.rows.some(x=>x[2]==='CAMP_CLOSED'),'audit: camp closed');
 }
+{ // one account = one device at a time
+post({action:'createUser',token:post({action:'login',username:'Admin',password:'pw-12345'}).token,username:'oneDev',password:'od-12345',fullName:'جهاز',role:'supervisor',assignedBus:'1'});
+const lgn=(d,u,pw)=>post({action:'login',username:u||'oneDev',password:pw||'od-12345',deviceId:d});
+let a=lgn('devA');assert(a.success,'device A signs in');
+let b=lgn('devB');assert(!b.success&&b.code==='ALREADY_IN'&&/جهاز آخر/.test(b.error),'device B is refused while A is in use (clear Arabic message)');
+assert(lgn('devA').success,'the same device can sign in again');
+assert(book.AuditLog.rows.some(x=>x[2]==='LOGIN_BLOCKED_OTHER_DEVICE'),'audit: blocked second device');
+assert(lgn('devX','Admin','pw-12345').success&&lgn('devY','Admin','pw-12345').success,'administrators (manage) may use two devices');
+const ts=lgn('devA').token;ctx.PropertiesService.getScriptProperties().setProperty('DEV_onedev','devA');
+const u2=ctx.readSheetAsObjects_('Users');const rw=u2.rows.find(r=>r.Username==='oneDev');
+ctx.setCellByColumnName_(u2.sheet,u2.headers,rw._rowNumber,'LastActivityAt',new Date(Date.now()-30*60000));ctx.clearUsersCache_&&ctx.clearUsersCache_();
+b=lgn('devB');assert(b.success,'after the first device is idle (30 min) the second device may sign in');
+assert(!post({action:'roster',token:ts}).success,'and the old device session is revoked');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
