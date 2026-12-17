@@ -502,6 +502,16 @@ function handleLostImage_(data) {
   return withAuth_(data, requirePerm_('lostfound'), send);
 }
 
+// The display screens' code, made from the app (hub). The new code is shown ONCE to the admin and the old one stops working at once.
+function handleFeedKeyCreate_(data) {
+  return withAuth_(data, requirePerm_('manage'), function(user) {
+    const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    PropertiesService.getScriptProperties().setProperty('FEED_KEY', key);
+    writeAudit_(user.Username, 'FEED_KEY_CREATED', '', '');
+    return { success: true, key: key };
+  });
+}
+
 // Run once from the Apps Script editor; copy the key from the log into the display-screen project. Run again to rotate.
 function ADMIN_createFeedKey() {
   const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');

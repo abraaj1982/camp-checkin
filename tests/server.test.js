@@ -1384,6 +1384,7 @@ fd=post({action:'feed',key:props.FEED_KEY});
 assert(fd.activities.latest.length===2&&fd.activities.latest.some(x=>x.activity==='دوري الفتية'&&x.grp==='أ'&&x.rows[0].team==='D')&&fd.activities.totals['7-9'].rows.length===12,'the big screen gets the published results and the totals');
 assert(!JSON.stringify(fd.activities).match(/sport1|acthead|مشرف/),'no staff names on the public screen');
 assert(fd.activities.totals['7-9'].w===6&&fd.activities.totals['7-9'].rows[0].pts.length===1&&fd.activities.totals['7-9'].rows[0].acts[0]==='دوري الفتية','the screen gets each team points per published activity (for the line, rank and heat scenes)');
+{const oldK=props.FEED_KEY,k=post({action:'feedKeyCreate',token:tA});assert(k.success&&k.key.length>=60&&k.key!==oldK,'the admin makes a new display code from the app');assert(post({action:'feed',key:k.key}).success,'the new code opens the feed');assert(!post({action:'feed',key:oldK}).success,'the old code stops at once');assert(!post({action:'feedKeyCreate',token:tSp}).success,'only the admin can make the code');assert(!JSON.stringify(post({action:'listAudit',token:tA})||{}).includes(k.key),'the code is never written to the log');}
 }
 // ---- lock-screen alerts: doctor -> secretariat, approved exit -> gate
 {

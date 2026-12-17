@@ -120,6 +120,18 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
   <div id="adminArea" style="display:none;">
     <button type="button" class="btn secondary" id="backBtn" style="margin-bottom:12px">→ رجوع إلى الشاشات</button>
 
+    <div class="card" id="feedCard" style="display:none">
+      <h2>كود شاشات العرض</h2>
+      <div class="hint">تدخل هذا الكود مرة واحدة على جهاز كل شاشة تلفاز. يظهر لك مرة واحدة فقط عند إنشائه. إنشاء كود جديد يوقف الكود القديم فوراً.</div>
+      <button type="button" class="btn" id="feedKeyBtn" style="margin-top:10px">🔑 إنشاء كود جديد</button>
+      <div id="feedKeyBox" style="display:none;margin-top:12px">
+        <input type="text" id="feedKeyOut" readonly dir="ltr" style="font-family:monospace;font-size:13px;width:100%" onclick="this.select()">
+        <button type="button" class="btn secondary" id="feedKeyCopy" style="margin-top:8px">نسخ الكود</button>
+        <div class="hint" style="margin-top:6px">لا تشاركه في رابط ولا في رسالة عامة. احفظه عندك ثم أدخله على الشاشة.</div>
+      </div>
+      <div class="msg" id="feedKeyMsg"></div>
+    </div>
+
     <div class="card" id="createCard" style="display:none">
       <h2>إضافة مستخدم جديد</h2>
       <form id="createUserForm">
@@ -338,6 +350,16 @@ async function api(payload) {
   return res.json();
 }
 
+document.getElementById('feedKeyBtn').addEventListener('click', async () => {
+  const m = document.getElementById('feedKeyMsg'), b = document.getElementById('feedKeyBtn');
+  if (!confirm('إنشاء كود جديد؟ الكود القديم (إن وُجد) سيتوقف على كل الشاشات حتى تدخل الجديد.')) return;
+  b.disabled = true; setMsg(m, '...', '');
+  try { const r = await api({ action: 'feedKeyCreate' }); if (!r.success) throw new Error(r.error || 'تعذّر الإنشاء');
+    document.getElementById('feedKeyOut').value = r.key; document.getElementById('feedKeyBox').style.display = ''; setMsg(m, '✓ تم. انسخه الآن، لن يظهر مرة أخرى.', 'ok'); }
+  catch (e) { setMsg(m, '❌ ' + e.message, 'error'); }
+  b.disabled = false;
+});
+document.getElementById('feedKeyCopy').addEventListener('click', async () => { const i = document.getElementById('feedKeyOut'); i.select(); try { await navigator.clipboard.writeText(i.value); setMsg(document.getElementById('feedKeyMsg'), '✓ نُسخ', 'ok'); } catch (e) { document.execCommand('copy'); } });
 function setMsg(el, text, cls) { el.textContent = text; el.className = 'msg' + (cls ? ' ' + cls : ''); }
 
 // ---------------- header + tiles ----------------
@@ -393,6 +415,7 @@ function renderTiles() {
   document.getElementById('adminArea').style.display = (can('manage') || can('support')) ? 'block' : 'none';
   // Support staff help with passwords/unlock only: no creating users, no editing permissions.
   document.getElementById('newUserBtn').style.display = can('manage') ? '' : 'none';
+  document.getElementById('feedCard').style.display = can('manage') ? '' : 'none';
   applyView();
 }
 
