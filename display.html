@@ -89,6 +89,7 @@ body{color:var(--ink);font-family:Tajawal,system-ui,sans-serif;font-weight:500;c
 .setup input{width:100%;padding:12px;border-radius:10px;border:1.5px solid rgba(55,42,37,.3);background:#fff;color:var(--dark);font-size:16px;margin:10px 0;direction:ltr}
 .setup button,.fs{border:0;border-radius:10px;font-family:Tajawal,sans-serif;font-weight:800;cursor:pointer;background:var(--gd);color:var(--dark)}
 .setup button{width:100%;padding:12px;font-size:16px}
+.setup .back{display:block;text-align:center;margin-top:14px;padding:12px;border-radius:10px;border:1.5px solid rgba(55,42,37,.3);color:var(--dark);font-weight:800;text-decoration:none}
 .fs{position:fixed;bottom:8.6vw;left:3vw;z-index:30;padding:.4vw 1vw;font-size:1vw;opacity:.85}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
 </style>
@@ -382,7 +383,7 @@ function tick() {
 /* ---------- setup (the key is typed once on the screen computer, never in the URL) ---------- */
 function setup(msg) {
   const d = document.createElement('div'); d.className = 'setup';
-  d.innerHTML = `<div class="box"><h2 style="margin-bottom:8px">إعداد شاشة العرض</h2><div style="color:var(--mute)">أدخل «مفتاح العرض» مرة واحدة على هذا الجهاز. تحصل عليه من مسؤول النظام.</div>${msg ? `<div style="color:#9e2a22;margin-top:8px">${esc(msg)}</div>` : ''}<input id="kIn" type="password" autocomplete="off" placeholder="FEED KEY"><button id="kBtn">حفظ وبدء العرض</button></div>`;
+  d.innerHTML = `<div class="box"><h2 style="margin-bottom:8px">إعداد شاشة العرض</h2><div style="color:var(--mute)">أدخل «مفتاح العرض» مرة واحدة على هذا الجهاز. تحصل عليه من مسؤول النظام.</div>${msg ? `<div style="color:#9e2a22;margin-top:8px">${esc(msg)}</div>` : ''}<input id="kIn" type="password" autocomplete="off" placeholder="FEED KEY"><button id="kBtn">حفظ وبدء العرض</button><a href="hub.html" class="back">→ رجوع إلى الرئيسية</a></div>`;
   document.body.appendChild(d);
   d.querySelector('#kBtn').onclick = async () => { const v = d.querySelector('#kIn').value.trim(); if (!v) return; store.set('mk_feed_key', v); d.remove(); await load(); paintTicker(); showScene(); };
 }
