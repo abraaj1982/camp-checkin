@@ -38,6 +38,13 @@ function handleMedFind_(data) {
   });
 }
 
+// Roster for INSTANT search on the doctor's phone: id, name, class, age and only a yes/no "has notes". No notes text, no phones. Doctors only.
+function handleMedRoster_(data) {
+  return withAuth_(data, requirePerm_('medical'), function() {
+    return { success: true, roster: readStudents_().students.map(function(s) { return { id: s.id, name: s.name, cls: s.cls, age: s.age || '', hasNotes: !!(s.medical || s.foodAllergy) }; }) };
+  });
+}
+
 // One student's protected notes (chronic conditions, allergies of any kind). Logged on every view.
 function handleMedInfo_(data) {
   return withAuth_(data, requirePerm_('medical'), function(user) {
@@ -65,8 +72,13 @@ function handleMedOpen_(data) {
       if (all.some(function(c) { return c.studentId === s.id && c.status === 'open'; })) return { success: false, code: 'ALREADY_OPEN', error: 'يوجد ملف مفتوح لهذا الطالب' };
       const id = newId_('M');
       appendSafe_(medSheet_(), [id, s.id, new Date(), user.Username, severity, complaint, '', 'open', '', '', clientId]);
+      let warn = null;
+      if (String(data.treatment || '').trim() || String(data.medication || '').trim()) { // diagnosis/medication written in the same request (was a second request)
+        const sh = medSheet_(), hh = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+        const miss = medSetFields_(sh, hh, sh.getLastRow(), { treatment: data.treatment, medication: data.medication }); if (miss) warn = miss.error;
+      }
       writeAudit_(user.Username, 'MED_OPENED', s.id, id);
-      return { success: true, id: id };
+      return warn ? { success: true, id: id, warning: warn } : { success: true, id: id };
     } finally {
       lock.releaseLock();
     }
@@ -75,14 +87,21 @@ function handleMedOpen_(data) {
 
 // The doctor's written parts: symptoms (Complaint), diagnosis (the Treatment column) and the medication given with its dose.
 // The medication column is added by SETUP_createTabs; without it nothing is written silently, the doctor is told.
-function medSetFields_(sheet, h, row, data) {
-  const map = [['treatment', 'Treatment'], ['medication', 'Medication']];
+function medSetFields_(sheet, h, row, data, extra) {
+  // Speed: every Sheets call costs ~0.3-1 s, so the whole row is read ONCE and written back ONCE (it used to be one call per cell).
+  const map = [['treatment', 'Treatment'], ['medication', 'Medication']], vals = {};
   for (let i = 0; i < map.length; i++) {
     const v = data[map[i][0]]; if (v === undefined) continue;
     const col = h.indexOf(map[i][1]); const txt = String(v).trim().slice(0, 2000);
     if (col === -1) { if (txt) return { success: false, code: 'NEEDS_SETUP', error: 'يلزم تشغيل SETUP_createTabs مرة واحدة لإضافة أعمدة الدواء والتوصيات' }; continue; }
-    sheet.getRange(row, col + 1).setValue(cellSafe_(txt));
+    vals[map[i][1]] = cellSafe_(txt);
   }
+  Object.keys(extra || {}).forEach(function(k) { vals[k] = extra[k]; });
+  const keys = Object.keys(vals).filter(function(k) { return h.indexOf(k) !== -1; });
+  if (!keys.length) return null;
+  const rng = sheet.getRange(row, 1, 1, h.length), cur = rng.getValues();
+  keys.forEach(function(k) { cur[0][h.indexOf(k)] = vals[k]; });
+  rng.setValues(cur);
   return null;
 }
 function handleMedUpdate_(data) {
@@ -93,9 +112,9 @@ function handleMedUpdate_(data) {
       const c = readMedCases_().filter(function(x) { return x.id === String(data.id); })[0];
       if (!c) return { success: false, error: 'غير موجود' };
       if (c.status !== 'open') return { success: false, code: 'NOT_OPEN', error: 'الملف مغلق' };
-      const sheet = medSheet_(), h = sheet.getDataRange().getValues()[0];
-      const missing = medSetFields_(sheet, h, c._row, data); if (missing) return missing;
-      if (data.severity !== undefined && MED_SEVERITY_.indexOf(String(data.severity)) !== -1) sheet.getRange(c._row, h.indexOf('Severity') + 1).setValue(String(data.severity));
+      const sheet = medSheet_(), h = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      const ex = (data.severity !== undefined && MED_SEVERITY_.indexOf(String(data.severity)) !== -1) ? { Severity: String(data.severity) } : {};
+      const missing = medSetFields_(sheet, h, c._row, data, ex); if (missing) return missing;
       writeAudit_(user.Username, 'MED_UPDATED', c.studentId, c.id);
       return { success: true };
     } finally {
@@ -114,11 +133,8 @@ function handleMedClose_(data) {
       if (c.status !== 'open') return { success: false, code: 'NOT_OPEN', error: 'الملف مغلق' };
       const treatment = String(data.treatment !== undefined ? data.treatment : c.treatment).trim().slice(0, 2000);
       if (treatment.length < 2) return { success: false, code: 'TREATMENT_REQUIRED', error: 'اكتب التشخيص قبل الإغلاق' };
-      const sheet = medSheet_(), h = sheet.getDataRange().getValues()[0];
-      const missing = medSetFields_(sheet, h, c._row, { treatment: treatment, medication: data.medication }); if (missing) return missing;
-      sheet.getRange(c._row, h.indexOf('Status') + 1).setValue('closed');
-      sheet.getRange(c._row, h.indexOf('ClosedAt') + 1).setValue(new Date());
-      sheet.getRange(c._row, h.indexOf('ClosedBy') + 1).setValue(user.Username);
+      const sheet = medSheet_(), h = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      const missing = medSetFields_(sheet, h, c._row, { treatment: treatment, medication: data.medication }, { Status: 'closed', ClosedAt: new Date(), ClosedBy: user.Username }); if (missing) return missing;
       writeAudit_(user.Username, 'MED_CLOSED', c.studentId, c.id);
       return { success: true };
     } finally {

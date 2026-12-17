@@ -91,7 +91,7 @@ const T = {
   codes: { ALREADY_OPEN: 'This student already has an open case', NOT_OPEN: 'Case is closed', TREATMENT_REQUIRED: 'Write the diagnosis before closing', NOT_FOUND: 'Student not found', ALREADY_PENDING: 'A request already exists for this student', NEEDS_SETUP: 'Run SETUP_createTabs once (medication and follow-up columns)' } }
 };
 const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), tab: 'clinic', q: '', results: [], cur: null, notes: null, caseOpen: false, f: { c: '', t: '', m: '' }, severity: 'normal',
-  cases: [], loaded: false, clr: [], clrPending: 0, msg: null, caseMsg: {}, drafts: {}, vf: { day: 'today', doc: '', q: '' }, openRows: {} };
+  cases: [], roster: null, rosterLow: [], loaded: false, clr: [], clrPending: 0, msg: null, caseMsg: {}, drafts: {}, vf: { day: 'today', doc: '', q: '' }, openRows: {} };
 const L = () => T[st.lang];
 const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
 const errText = r => (r && L().codes && L().codes[r.code]) || (r && r.error) || L().error;
@@ -103,6 +103,12 @@ async function api(payload) {
   return r;
 }
 async function loadCases() { try { const r = await api({ action: 'medList' }); if (r.success) { st.cases = r.cases; st.loaded = true; } } catch (e) {} }
+async function loadRoster() { try { const r = await api({ action: 'medRoster' }); if (r.success) { st.roster = r.roster; st.rosterLow = r.roster.map(x => (x.name || '').toLowerCase()); } } catch (e) {} }
+function localFind(q) {
+  const ql = q.toLowerCase(), out = [];
+  for (let i = 0; i < st.roster.length && out.length < 8; i++) { const x = st.roster[i]; if (x.id.toLowerCase() === ql || x.id.indexOf(ql) === 0 || (ql.length >= 2 && st.rosterLow[i].indexOf(ql) !== -1)) out.push({ id: x.id, name: x.name, cls: x.cls, age: x.age, hasNotes: x.hasNotes, openCase: (st.cases.find(c => c.studentId === x.id && c.status === 'open') || {}).id || null }); }
+  return out;
+}
 async function loadClr() { try { const r = await api({ action: 'medClearList' }); if (r.success) { st.clr = r.list; st.clrPending = r.pending; } } catch (e) {} }
 
 /* ---------- helpers ---------- */
@@ -125,6 +131,7 @@ function onQ(v) {
   st.q = v; if (st.cur) { st.cur = null; hideNotes(true); st.caseOpen = false; }
   clearTimeout(qTimer);
   if (!v.trim()) { st.results = []; return renderResults(); }
+  if (st.roster) { st.results = localFind(v.trim()); return renderResults(); } // instant: no request
   qTimer = setTimeout(async () => { try { const r = await api({ action: 'medFind', q: v.trim() }); if (r.success && st.q === v) { st.results = r.results; renderResults(); } } catch (e) {} }, 300);
 }
 function pick(id) { st.caseOpen = false; st.cur = st.results.find(x => x.id === id) || null; hideNotes(true); st.f = { c: '', t: '', m: '' }; st.severity = 'normal'; st.msg = null; st.results = []; render(); if (st.cur) showNotes(); }
@@ -161,16 +168,16 @@ function patientCard() {
     ${form}</section>`;
 }
 async function openCase() {
-  const f = st.f;
-  try { const r = await api({ action: 'medOpen', studentId: st.cur.id, complaint: f.c, severity: st.severity, clientId: uid() });
+  if (st.busy) return; const f = st.f; st.busy = true; say('ok', '⏳ جاري الحفظ…'); render();
+  try { const r = await api({ action: 'medOpen', studentId: st.cur.id, complaint: f.c, severity: st.severity, treatment: f.t, medication: f.m, clientId: uid() });
     if (r.success) {
-      let extra = null; if (f.t.trim() || f.m.trim()) { const u = await api({ action: 'medUpdate', id: r.id, treatment: f.t, medication: f.m }); if (!u.success) say('bad', errText(u)); else extra = true; }
+      let extra = null; if (f.t.trim() || f.m.trim()) { if (r.warning) say('bad', r.warning); else extra = true; }
       if (!r.repeated) st.cases.unshift({ id: r.id, studentId: st.cur.id, name: st.cur.name, cls: st.cur.cls || '', age: st.cur.age || '', openedAt: new Date().toISOString(), severity: st.severity, complaint: f.c, treatment: extra ? f.t : '', medication: extra ? f.m : '', status: 'open', closedAt: '', doctor: me() });
       if (!st.msg) say('ok', L().openedOk(st.cur.name));
       st.cur = null; st.q = ''; st.results = []; st.caseOpen = false; hideNotes(true); window.scrollTo({ top: 0, behavior: 'smooth' }); loadCases().then(render);
     } else say('bad', errText(r));
   } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  render();
+  st.busy = false; render();
 }
 
 /* ---------- an open case: edit, save, close, allow leaving ---------- */
@@ -180,6 +187,7 @@ async function saveCase(id, close) {
   const msg = (cls, t) => { st.caseMsg[id] = { cls: cls, t: t }; };
   if (close && d.t.trim().length < 2) { msg('bad', L().needTreatment); return render(); }
   if (close && !confirm(L().confirmClose)) return;
+  if (st.busy) return; st.busy = true; msg('ok', '⏳ جاري الحفظ…'); render();
   try {
     const r = await api({ action: close ? 'medClose' : 'medUpdate', id: id, treatment: d.t, medication: d.m }); // one request only
     if (r.success) {
@@ -188,7 +196,7 @@ async function saveCase(id, close) {
       else msg('ok', L().savedOk);
     } else msg('bad', errText(r));
   } catch (e) { if (e.message !== 'auth') msg('bad', L().error); }
-  render();
+  st.busy = false; render();
 }
 function exitBlock(c) {
   const l = L(), mine = st.clr.filter(x => x.studentId === c.studentId).sort((p, q) => (p.time < q.time ? 1 : -1))[0];
@@ -278,7 +286,7 @@ document.addEventListener('click', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.notes) hideNotes(); });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
-render(); loadCases().then(render); loadClr().then(render);
+render(); loadCases().then(render); loadClr().then(render); loadRoster();
 setInterval(() => { if (!document.hidden && !document.activeElement.id) loadClr().then(render); }, 60000);
 </script>
 </body></html>
