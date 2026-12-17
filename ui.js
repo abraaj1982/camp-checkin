@@ -27,6 +27,8 @@ window.mkWipeLocal = function () {
 // that the NEW page and the NEW server are both live. If the server is older than the page, a warning says what to do.
 // PAGE_BUILD must equal BUILD in server/Code.gs (a test checks it): change both whenever either side changes.
 var PAGE_BUILD = '2026-12-17.3';
+// Speed check: the last save shows «⏱ total (server)» in seconds under the page, so a slow step can be traced (phone/network vs server).
+window.mkTiming = function (totalMs, serverMs) { try { window.__mkT = (totalMs / 1000).toFixed(1) + 's' + (serverMs ? ' (server ' + (serverMs / 1000).toFixed(1) + 's)' : ''); var e = document.getElementById('mkBuild'); if (e) window.mkShowBuild(); } catch (e) {} };
 window.mkShowBuild = function () {
   try {
     var host = document.querySelector('.wrap'); if (!host) return;
@@ -34,7 +36,7 @@ window.mkShowBuild = function () {
     var sb = ''; try { sb = sessionStorage.getItem('mk_server_build') || ''; } catch (e) {}
     var d = document.createElement('div'); d.id = 'mkBuild';
     d.style.cssText = 'text-align:center;font-size:11.5px;color:var(--muted);padding:6px 12px 14px;direction:ltr';
-    d.textContent = 'page ' + PAGE_BUILD + ' · server ' + (sb || '?');
+    d.textContent = 'page ' + PAGE_BUILD + ' · server ' + (sb || '?') + (window.__mkT ? ' · ⏱ ' + window.__mkT : '');
     // The warning is for the people who maintain the system (admin / user management), not for a supervisor on a bus.
     var perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
     var maint = perms.indexOf('*') !== -1 || perms.indexOf('manage') !== -1 || perms.indexOf('support') !== -1;

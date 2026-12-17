@@ -69,6 +69,11 @@
   function paintCard() {
     if (!S.mount) return; var l = L(), d = S.data || {}, h = '';
     var left = Math.max(0, Math.ceil((S.cdUntil - Date.now()) / 1000));
+    if (S.role === 'notify') { // gate / secretariat: one row «turn on notifications»; hidden once it is on
+      var onAlready = false; try { onAlready = Notification.permission === 'granted' && localStorage.getItem('mk_push_on') === '1'; } catch (e) {}
+      S.mount.innerHTML = onAlready && !S.msg ? '' : '<section class="card" style="border:2px solid #EBBA4E">' + notifRow().replace('margin-top:12px;padding-top:10px;border-top:1px dashed #D9C9A6', '') + (S.msg ? '<div style="margin-top:8px;font-size:13px;color:#B3261E">' + esc(S.msg) + '</div>' : '') + '</section>';
+      return;
+    }
     if (S.role === 'sup') {
       var hasHead = !!d.hasHead; if (!hasHead) S.supTo = 'leader';
       var whoName = function (to) { return to === 'head' ? l.head : l.leader; };
@@ -186,6 +191,7 @@
       S.mount = o.mount || null; S.role = o.role; if (o.buses) S.buses = o.buses;
       if (!API || !tok()) return;
       if (S.role === 'inbox' && perms.indexOf('callsin') === -1) { if (S.mount) S.mount.innerHTML = ''; return; } // the home screen: only for a committee head
+      if (S.role === 'notify') { paintCard(); return; } // gate / secretariat: only «turn on notifications» (alerts come by push), no polling
       paintCard(); poll();
       clearInterval(S.timer); S.timer = setInterval(poll, 15000);
       setInterval(function () { if (S.cdUntil > Date.now() || S.cdTextUntil > Date.now() || (S.data && S.data.incoming && S.data.incoming.length)) { paintCard(); paintIncoming(); } }, 1000);

@@ -159,6 +159,7 @@ function openWithdrawalLocked_(student, guardian, reason, user, clientId) {
   const id = newId_('W');
   appendSafe_(withdrawalsSheet_(), [id, student.id, new Date(), guardian, reason, 'open', user.Username, '', '', clientId]);
   writeAudit_(user.Username, 'WITHDRAW_OPENED', student.id, id);
+  notifyPermLater_('gate', '🚪 خروج طالب: ' + student.name, (reason === MED_REASON_ ? '🩺 بتوصية طبية · ' : '') + 'المستلِم: ' + guardian + (student.bus ? ' · باص ' + student.bus : ''), 'gate.html');
   return { success: true, id: id };
 }
 
@@ -340,6 +341,7 @@ function handleMedClearCreate_(data) {
       const id = newId_('M');
       appendSafe_(medClearSheet_(), [id, student.id, new Date(), user.Username, note, 'pending', '', '', '', '', clientId]);
       writeAudit_(user.Username, 'MED_CLEARANCE_PROPOSED', student.id, id);
+      notifyPermLater_('custody', '🩺 طلب مغادرة من الطبيب', student.name + (note ? ' — ' + note : ''), 'custody.html');
       return { success: true, id: id };
     } finally {
       lock.releaseLock();

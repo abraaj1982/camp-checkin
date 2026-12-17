@@ -161,6 +161,7 @@ function doPost(e) {
     // A record made on a phone BEFORE the rehearsal data was reset (kept offline, sent later) is refused, so the rehearsal never comes back.
     if (data.clientTime) { const resetAt = Number(getSetting_('DataResetAt')) || 0; if (resetAt && Number(data.clientTime) < resetAt) return json_({ success: false, code: 'BEFORE_RESET', error: 'سُجّل قبل إعادة ضبط البيانات، فلم يُحفظ' }); }
     const out = fn(data);
+    if (AFTER_NOTIFY_.length) { try { flushNotify_(); } catch (e) { /* a notification never breaks the action */ } }
     if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
     if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
@@ -1735,6 +1736,23 @@ function handleCallsCheck_(data) {
   });
 }
 
+// ---- Lock-screen alerts for a committee (gate: a student may leave; secretariat: the doctor asks to let one leave) ----
+// Queued during the action and sent AFTER it (outside the write lock). Only accounts that HAVE that screen get it (not every admin).
+let AFTER_NOTIFY_ = [];
+function notifyPermLater_(perm, title, body, url) { AFTER_NOTIFY_.push({ perm: perm, title: String(title).slice(0, 80), body: String(body || '').slice(0, 160), url: url }); }
+function flushNotify_() {
+  const jobs = AFTER_NOTIFY_; AFTER_NOTIFY_ = [];
+  const c = CacheService.getScriptCache();
+  jobs.forEach(function(j) {
+    const to = readUsersCached_().filter(function(u) { return u.Active === true && getUserPermissions_(u).indexOf(j.perm) !== -1; }).map(function(u) { return u.Username; });
+    if (!to.length) return;
+    const ev = JSON.stringify({ at: Date.now(), title: j.title, body: j.body, url: j.url, tag: 'ev' + Date.now() }), put = {};
+    to.forEach(function(u) { put['evt_' + u] = ev; });
+    try { c.putAll(put, 3600); } catch (e) { /* ignore */ }
+    pushToUsers_(to);
+  });
+}
+
 // ---- Web Push (no content in the message) ----
 // The server's notification key (VAPID, P-256) is made once and kept in the script properties, never in the sheet or the code.
 function vapidKey_() {
@@ -1792,6 +1810,8 @@ function handlePushPeek_(data) {
   if (!u || u.Active !== true) return { success: false, code: 'UNKNOWN' };
   const now = Date.now(), list = callsRecent_().filter(function(x) { return (x.rcpt || []).indexOf(u.Username) !== -1 && !x.seen[u.Username] && now - x.at < 3600000; });
   const c = list[list.length - 1];
+  let ev = null; try { ev = JSON.parse(CacheService.getScriptCache().get('evt_' + u.Username) || 'null'); } catch (e) { ev = null; }
+  if (ev && now - ev.at < 3600000 && (!c || ev.at >= c.at)) return { success: true, title: ev.title, body: ev.body, url: ev.url, tag: ev.tag };
   const url = hasPerm_(u, 'dashboard') ? 'leader.html' : (hasPerm_(u, 'checkin') || hasPerm_(u, 'counter')) ? 'supervisor.html' : 'hub.html'; // the committee head gets it on the home screen
   if (!c) return { success: true, title: 'مخيم ١٣', body: 'لديك تنبيه جديد', url: url };
   const fromSup = c.to === 'leader' || c.to === 'head', lab = CALL_LABELS_[c.reason] || '';

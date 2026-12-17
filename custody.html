@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
+<script src="calls.js" defer></script>
 <style>
 </style>
 </head>
@@ -23,6 +24,7 @@
     <div class="tools"><a class="tool" href="hub.html" id="homeBtn"></a><button class="tool" id="langBtn"></button><button class="tool" id="themeBtn"></button></div>
   </header>
   <section class="hero compact"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/lantern-dark.png" alt=""></div><div><h1 id="hT"></h1><p id="hS"></p></div></section>
+  <div id="mkCalls" data-role="notify"></div>
   <main id="app"></main>
 </div>
 <script>
@@ -68,7 +70,9 @@ const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), ta
 const L = () => T[st.lang];
 
 async function api(payload) {
-  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)) })).json();
+  const t0 = Date.now(), timed = /^(medOpen|medUpdate|medClose|medClearCreate|medClearApprove|medClearReturn|withdrawStart|gateConfirm)$/.test(payload.action);
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload, timed ? { timing: true } : {})) })).json();
+  if (timed && window.mkTiming) window.mkTiming(Date.now() - t0, r && r.serverMs);
   if (r && r.code && AUTH_ERR.test(r.code)) { st.msg = { cls: 'bad', t: L().sessionEnd }; render(); setTimeout(() => { sessionStorage.clear(); location.href = 'login.html'; }, 1500); throw new Error('auth'); }
   return r;
 }
@@ -85,11 +89,12 @@ function onQ(v) {
 }
 function pick(id) { const s = st.results.find(x => x.id === id) || (st.cur && st.cur.id === id ? st.cur : null); if (!s) return; st.cur = s; st.guardian = ''; st.reason = ''; st.msg = null; render(); }
 async function approve() {
+  if (st.busy) return; st.busy = true; say('ok', '⏳ جاري الحفظ…'); render();
   try { const r = await api({ action: 'withdrawStart', studentId: st.cur.id, guardian: st.guardian, reason: st.reason, clientId: uid() });
-    if (r.success) { say('ok', L().sentOk(st.cur.name)); st.cur = null; st.q = ''; st.results = []; st.guardian = ''; st.reason = ''; await loadAll(); }
+    if (r.success) { say('ok', L().sentOk(st.cur.name)); st.cur = null; st.q = ''; st.results = []; st.guardian = ''; st.reason = ''; loadAll().then(render); }
     else say('bad', errText(r));
   } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  render();
+  st.busy = false; render();
 }
 async function refreshCur() { if (!st.cur) return; try { const r = await api({ action: 'custodyFind', q: st.cur.id }); const h = r.success && r.results.find(x => x.id === st.cur.id); if (h) st.cur = h; } catch (e) {} render(); }
 async function readmit(id) {
@@ -104,12 +109,14 @@ async function cancelWd(id) {
 }
 async function docApprove(id) {
   const g = (st.docG[id] || '').trim();
-  try { const r = await api({ action: 'medClearApprove', id: id, guardian: g }); if (r.success) { say('ok', L().docOk); delete st.docG[id]; } else say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  await loadAll(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (st.busy) return; st.busy = true; say('ok', '⏳ جاري الاعتماد…'); render();
+  try { const r = await api({ action: 'medClearApprove', id: id, guardian: g }); if (r.success) { say('ok', L().docOk); delete st.docG[id]; const x = st.docs.find(d => d.id === id); if (x) { x.status = 'approved'; st.docPending = Math.max(0, st.docPending - 1); } } else say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
+  st.busy = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); loadAll().then(render);
 }
 async function docReturn(id) {
-  try { const r = await api({ action: 'medClearReturn', id: id, reason: st.retWhy }); if (r.success) { say('ok', L().returnedOk); st.retId = ''; st.retWhy = ''; } else say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  await loadAll(); render();
+  if (st.busy) return; st.busy = true; say('ok', '⏳ جاري الإرسال…'); render();
+  try { const r = await api({ action: 'medClearReturn', id: id, reason: st.retWhy }); if (r.success) { say('ok', L().returnedOk); const x = st.docs.find(d => d.id === id); if (x) { x.status = 'returned'; x.returnReason = st.retWhy; st.docPending = Math.max(0, st.docPending - 1); } st.retId = ''; st.retWhy = ''; } else say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
+  st.busy = false; render(); loadAll().then(render);
 }
 async function loadSummary() { try { const r = await api({ action: 'custodySummary' }); if (r.success) st.sum = r; } catch (e) {} }
 async function loadWds() { try { const r = await api({ action: 'withdrawList' }); if (r.success) st.wds = r.withdrawals; } catch (e) {} }

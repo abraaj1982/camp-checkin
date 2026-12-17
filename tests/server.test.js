@@ -12,7 +12,7 @@ let fetchFail=false;const fetchLog=[];
 const props={},cache={};
 const ctx={console,Logger:{log:()=>{}},Date,
  SpreadsheetApp:{openById:()=>ss},
- CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>{cache[k]=v},remove:k=>{delete cache[k]},removeAll:ks=>ks.forEach(k=>{delete cache[k]})})},
+ CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>{cache[k]=v},remove:k=>{delete cache[k]},removeAll:ks=>ks.forEach(k=>{delete cache[k]}),putAll:(o)=>{Object.keys(o).forEach(k=>{cache[k]=o[k]})}})},
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})},
  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
  UrlFetchApp:{fetch:(u)=>{fetchLog.push(u);if(fetchFail)return{getResponseCode:()=>500,getContentText:()=>''};const days=[];for(let i=0;i<16;i++){days.push(new Date(Date.UTC(2026,11,25+i)).toISOString().slice(0,10));}return{getResponseCode:()=>200,getContentText:()=>JSON.stringify({daily:{time:days,weather_code:days.map(()=>2),temperature_2m_max:days.map(()=>27.4),temperature_2m_min:days.map(()=>15.6),precipitation_probability_max:days.map((d,i)=>i===7?60:5),precipitation_sum:days.map(()=>0),wind_speed_10m_max:days.map(()=>14.2)}})};}},
@@ -1298,6 +1298,23 @@ const dump=JSON.stringify(r);assert(!/S-ACT-1/.test(dump)&&!dump.includes('Medic
 const iL=book.Users.rows[0].indexOf('LastActivityAt'),iG=book.Users.rows[0].indexOf('LastLogin'),ur=book.Users.rows.find(x=>x[0]==='sup2');
 ur[iL]=new Date(Date.now()-3*3600000);ur[iG]=new Date(Date.now()-3*3600000);for(const k of Object.keys(cache))if(/^users|^staff_act/.test(k))delete cache[k];
 r=post({action:'staffActivity',token:tA});assert(r.users.find(u=>u.username==='sup2').status==='idle','seen 3 hours ago -> idle');
+}
+// ---- lock-screen alerts: doctor -> secretariat, approved exit -> gate
+{
+for(const k of Object.keys(cache))if(/^users|^evt_/.test(k))delete cache[k];
+const PUSHED=[]; ctx.UrlFetchApp.fetchAll=reqs=>reqs.map(q=>{PUSHED.push(q.url);return{getResponseCode:()=>201,getContentText:()=>''};});
+const tDoc=post({action:'login',username:'doc',password:'p7-12345'}).token, tSec=post({action:'login',username:'sec',password:'p6-12345'}).token, tSc=post({action:'login',username:'scout1',password:'sc-12345'}).token;
+const pSec=post({action:'pushSubscribe',token:tSec,endpoint:'https://fcm.googleapis.com/fcm/send/SEC1',device:'x'}), pSc=post({action:'pushSubscribe',token:tSc,endpoint:'https://web.push.apple.com/SCOUT1',device:'x'});
+assert(pSec.success&&pSc.success,'secretariat and scout phones registered');
+const ro=post({action:'medRoster',token:tDoc}).roster, wd=post({action:'withdrawList',token:tSec}).withdrawals||[], stu=ro.find(x=>!wd.some(w=>w.studentId===x.id));
+let r=post({action:'medClearCreate',token:tDoc,studentId:stu.id,note:'ولي الأمر في الطريق',clientId:'nt1'});assert(r.success,'doctor asks '+JSON.stringify(r));
+assert(PUSHED.some(u=>/SEC1/.test(u))&&!PUSHED.some(u=>/SCOUT1/.test(u)),'the secretariat phone is alerted, not the gate');
+r=post({action:'pushPeek',endpoint:'https://fcm.googleapis.com/fcm/send/SEC1',sk:pSec.sk});assert(r.success&&/طبيب/.test(r.title)&&r.body.includes(stu.name)&&/الطريق/.test(r.body)&&r.url==='custody.html','the alert says who and the note, opens the secretariat '+JSON.stringify(r));
+PUSHED.length=0;
+const mid=r&&post({action:'medClearList',token:tSec}).list.find(x=>x.studentId===stu.id&&x.status==='pending').id;
+r=post({action:'medClearApprove',token:tSec,id:mid,guardian:'والد الطالب'});assert(r.success,'approved');
+assert(PUSHED.some(u=>/SCOUT1/.test(u)),'the gate phone is alerted');
+r=post({action:'pushPeek',endpoint:'https://web.push.apple.com/SCOUT1',sk:pSc.sk});assert(r.success&&/خروج طالب/.test(r.title)&&r.title.includes(stu.name)&&/والد الطالب/.test(r.body)&&r.url==='gate.html'&&!/الطريق/.test(JSON.stringify(r)),'gate alert: name + receiver, opens the gate, never the doctor note');
 }
 // ---- camp readiness + closing the camp by itself
 {
