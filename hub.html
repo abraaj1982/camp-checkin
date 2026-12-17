@@ -164,8 +164,14 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
           <option value="admin">أدمن (السكرتارية) — كل الصلاحيات</option>
         </select>
 
-        <label class="field">رقم الباص المخصَّص (لمن يسجّل حضور باص محدد)</label>
-        <select id="newAssignedBus"><option value="">بلا باص</option></select>
+        <div id="newBusBox">
+          <label class="field">رقم الباص المخصَّص (اختياري، لمن يسجّل حضور باص محدد)</label>
+          <select id="newAssignedBus"><option value="">بلا باص</option></select>
+        </div>
+        <div id="newCommBox" style="display:none">
+          <label class="field">لجنة الأنشطة (تحدّد أي أنشطة يراها. اتركها فارغة ليرى كل الأنشطة)</label>
+          <div class="ticks" id="newComm"></div>
+        </div>
 
         <div id="newTicksArea">
           <h3>الشاشات (ضع علامة صح على ما يحتاجه)</h3>
@@ -487,6 +493,10 @@ async function ensureCatalog() {
 }
 
 // Screens cancelled after the planning meeting (finance/budgets) are hidden from the tick-boxes.
+const BUS_ROLES = ['supervisor', 'general_supervisor'];            // only these work on buses
+const ACT_ROLES = ['activity_supervisor', 'activity_head'];       // activity staff: choose their committee
+const ACT_COMMS = ['C07', 'C08', 'C09', 'C10'];                   // religious/cultural 7-9, sports 7-9, 10-11, general religious
+const actCommItems = () => catalog.committees.filter(c => ACT_COMMS.indexOf(c.id) !== -1).map(c => ({ key: c.id, label: c.name }));
 const HIDDEN_PERMS = ['committee', 'finance', 'approve', 'budget'];
 function screenItems() { return catalog.permissions.filter(p => p.group === 'شاشة' && HIDDEN_PERMS.indexOf(p.key) === -1).map(p => ({ key: p.key, label: p.label })); }
 const PERM_LABEL_FIX = { activity: 'متابعة الكوادر: من متصل الآن، وآخر عملية له، وعدد عملياته اليوم (بلا بيانات طلاب)' }; // the name shown in the app (the stored catalogue name may be older)
@@ -508,6 +518,9 @@ function applyPresetToNewForm() {
   const preset = ROLE_PRESETS[roleSelect.value] || [];
   renderTicks(newScreens, screenItems(), preset);
   renderTicks(newPowers, powerItems(), preset);
+  const isAct = ACT_ROLES.indexOf(roleSelect.value) !== -1, isBus = BUS_ROLES.indexOf(roleSelect.value) !== -1;
+  document.getElementById('newBusBox').style.display = isBus ? '' : 'none'; if (!isBus) document.getElementById('newAssignedBus').value = '';
+  document.getElementById('newCommBox').style.display = isAct ? '' : 'none'; renderTicks(document.getElementById('newComm'), actCommItems(), []);
   document.getElementById('newTicksArea').style.display = roleSelect.value === 'admin' ? 'none' : 'block';
 }
 roleSelect.addEventListener('change', applyPresetToNewForm);
@@ -529,9 +542,9 @@ form.addEventListener('submit', async (e) => {
     password: document.getElementById('newPassword').value,
     fullName: document.getElementById('newFullName').value.trim(),
     role: roleSelect.value,
-    assignedBus: document.getElementById('newAssignedBus').value.trim(),
+    assignedBus: BUS_ROLES.indexOf(roleSelect.value) !== -1 ? document.getElementById('newAssignedBus').value.trim() : '',
     permissions: isAdminRole ? [] : ticked(newScreens).concat(ticked(newPowers)),
-    committees: []
+    committees: ACT_ROLES.indexOf(roleSelect.value) !== -1 ? ticked(document.getElementById('newComm')) : []
   };
 
   try {
@@ -852,6 +865,7 @@ async function openEditor(u, passwordOnly) {
     const screensDiv = document.createElement('div'); screensDiv.className = 'ticks';
     const powersDiv = document.createElement('div'); powersDiv.className = 'ticks power';
     const busInput = document.createElement('select'); fillBusSelect(busInput, u.assignedBus || '', u.fullName);
+    const commDiv = document.createElement('div'); commDiv.className = 'ticks';
 
     // Save the whole access state; queued so fast clicks never overwrite each other.
     let saving = false, again = false;
@@ -860,10 +874,10 @@ async function openEditor(u, passwordOnly) {
       saving = true; flash('… جارٍ الحفظ');
       try {
         const payload = { action: 'updateUserAccess', targetUsername: u.username,
-          permissions: isAdmin ? [] : ticked(screensDiv).concat(ticked(powersDiv)), committees: u.committees || [] }; // committees are no longer edited here; what is saved stays as it is
-        if (!isAdmin) payload.assignedBus = busInput.value.trim();
+          permissions: isAdmin ? [] : ticked(screensDiv).concat(ticked(powersDiv)), committees: (u.committees || []).filter(c => ACT_COMMS.indexOf(c) === -1).concat(commDiv.isConnected ? ticked(commDiv) : (u.committees || []).filter(c => ACT_COMMS.indexOf(c) !== -1)) }; // only the activity committees are edited here; the rest stays as saved
+        if (!isAdmin) payload.assignedBus = busInput.isConnected ? busInput.value.trim() : (u.assignedBus || '');
         const d = await api(payload);
-        if (d.success) { flash('✓ ' + what + ' — يسري فوراً'); u.permissions = payload.permissions; u.assignedBus = payload.assignedBus; refreshUserRow(u); }
+        if (d.success) { flash('✓ ' + what + ' — يسري فوراً'); u.permissions = payload.permissions; u.assignedBus = payload.assignedBus; u.committees = payload.committees; refreshUserRow(u); }
         else { flash('❌ ' + (d.error || 'فشل الحفظ'), true); fillBusSelect(busInput, u.assignedBus || '', u.fullName); }
       } catch (e) { flash('تعذّر الاتصال بالخادم. أعد المحاولة.', true); }
       saving = false;
@@ -880,8 +894,12 @@ async function openEditor(u, passwordOnly) {
       note.textContent = 'هذا الحساب بدور «أدمن» ويملك كل الصلاحيات دائماً. يمكنك فقط تحديد لجانه.';
       box.appendChild(note);
     } else {
-      const h4 = document.createElement('h3'); h4.textContent = 'رقم الباص (لمشرف الباص)'; box.appendChild(h4);
-      box.appendChild(busInput);
+      const showBus = BUS_ROLES.indexOf(u.role) !== -1 || !!u.assignedBus;   // others have nothing to do with buses
+      if (showBus) { const h4 = document.createElement('h3'); h4.textContent = 'رقم الباص (اختياري، لمشرف الباص)'; box.appendChild(h4); box.appendChild(busInput); }
+      const showComm = ACT_ROLES.indexOf(u.role) !== -1 || (u.permissions || []).some(k => k === 'actenter' || k === 'actpublish');
+      if (showComm) { const h5 = document.createElement('h3'); h5.textContent = 'لجنة الأنشطة (فارغة = يرى كل الأنشطة)'; box.appendChild(h5); box.appendChild(commDiv);
+        renderTicks(commDiv, actCommItems(), (u.committees || []).filter(c => ACT_COMMS.indexOf(c) !== -1));
+        commDiv.addEventListener('change', e => { if (e.target.type === 'checkbox') saveAccess('حُفظت لجنة الأنشطة'); }); }
       const h1 = document.createElement('h3'); h1.textContent = 'الشاشات (علامة صح = تُضاف فوراً)'; adv.appendChild(h1);
       renderTicks(screensDiv, screenItems(), u.permissions || []); adv.appendChild(screensDiv);
       const h2 = document.createElement('h3'); h2.textContent = 'صلاحيات خاصة (حساسة: امنحها لأقل عدد ممكن)'; adv.appendChild(h2);
