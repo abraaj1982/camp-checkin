@@ -73,6 +73,8 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
 .saved{position:sticky;bottom:10px;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--okbg);color:var(--ok);font-weight:600;text-align:center;display:none;box-shadow:var(--shadow)}.saved.show{display:block}.saved.bad{background:var(--badbg);color:var(--bad)}
 #bulletinList>div{padding:10px 0;border-top:1px solid var(--line)}#bulletinList>div:first-child{border-top:0;padding-top:0}
 /* printed list of the users and their permissions (never contains passwords) */
+/* the two occasional tools (staff follow-up, readiness): small one-line cards, like a tile, not big blocks */
+.card.sm{padding:8px 14px;margin-top:10px}.card.sm .smrow{display:flex;justify-content:space-between;align-items:center;gap:8px}.card.sm h2{margin:0;font-size:15px;font-weight:700}.card.sm .smbtn{width:auto!important;min-height:34px!important;height:34px;padding:0 14px!important;font-size:13px!important;flex:none}
 #userPrint{display:none}
 @media print{
   @page{size:A4 landscape;margin:10mm}
@@ -109,9 +111,9 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
     <div class="hint" id="noTiles" style="display:none;">لا توجد شاشات مفعّلة لحسابك بعد. تواصل مع السكرتارية.</div>
   </div>
 
-  <div class="card" id="actCard" hidden><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">👥 متابعة الكوادر <span id="actN" style="font-size:14px;font-weight:700;color:var(--muted)"></span></h2><button type="button" class="btn alt" id="actBtn" style="padding:8px 14px">عرض</button></div><input type="search" id="actSearch" placeholder="ابحث بالاسم" hidden style="width:100%;margin-top:8px"><div id="actBody" style="margin-top:8px;font-size:14px"></div></div>
+  <div class="card sm" id="actCard" hidden><div class="smrow"><h2>👥 متابعة الكوادر <span id="actN" style="font-size:13px;font-weight:700;color:var(--muted)"></span></h2><button type="button" class="btn alt smbtn" id="actBtn">عرض</button></div><input type="search" id="actSearch" placeholder="ابحث بالاسم" hidden style="width:100%;margin-top:8px"><div id="actBody" style="margin-top:8px;font-size:14px"></div></div>
 
-  <div class="card" id="readyCard" hidden><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">✅ جاهزية المخيم</h2><button type="button" class="btn alt" id="readyBtn" style="padding:8px 14px">عرض</button></div><div id="readyBody" style="margin-top:8px;font-size:14px;line-height:1.8"></div></div><!-- the committee head (permission «callsin»): supervisors' calls; empty for everyone else -->
+  <div class="card sm" id="readyCard" hidden><div class="smrow"><h2>✅ جاهزية المخيم</h2><button type="button" class="btn alt smbtn" id="readyBtn">عرض</button></div><div id="readyBody" style="margin-top:8px;font-size:14px;line-height:1.8"></div></div><!-- the committee head (permission «callsin»): supervisors' calls; empty for everyone else -->
 
 
   <div id="adminArea" style="display:none;">
