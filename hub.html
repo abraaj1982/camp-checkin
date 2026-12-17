@@ -285,7 +285,7 @@ const ROLE_PRESETS = {
   custody_officer: ['custody'],
   secretariat: ['custody', 'print', 'reports', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts'],
   activity_supervisor: ['actenter'],
-  activity_head: ['actpublish'],
+  activity_head: ['actpublish', 'display'],
   scout: ['gate'],
   printer: ['print'],
   support: ['support'],
@@ -400,7 +400,7 @@ function renderTiles() {
     if (!SCREEN_LINKS[k]) { const s = document.createElement('div'); s.className = 'pill'; s.style.cssText = 'font-size:11.5px;color:var(--muted)'; s.textContent = H().soon; a.appendChild(s); }
     box.appendChild(a);
   });
-  if (can('announce') || can('results') || can('verify')) {
+  if (can('display') || can('announce') || can('results') || can('verify')) {
     const a = document.createElement('a');
     a.className = 'tile'; a.href = 'display.html'; a.target = '_blank'; a.rel = 'noopener';
     a.innerHTML = '<div class="i">📺</div><div class="t"></div>'; a.querySelector('.t').textContent = H().tv; a.title = H().tvS;
@@ -467,7 +467,7 @@ document.getElementById('backBtn').addEventListener('click', () => { location.ha
 const PERM_SECTIONS = [
   ['الباصات', ['checkin', 'allbuses', 'undo']],
   ['الاستقبال', ['counter', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts']],
-  ['الأنشطة', ['actenter', 'actpublish']],
+  ['الأنشطة', ['actenter', 'actpublish', 'display']],
   ['الطبي والتغذية', ['medical', 'nutrition']],
   ['الخروج والبوابة', ['custody', 'gate']],
   ['الإدارة والتقارير', ['dashboard', 'reports', 'print', 'readiness', 'activity', 'users', 'manage', 'support', 'override', 'callsin', 'team']],
