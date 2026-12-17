@@ -783,9 +783,9 @@ function fillBusSelect(sel, current, selfName) {
 }
 
 async function loadUsersList() {
-  await loadBusOptions();
+  const busP = loadBusOptions(); // both requests run at the same time (the list used to wait for the bus numbers first)
   try {
-    const data = await api({ action: 'listUsers' });
+    const data = await api({ action: 'listUsers' }); await busP;
     if (!data.success) {
       usersListBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: var(--sap-red);"></td></tr>';
       usersListBody.querySelector('td').textContent = data.error || 'فشل التحميل';
