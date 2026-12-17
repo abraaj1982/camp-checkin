@@ -13,14 +13,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   mk('sport', ['actenter'], ['C08']); mk('cult', ['actenter'], ['C07']); mk('head', ['actpublish'], []);
   const tok = u => P({ action: 'login', username: u, password: 'load-test-1' }).token;
   const b = await chromium.launch();
-  async function as(u, perms) {
+  async function as(u, perms, q) {
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), t = tok(u);
     await c.route('**/*', async r => { const url = r.request().url();
       if (url.startsWith('https://script.google.com/')) { const body = r.request().postData() || '{}'; const x = await (await fetch(srv.apiUrl, { method: 'POST', body })).text(); return r.fulfill({ status: 200, contentType: 'application/json', body: x }); }
       if (/^http:\/\/127\.0\.0\.1/.test(url)) return r.continue(); return r.abort(); });
     await c.addInitScript(([t, p]) => { sessionStorage.setItem('mukhayyam_token', t); sessionStorage.setItem('mukhayyam_permissions', JSON.stringify(p)); sessionStorage.setItem('mukhayyam_fullName', 'مستخدم'); sessionStorage.setItem('mk_loc_off', '1'); }, [t, perms]);
     const p = await c.newPage(); p.on('dialog', d => d.accept()); p.on('pageerror', e => { console.log('PAGE ERROR', e.message); fails++; });
-    await p.goto(srv.webUrl + '/activities.html'); await p.waitForTimeout(1200); return p;
+    await p.goto(srv.webUrl + '/activities.html' + (q || '')); await p.waitForTimeout(1200); return p;
   }
   const idle = p => p.waitForFunction(() => !window.MKOutbox || !MKOutbox.pending().length, null, { timeout: 15000 });
 
@@ -64,7 +64,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   await cu.click('[data-dec="submit"]'); await cu.waitForTimeout(800);
 
   // 3) head: sees what waits, returns one, publishes
-  const hd = await as('head', ['actpublish']);
+  const hd = await as('head', ['actpublish'], '?m=head');
   ok(/2 نتائج بانتظار/.test(await hd.locator('.banner').first().innerText()), 'the head sees 2 waiting');
   await hd.screenshot({ path: OUT + '/act_5_head_home.png', fullPage: true });
   await hd.click('[data-open="league|7-9|أ"]'); await hd.waitForSelector('[data-dec="publish"]');

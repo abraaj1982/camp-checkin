@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>الأنشطة — MUKHAYYAM</title>
+<title>مشرف الأنشطة — MUKHAYYAM</title>
 <link rel="stylesheet" href="theme.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#372A25">
@@ -46,7 +46,7 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}table.st td,table.st
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
     <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
-  <section class="hero compact"><div class="ic" aria-hidden="true">🏅</div><div><h1>الأنشطة</h1><p id="hS">إدخال النتائج واعتمادها</p></div></section>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🏅</div><div><h1 id="hT">مشرف الأنشطة</h1><p id="hS">إدخال نتائج الأنشطة وإرسالها لرئيس الأنشطة</p></div></section>
   <div id="mkCalls" data-role="notify"></div>
   <main id="app"></main>
 </div>
@@ -74,7 +74,8 @@ async function api(payload) {
   if (r && r.code && AUTH_ERR.test(r.code)) { say('bad', 'انتهت الجلسة. سجّل الدخول مرة أخرى.'); render(); setTimeout(() => { sessionStorage.clear(); location.href = 'login.html'; }, 1500); throw new Error('auth'); }
   return r;
 }
-async function loadCfg() { try { const r = await api({ action: 'actConfig' }); if (r.success) st.cfg = r; else say('bad', r.error || 'تعذّر التحميل'); } catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); } }
+const HEAD = new URLSearchParams(location.search).get('m') === 'head'; // two screens: supervisor enters, the head reviews and publishes
+async function loadCfg() { try { const r = await api({ action: 'actConfig' }); if (r.success) { st.cfg = r; st.cfg.canPublish = !!(r.canPublish && HEAD); if (HEAD && !r.canPublish) say('bad', 'ليست لديك صلاحية رئيس الأنشطة'); } else say('bad', r.error || 'تعذّر التحميل'); } catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); } }
 async function loadState() {
   if (!st.cur) return; const c = st.cur;
   try { const r = await api({ action: 'actState', activity: c.act.id, cat: c.cat, grp: c.grp }); if (r.success && st.cur === c) { st.data = r; } } catch (e) {}
@@ -108,7 +109,8 @@ const medal = p => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p ? 
 
 /* ---------- views ---------- */
 function homeView() {
-  const acts = st.cfg.activities, l = acts.length;
+  const acts = HEAD ? st.cfg.activities.map(a => Object.assign({}, a, { groups: a.groups.filter(g => g.status !== 'draft') })).filter(a => a.groups.length) : st.cfg.activities, l = acts.length;
+  if (HEAD && !l) return `<div class="card muted">لا توجد نتائج مُرسلة للمراجعة بعد.</div>`;
   if (!l) return `<div class="card muted">لا توجد أنشطة لحسابك.</div>`;
   const pending = acts.reduce((n, a) => n + a.groups.filter(g => g.status === 'submitted').length, 0);
   return (st.cfg.canPublish && pending ? `<div class="banner warn">🏅 ${pending} ${pending === 1 ? 'نتيجة بانتظار' : 'نتائج بانتظار'} اعتمادك</div>` : '') + acts.map(a => `<section class="card">
@@ -171,7 +173,7 @@ function groupView() {
   const c = st.cur;
   return `<button class="chip" data-back="1">→ رجوع</button>
     <section class="card"><div class="act"><div class="aic">${c.act.icon}</div><div><b>${esc(c.act.name)}</b><div class="muted">${esc(st.cfg.cats[c.cat])} · المجموعة ${esc(c.grp)}</div></div></div>
-    ${st.data ? `<div style="margin-top:10px">${entryForm()}</div>` : '<div class="muted" style="margin-top:10px">...</div>'}</section>
+    ${st.data && !HEAD ? `<div style="margin-top:10px">${entryForm()}</div>` : '<div class="muted" style="margin-top:10px">...</div>'}</section>
     ${st.data ? tableView() + decisionView() + entriesView() : ''}`;
 }
 function totalsView() {
@@ -181,9 +183,10 @@ function totalsView() {
       ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done ? i + 1 : 0)}</b><div><b>${esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.done} نشاط · متوسط ${r.avg}</span><div class="bar"><i style="width:${Math.round(r.score / mx * 100)}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
 }
 function render() {
+  if (HEAD) { $('hT').textContent = 'رئيس الأنشطة'; $('hS').textContent = 'مراجعة النتائج المُرسلة واعتمادها ونشرها على شاشة العرض'; document.title = 'رئيس الأنشطة — MUKHAYYAM'; }
   document.documentElement.dataset.theme = st.theme; $('themeBtn').textContent = st.theme === 'light' ? '🌙 داكن' : '☀️ فاتح';
   const ae = document.activeElement, keep = ae && ae.id ? { id: ae.id, pos: ae.selectionStart } : null;
-  const tabs = `<div class="tabs"><button class="${st.tab === 'enter' ? 'on' : ''}" data-tab="enter">🏅 الأنشطة</button><button class="${st.tab === 'totals' ? 'on' : ''}" data-tab="totals">🏆 الترتيب العام</button></div>`;
+  const tabs = `<div class="tabs"><button class="${st.tab === 'enter' ? 'on' : ''}" data-tab="enter">${HEAD ? '📨 للمراجعة' : '🏅 الأنشطة'}</button><button class="${st.tab === 'totals' ? 'on' : ''}" data-tab="totals">🏆 الترتيب العام</button></div>`;
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${!st.cfg ? '<div class="card muted">...</div>' : st.cur ? groupView() : tabs + (st.tab === 'totals' ? totalsView() : homeView())}`;
   if (keep && $(keep.id) && ['INPUT', 'TEXTAREA'].indexOf($(keep.id).tagName) !== -1) { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
   if (window.mkShowBuild) window.mkShowBuild();

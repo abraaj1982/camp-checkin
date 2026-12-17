@@ -92,9 +92,10 @@ body{color:var(--ink);font-family:Tajawal,system-ui,sans-serif;font-weight:500;c
 .setup .back{display:block;text-align:center;margin-top:14px;padding:12px;border-radius:10px;border:1.5px solid rgba(55,42,37,.3);color:var(--dark);font-weight:800;text-decoration:none}
 .fs{position:fixed;bottom:8.6vw;left:3vw;z-index:30;padding:.4vw 1vw;font-size:1vw;opacity:.85}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+#exitBtn{position:fixed;top:1vw;inset-inline-start:1vw;z-index:60;cursor:pointer;padding:.7vw 1.6vw;border-radius:99px;background:rgba(251,243,215,.92);color:#372a25;font:800 max(14px,1.4vw) Tajawal,sans-serif;text-decoration:none;opacity:0;transition:opacity .4s;pointer-events:none}body.showx #exitBtn{opacity:1;pointer-events:auto}body.showx{cursor:auto!important}
 </style>
 </head>
-<body>
+<body><a href="hub.html" id="exitBtn" aria-label="خروج">✕ خروج</a>
 <div class="app">
   <header class="hd"><div class="logo" id="logo"><img src="brand/symbol.png" alt=""></div><div><div class="cname" id="cname"></div><div class="slogan"><img src="brand/slogan.png" alt="في الخير محملاً"><span id="slogan"></span></div></div><span class="live" id="live"><i></i><span id="liveTx">مباشر</span></span></header>
   <div class="main"><section class="stage"><div id="stage"></div><nav class="dots" id="dots"></nav></section><aside class="rail" id="rail"></aside></div>
@@ -104,6 +105,7 @@ body{color:var(--ink);font-family:Tajawal,system-ui,sans-serif;font-weight:500;c
 <div id="over"></div>
 <button class="fs" id="fsBtn">⛶ ملء الشاشة</button>
 <script>
+(function(){let t;const show=()=>{document.body.classList.add('showx');clearTimeout(t);t=setTimeout(()=>document.body.classList.remove('showx'),4000)};['mousemove','touchstart','pointerdown','keydown'].forEach(e=>addEventListener(e,show,{passive:true}))})(); // the exit button appears on any touch or mouse move, then hides after 4 seconds
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
 // The camp name can also be set from the system (CampName). The logo and the slogan come from the official files in brand/ (the guide forbids retyping the slogan).
 const CONFIG = { name: 'مخيم نشاط التدريس ١٣', slideSeconds: 12, adhanMinutes: 4, soonMinutes: 5 };
