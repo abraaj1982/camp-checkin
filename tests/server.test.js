@@ -703,8 +703,9 @@ assert(book.AuditLog.rows.some(x=>x[2]==='GATE_EXIT'&&x[1]==='scout1'),'audit: g
  q=post({action:'gateList',token:tsc});const gx=q.waiting.find(x=>x.id==='3003');assert(gx&&gx.medical===true&&gx.guardian==='والد 3003','now the gate sees him, tagged medical');
  assert(!JSON.stringify(q).includes('متابعة')&&!JSON.stringify(q).includes('حالة تحتاج'),'the gate never sees the doctor\'s note');
  q=post({action:'medClearApprove',token:ts,id:mid,guardian:'آخر'});assert(!q.success&&q.code==='NOT_PENDING','cannot approve twice');
- q=post({action:'medClearList',token:td});assert(q.list.find(x=>x.id===mid).status==='approved','the doctor sees that it was approved');
+ q=post({action:'medClearList',token:td});assert(q.list.find(x=>x.id===mid).status==='approved'&&q.list.find(x=>x.id===mid).exit==='waiting'&&q.list.find(x=>x.id===mid).note.includes('متابعة'),'the doctor sees that it was approved, still waiting at the gate, with his note');
  q=post({action:'gateConfirm',token:tsc,id:gx.wid});assert(q.success,'the scout confirms the exit');
+ q=post({action:'medClearList',token:td});assert(q.list.find(x=>x.id===mid).exit==='left'&&q.list.find(x=>x.id===mid).exitAt,'after the gate confirms, the doctor sees: left the camp');
  // returned to the doctor
  q=post({action:'medClearCreate',token:td,studentId:'3004',note:'محتمل',clientId:'mc3'});const mid2=q.id;
  q=post({action:'medClearReturn',token:ts,id:mid2,reason:''});assert(!q.success,'a reason is required to return it');

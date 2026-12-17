@@ -350,10 +350,13 @@ function handleMedClearList_(data) {
   return withAuth_(data, requireAnyPerm_(['medical', 'custody', 'manage']), function() {
     const byId = {}; readStudents_().students.forEach(function(s) { byId[s.id] = s; });
     const rank = { pending: 0, approved: 1, returned: 2 };
-    const list = readMedClear_().sort(function(a, b) { return (rank[a.status] - rank[b.status]) || (a.time < b.time ? 1 : -1); }).slice(0, 60).map(function(x) {
+    const all = readMedClear_(), wById = {}; // where the approved exit stands now: waiting at the gate / left / cancelled
+    if (all.some(function(x) { return x.status === 'approved'; })) readWithdrawals_().forEach(function(w) { wById[w.id] = w; });
+    const list = all.sort(function(a, b) { return (rank[a.status] - rank[b.status]) || (a.time < b.time ? 1 : -1); }).slice(0, 60).map(function(x) {
       const s = byId[x.studentId] || {};
       return { id: x.id, studentId: x.studentId, name: s.name || x.studentId, team: s.team || '', bus: s.bus || '', time: x.time, doctor: repUserName_(x.doctor), note: x.note, status: x.status,
-        handledBy: x.handledBy ? repUserName_(x.handledBy) : '', handledAt: x.handledAt, returnReason: x.returnReason };
+        handledBy: x.handledBy ? repUserName_(x.handledBy) : '', handledAt: x.handledAt, returnReason: x.returnReason,
+        exit: x.status !== 'approved' ? '' : ((wById[x.withdrawalId] || {}).status === 'open' ? 'waiting' : (wById[x.withdrawalId] || {}).status === 'closed' ? 'left' : 'cancelled'), exitAt: (wById[x.withdrawalId] || {}).closedAt || '' };
     });
     return { success: true, list: list, pending: list.filter(function(x) { return x.status === 'pending'; }).length };
   });

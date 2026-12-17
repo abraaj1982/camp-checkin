@@ -65,7 +65,7 @@ const T = {
   openNow: 'الحالات المفتوحة الآن', noOpen: 'لا توجد حالات مفتوحة.', ago: m => m < 1 ? 'الآن' : m < 60 ? 'منذ ' + m + ' دقيقة' : 'منذ ' + Math.floor(m / 60) + ' ساعة' + (m % 60 ? ' و' + (m % 60) + ' دقيقة' : ''),
   docBy: 'الطبيب', symptoms: 'الأعراض', diag: 'التشخيص', medG: 'الدواء المُعطى', opened: 'فُتحت', closedAt: 'أُغلقت', more: 'التفاصيل', less: 'إخفاء',
   fDay: ['اليوم', 'أمس', 'الكل'], fDoc: 'كل الأطباء', fQ: 'ابحث بالاسم أو الرقم أو الدواء…', noVisits: 'لا توجد زيارات مطابقة.',
-  allowExit: 'السماح بمغادرة المخيم', allowExitHint: 'يصل الطلب إلى السكرتارية وهي التي تقرر وتحوّله للكشافة. لا تفاصيل طبية تُرسل.', allowExitAsk: 'إرسال طلب السماح للطالب بمغادرة المخيم إلى السكرتارية؟', clrSent: 'أُرسل طلب السماح بالمغادرة إلى السكرتارية.',
+  allowExit: 'السماح بمغادرة المخيم', allowExitHint: 'يصل الطلب إلى السكرتارية وهي التي تقرر وتحوّله للكشافة. لا تفاصيل طبية تُرسل.', exNotePh: 'ملاحظة قصيرة غير طبية للسكرتارية (اختياري) — مثال: ولي الأمر في الطريق', exNone: 'لم يُطلب السماح بالمغادرة', exLeft: 'غادر المخيم', exWaiting: 'اعتمدته السكرتارية — بانتظار البوابة', exCancelled: 'أُلغي استئذان الخروج', clrDone: (n, t) => `✅ وصل طلب مغادرة ${n} إلى السكرتارية الساعة ${t}. ستجد قرارها هنا.`, clrSentAt: 'أُرسل', noteL: 'ملاحظتك', allowExitAsk: 'إرسال طلب السماح للطالب بمغادرة المخيم إلى السكرتارية؟', clrSent: 'أُرسل طلب السماح بالمغادرة إلى السكرتارية.',
   clrPending: 'بانتظار قرار السكرتارية', clrApproved: 'اعتمدته السكرتارية', clrReturned: 'أعادته السكرتارية', clrTitle: 'طلبات السماح بالمغادرة', clrNone: 'لا توجد طلبات.',
   total: 'إجمالي الزيارات', openN: 'مفتوحة', closedN: 'مغلقة', urgentN: 'عاجلة', avg: 'متوسط زمن الإغلاق (دقيقة)', byDay: 'حسب اليوم', byDoctor: 'حسب الطبيب', byClass: 'حسب الصف',
   error: 'تعذّر الاتصال. حاول مرة أخرى.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.',
@@ -84,14 +84,14 @@ const T = {
   openNow: 'Open cases now', noOpen: 'No open cases.', ago: m => m < 1 ? 'now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') + ' ago',
   docBy: 'Doctor', symptoms: 'Symptoms', diag: 'Diagnosis', medG: 'Medication given', opened: 'Opened', closedAt: 'Closed', more: 'Details', less: 'Hide',
   fDay: ['Today', 'Yesterday', 'All'], fDoc: 'All doctors', fQ: 'Search name, number or medication…', noVisits: 'No matching visits.',
-  allowExit: 'Allow leaving the camp', allowExitHint: 'The request goes to the secretariat, which decides and forwards it to the scouts. No medical details are sent.', allowExitAsk: 'Send the request to allow this student to leave the camp to the secretariat?', clrSent: 'The request to allow leaving was sent to the secretariat.',
+  allowExit: 'Allow leaving the camp', allowExitHint: 'The request goes to the secretariat, which decides and forwards it to the scouts. No medical details are sent.', exNotePh: 'Short non-medical note for the secretariat (optional) — e.g. guardian is on the way', exNone: 'No leave request sent', exLeft: 'Left the camp', exWaiting: 'Approved — waiting at the gate', exCancelled: 'Leave cancelled', clrDone: (n, t) => `✅ The leave request for ${n} reached the secretariat at ${t}. Its decision will show here.`, clrSentAt: 'Sent', noteL: 'Your note', allowExitAsk: 'Send the request to allow this student to leave the camp to the secretariat?', clrSent: 'The request to allow leaving was sent to the secretariat.',
   clrPending: 'Waiting for the secretariat', clrApproved: 'Approved by the secretariat', clrReturned: 'Returned by the secretariat', clrTitle: 'Leave-the-camp requests', clrNone: 'No requests.',
   total: 'Total visits', openN: 'Open', closedN: 'Closed', urgentN: 'Urgent', avg: 'Avg. time to close (min)', byDay: 'By day', byDoctor: 'By doctor', byClass: 'By class',
   error: 'Connection problem. Try again.', sessionEnd: 'Session expired. Please log in again.',
   codes: { ALREADY_OPEN: 'This student already has an open case', NOT_OPEN: 'Case is closed', TREATMENT_REQUIRED: 'Write the diagnosis before closing', NOT_FOUND: 'Student not found', ALREADY_PENDING: 'A request already exists for this student', NEEDS_SETUP: 'Run SETUP_createTabs once (medication and follow-up columns)' } }
 };
 const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), tab: 'clinic', q: '', results: [], cur: null, notes: null, caseOpen: false, f: { c: '', t: '', m: '' }, severity: 'normal',
-  cases: [], roster: null, rosterLow: [], loaded: false, clr: [], clrPending: 0, msg: null, caseMsg: {}, drafts: {}, vf: { day: 'today', doc: '', q: '' }, openRows: {} };
+  cases: [], exNote: {}, roster: null, rosterLow: [], loaded: false, clr: [], clrPending: 0, msg: null, caseMsg: {}, drafts: {}, vf: { day: 'today', doc: '', q: '' }, openRows: {} };
 const L = () => T[st.lang];
 const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
 const errText = r => (r && L().codes && L().codes[r.code]) || (r && r.error) || L().error;
@@ -198,18 +198,26 @@ async function saveCase(id, close) {
   } catch (e) { if (e.message !== 'auth') msg('bad', L().error); }
   st.busy = false; render();
 }
-function exitBlock(c) {
-  const l = L(), mine = st.clr.filter(x => x.studentId === c.studentId).sort((p, q) => (p.time < q.time ? 1 : -1))[0];
-  if (mine && mine.status === 'pending') return `<div class="banner warn" style="margin:10px 0 0">🚪 ${l.clrPending}</div>`;
-  if (mine && mine.status === 'approved') return `<div class="banner" style="margin:10px 0 0;background:var(--okbg);color:var(--ok)">🚪 ${l.clrApproved}</div>`;
-  return `${mine && mine.status === 'returned' ? `<div class="banner warn" style="margin:10px 0 0">🚪 ${l.clrReturned}${mine.returnReason ? ': ' + esc(mine.returnReason) : ''}</div>` : ''}<button class="btn go full" style="margin-top:10px" data-allowexit="${esc(c.studentId)}">✅ ${l.allowExit}</button><div class="muted" style="font-size:12.5px;margin-top:4px">${l.allowExitHint}</div>`;
+const latestClr = sid => st.clr.filter(x => x.studentId === sid).sort((p, q) => (p.time < q.time ? 1 : -1))[0];
+const exStatus = m => { const l = L(); return !m ? `<span class="pill">${l.exNone}</span>` : m.status === 'pending' ? `<span class="pill warn">⏳ ${l.clrPending}</span>` : m.status === 'returned' ? `<span class="pill warn">↩ ${l.clrReturned}</span>` : m.exit === 'left' ? `<span class="pill ok">🚪 ${l.exLeft}${m.exitAt ? ' · ' + hm(m.exitAt) : ''}</span>` : m.exit === 'cancelled' ? `<span class="pill">${l.exCancelled}</span>` : `<span class="pill ok">✅ ${l.exWaiting}</span>`; };
+/* the one exit control: status line + (when allowed) an optional note + the button. Used on open cases AND on closed visits. */
+function exitCtl(sid) {
+  const l = L(), m = latestClr(sid), key = 'exn-' + sid;
+  let h = `<div style="margin:10px 0 0"><b>🚪 ${l.tLeaveShort || ''}</b> ${exStatus(m)}</div>`;
+  if (m && m.status === 'pending') return h + `<div class="muted" style="font-size:12.5px;margin-top:4px">${l.clrSentAt} ${hm(m.time)}${m.note ? ' · ' + l.noteL + ': ' + esc(m.note) : ''}</div>`;
+  if (m && m.status === 'approved' && m.exit !== 'cancelled') return h;
+  if (m && m.status === 'returned' && m.returnReason) h += `<div class="banner warn" style="margin:6px 0 0">↩ ${esc(m.returnReason)}</div>`;
+  return h + `<textarea class="ta" id="${key}" rows="2" maxlength="200" placeholder="${esc(l.exNotePh)}" data-exn="${esc(sid)}">${esc(st.exNote[sid] || '')}</textarea><button class="btn go full" style="margin-top:8px" data-allowexit="${esc(sid)}" ${st.busy ? 'disabled' : ''}>✅ ${l.allowExit}</button><div class="muted" style="font-size:12.5px;margin-top:4px">${l.allowExitHint}</div>`;
 }
+const exitBlock = c => exitCtl(c.studentId);
 async function allowExit(sid) {
-  if (!confirm(L().allowExitAsk)) return;
-  try { const r = await api({ action: 'medClearCreate', studentId: sid, note: '', clientId: uid() });
-    if (r.success) { say('ok', L().clrSent); if (!r.repeated) { st.clr.unshift({ id: r.id, studentId: sid, name: (st.cases.find(c => c.studentId === sid) || {}).name || sid, status: 'pending', time: new Date().toISOString(), note: '' }); st.clrPending++; } loadClr().then(render); } else say('bad', errText(r));
+  if (st.busy || !confirm(L().allowExitAsk)) return;
+  const nm = (st.cases.find(c => c.studentId === sid) || (st.roster || []).find(x => x.id === sid) || {}).name || sid, note = (st.exNote[sid] || '').trim().slice(0, 200);
+  st.busy = true; say('ok', '⏳ جاري الإرسال…'); render();
+  try { const r = await api({ action: 'medClearCreate', studentId: sid, note: note, clientId: uid() });
+    if (r.success) { say('ok', L().clrDone(nm, hm(new Date().toISOString()))); delete st.exNote[sid]; if (!r.repeated) { st.clr.unshift({ id: r.id, studentId: sid, name: nm, status: 'pending', time: new Date().toISOString(), note: note }); st.clrPending++; } loadClr().then(render); } else say('bad', errText(r));
   } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  st.busy = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function openCaseCard(c) {
   const l = L(), d = draft(c), m = st.caseMsg[c.id];
@@ -237,15 +245,15 @@ function logView() {
   const rows = shown.length ? shown.map(c => `<div class="vrow"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(c.name)}</b><span class="pill ${c.status === 'open' ? 'warn' : 'ok'}">${l[c.status]}</span></div>
       <div class="muted" style="font-size:13px">${dt(c.openedAt)} · ${esc(c.studentId)}${c.cls ? ' · ' + l.cls + ' ' + esc(c.cls) : ''}${c.age ? ' · ' + l.age + ': ' + esc(c.age) : ''} · ${l.docBy}: ${esc(c.doctor || '')}${c.severity === 'urgent' ? ` · <span style="color:#b3261e;font-weight:700">${l.urgent}</span>` : ''}</div>
       <div style="margin:4px 0;font-size:14px">${esc(String(c.complaint || '').slice(0, 120))}${String(c.complaint || '').length > 120 ? '…' : ''}${c.medication ? ` <span class="pillb">💊 ${esc(String(c.medication).slice(0, 40))}</span>` : ''}</div>
-      <button class="chip" data-row="${esc(c.id)}">${st.openRows[c.id] ? l.less : l.more}</button>${st.openRows[c.id] ? visitDetail(c) + (c.closedAt ? `<div class="muted" style="font-size:12.5px;margin-top:6px">${l.closedAt} ${dt(c.closedAt)}${c.closedByName ? ' · ' + l.docBy + ': ' + esc(c.closedByName) : ''}</div>` : '') : ''}</div>`).join('') : `<div class="muted">${l.noVisits}</div>`;
+      <div style="margin:4px 0">${exStatus(latestClr(c.studentId))}</div><button class="chip" data-row="${esc(c.id)}">${st.openRows[c.id] ? l.less : l.more}</button>${st.openRows[c.id] ? visitDetail(c) + exitCtl(c.studentId) + (c.closedAt ? `<div class="muted" style="font-size:12.5px;margin-top:6px">${l.closedAt} ${dt(c.closedAt)}${c.closedByName ? ' · ' + l.docBy + ': ' + esc(c.closedByName) : ''}</div>` : '') : ''}</div>`).join('') : `<div class="muted">${l.noVisits}</div>`;
   return `<section class="card"><input id="vq" type="search" value="${esc(f.q)}" placeholder="${esc(l.fQ)}" autocomplete="off">${seg}
     <select id="vdoc" style="margin-bottom:8px"><option value="">${l.fDoc}</option>${docs.map(d => `<option value="${esc(d)}" ${f.doc === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>${rows}</section>`;
 }
 function leaveView() {
   const l = L();
   if (!st.clr.length) return `<div class="card muted">${l.clrNone}</div>`;
-  return `<section class="card"><h2 class="h2" style="margin-bottom:8px">${l.clrTitle}</h2>` + st.clr.map(x => `<div class="item"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(x.name)}</b><span class="pill ${x.status === 'pending' ? 'warn' : x.status === 'approved' ? 'ok' : ''}">${x.status === 'pending' ? l.clrPending : x.status === 'approved' ? l.clrApproved : l.clrReturned}</span></div>
-    <div class="muted" style="font-size:13px">${esc(x.studentId)} · ${dt(x.time)}</div>${x.status === 'returned' && x.returnReason ? `<div class="banner warn" style="margin:6px 0 0">↩ ${esc(x.returnReason)}</div>` : ''}</div>`).join('') + '</section>';
+  return `<section class="card"><h2 class="h2" style="margin-bottom:8px">${l.clrTitle}</h2>` + st.clr.map(x => `<div class="item"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(x.name)}</b>${exStatus(x)}</div>
+    <div class="muted" style="font-size:13px">${esc(x.studentId)} · ${dt(x.time)}${x.note ? ' · ' + l.noteL + ': ' + esc(x.note) : ''}</div>${x.status === 'returned' && x.returnReason ? `<div class="banner warn" style="margin:6px 0 0">↩ ${esc(x.returnReason)}</div>` : ''}</div>`).join('') + '</section>';
 }
 function statsView() {
   const l = L(), cs = st.cases; if (!cs.length && !st.loaded) return `<div class="card muted">...</div>`;
@@ -271,6 +279,7 @@ document.addEventListener('input', e => {
   if (i === 'q') onQ(t.value);
   else if (i === 'vq') { st.vf.q = t.value; render(); }
   else if (i === 'f-c' || i === 'f-t' || i === 'f-m') { st.f[i.slice(2)] = t.value; if (i === 'f-c') { const sb = document.querySelector('[data-opencase]'); if (sb) { sb.disabled = st.f.c.trim().length < 3; sb.style.opacity = sb.disabled ? '.5' : ''; } } }
+  else if (t.dataset && t.dataset.exn) st.exNote[t.dataset.exn] = t.value;
   else if (t.dataset && t.dataset.cid) { const c = st.cases.find(x => x.id === t.dataset.cid); if (c) draft(c)[t.dataset.d] = t.value; }
 });
 document.addEventListener('change', e => { if (e.target.id === 'vdoc') { st.vf.doc = e.target.value; render(); } });
