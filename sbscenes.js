@@ -7,6 +7,7 @@
 .sb.light{--bg:#FBF3D7;--ink:#372A25;--mute:rgba(55,42,37,.66);--line:rgba(55,42,37,.14);--gold:#a8740f;--heat:168,116,15;--t0:#257de0;--t1:#f47230;--t2:#00b894;--t3:#f2a600;--t4:#ee7fac;--t5:#6a4ce2;--t6:#008a17;--t7:#ec4647}
 .sb{width:1600px;height:900px;background:var(--bg);color:var(--ink);position:relative;overflow:hidden;font-family:Tajawal,system-ui,sans-serif;font-variant-numeric:tabular-nums;direction:rtl}
 .sb *{box-sizing:border-box;margin:0;padding:0}
+.sb.bare{height:740px;background:transparent}.sb.bare .sc{inset:6px 40px}.sbwrap{position:absolute;inset:0;overflow:hidden}.sbwrap .sb{position:absolute;left:50%;top:50%;margin:-370px 0 0 -800px;transform-origin:center center}
 .sb .hd{position:absolute;inset:40px 64px auto;display:flex;align-items:center;gap:22px;height:70px}.sb .hd img{height:64px}
 .sb .hd .t{font:400 40px Lalezar,Tajawal}.sb .hd .s{font-size:19px;color:var(--mute);font-weight:700}.sb .hd .sp{margin-inline-start:auto;display:flex;gap:10px}
 .sb .chip{padding:8px 20px;border:1px solid var(--line);border-radius:99px;font-weight:800;font-size:20px;color:var(--mute)}.sb .chip.on{background:var(--gold);color:var(--bg);border-color:var(--gold)}
@@ -49,12 +50,12 @@
   function ranksAt(rows, w, i) { return rows.map(r => ({ l: r.label, v: cum(r, w)[i] === undefined ? -1 : cum(r, w)[i] })).sort((a, b) => b.v - a.v || (a.l < b.l ? -1 : 1)).map(x => x.l); }
 
   function race(T, key) {
-    const rows = T.rows, w = T.w || 1, mx = Math.max(1, T.max), top = rows.length ? rows[0].score : 0, n = Math.max(0, ...rows.map(r => (r.pts || []).length));
+    const rows = T.rows.slice(0, 8), rh = Math.min(94, Math.floor(540 / Math.max(1, rows.length))), w = T.w || 1, mx = Math.max(1, T.max), top = rows.length ? rows[0].score : 0, n = Math.max(0, ...rows.map(r => (r.pts || []).length));
     const before = n >= 2 ? ranksAt(rows, w, n - 2) : null, old = prev[key] || {};
     prev[key] = {}; rows.forEach((r, i) => { prev[key][r.label] = { i, s: r.score }; });
-    return `<div class="ttl">الترتيب العام</div><div class="sub">النقاط من ${mx} · بعد ${n} ${n === 1 ? 'نشاط' : 'أنشطة'} منشورة</div><div style="position:relative;height:560px">` + rows.slice(0, 8).map((r, i) => {
+    return `<div class="ttl">الترتيب العام</div><div class="sub">النقاط من ${mx} · بعد ${n} ${n === 1 ? 'نشاط' : 'أنشطة'} منشورة</div><div style="position:relative;height:560px">` + rows.map((r, i) => {
       const was = before ? before.indexOf(r.label) : -1, dl = was < 0 ? 0 : was - i, o = old[r.label];
-      return `<div class="r ${i ? '' : 'l'}" data-top="${i * 94}" data-from="${o ? o.i * 94 : i * 94}" style="top:${o ? o.i * 94 : i * 94}px"><div class="n">${i + 1}</div>${tile(r, i)}<div class="nm">الفريق ${esc(r.label)}<small>${r.done} ${r.done === 1 ? 'نشاط' : 'أنشطة'}</small><span class="stars-row">${stars(r, rows)}</span></div><div class="trk"><i data-w="${r.score / mx * 100}" style="background:${COL(r.team, i)}"></i></div><div class="pt" data-n="${r.score}" data-f="${o ? o.s : 0}">0</div><div class="gp">${i ? `<span style="direction:ltr;unicode-bidi:isolate">${top - r.score}</span> نقطة خلف المتصدر` : 'المتصدر'}${dl > 0 ? `<span class="d up">▲ ${dl}</span>` : dl < 0 ? `<span class="d dn">▼ ${-dl}</span>` : ''}</div></div>`; }).join('') + '</div>';
+      return `<div class="r ${i ? '' : 'l'}" data-top="${i * rh}" style="height:${rh - 2}px;top:${o ? o.i * rh : i * rh}px"><div class="n">${i + 1}</div>${tile(r, i)}<div class="nm">الفريق ${esc(r.label)}<small>${r.done} ${r.done === 1 ? 'نشاط' : 'أنشطة'}</small><span class="stars-row">${stars(r, rows)}</span></div><div class="trk"><i data-w="${r.score / mx * 100}" style="background:${COL(r.team, i)}"></i></div><div class="pt" data-n="${r.score}" data-f="${o ? o.s : 0}">0</div><div class="gp">${i ? `<span style="direction:ltr;unicode-bidi:isolate">${top - r.score}</span> نقطة خلف المتصدر` : 'المتصدر'}${dl > 0 ? `<span class="d up">▲ ${dl}</span>` : dl < 0 ? `<span class="d dn">▼ ${-dl}</span>` : ''}</div></div>`; }).join('') + '</div>';
   }
   function line(T) {
     const rows = T.rows.slice(0, 8), w = T.w || 1, n = Math.max(...rows.map(r => (r.pts || []).length)), acts = (rows.slice().sort((a, b) => (b.acts || []).length - (a.acts || []).length)[0] || {}).acts || [];
@@ -104,6 +105,9 @@
   function frame(inner, o) { // o: {theme, title, sub, cats:[names], cur, dots:[n,i], note}
     return `<div class="sb${o.theme === 'light' ? ' light' : ''}"><div class="hd"><img src="brand/symbol.png" alt=""><div><div class="t">لوحة نقاط الفرق</div><div class="s">${esc(o.sub || 'مخيم نشاط التدريس ١٣')}</div></div><div class="sp">${(o.cats || []).map((c, i) => `<span class="chip${i === o.cur ? ' on' : ''}">${esc(c)}</span>`).join('')}</div></div><div class="sc on" id="sbScene">${inner}</div><div class="foot"><span>${esc(o.note || '')}</span><div class="dots">${Array.from({ length: (o.dots || [0])[0] }, (_, i) => `<i class="${i === o.dots[1] ? 'on' : ''}"></i>`).join('')}</div></div></div>`;
   }
+  // The scene on its own, without our header and footer: this is how it sits inside the camp display (dark or light, following the display).
+  function bare(inner, tone) { return `<div class="sbwrap"><div class="sb bare${tone === 'light' ? ' light' : ''}"><div class="sc on">${inner}</div></div></div>`; }
+  function fit(root) { root.querySelectorAll('.sbwrap').forEach(w => { const b = w.firstElementChild, k = Math.min(w.clientWidth / 1600, w.clientHeight / 740); b.style.transform = 'scale(' + k + ')'; }); }
   function count(el) { const to = +el.dataset.n, from = +el.dataset.f || 0, t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 1500), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(f); })(t0); }
   // Start the motion of a freshly drawn scene (bars grow, numbers count, rows slide, lines draw).
   function play(root) {
@@ -115,5 +119,5 @@
   function injectCss() { if (document.getElementById('sbcss')) return; const s = document.createElement('style'); s.id = 'sbcss'; s.textContent = CSS; document.head.appendChild(s); }
   injectCss();
   function one(kind, T, G, key) { return kind === 'last' ? last(T, G) : race(T, key || 'pv'); } // a single scene (used by the head's preview)
-  window.SB = { scenes, frame, play, one, esc };
+  window.SB = { scenes, frame, bare, fit, play, one, esc };
 })();

@@ -104,6 +104,7 @@ body{color:var(--ink);font-family:Tajawal,system-ui,sans-serif;font-weight:500;c
 </div>
 <div id="over"></div>
 <button class="fs" id="fsBtn">⛶ ملء الشاشة</button>
+<script src="sbscenes.js"></script>
 <script>
 (function(){let t;const show=()=>{document.body.classList.add('showx');clearTimeout(t);t=setTimeout(()=>document.body.classList.remove('showx'),4000)};['mousemove','touchstart','pointerdown','keydown'].forEach(e=>addEventListener(e,show,{passive:true}))})(); // the exit button appears on any touch or mouse move, then hides after 4 seconds
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
@@ -224,15 +225,6 @@ function prayersScene() {
 const KIND_COLOR = { announce: '#EBBA4E', event: '#A3A867', wisdom: '#ECCA9C', kudos: '#A8D285', quote: '#D39D66', call: '#372A25', greeting: '#FBF3D7' };
 const textScene = (icon, kicker, title, body, verse, kind) => `<div class="card2"><div class="ai">${icon}</div><div class="al"><span class="kb" style="background:${KIND_COLOR[kind] || 'var(--gd)'}${kind === 'call' ? ';color:#FBF3D7;border-color:#FBF3D7' : ''}">${esc(kicker)}</span></div>${verse ? `<div class="verse">${esc(title)}</div>${body ? `<div class="sub2" style="color:var(--gold)">${esc(body)}</div>` : ''}` : `<div class="at">${esc(title)}</div>${body ? `<div class="sub2">${esc(body)}</div>` : ''}`}</div>`;
 // Activities (activities.html): only what the committee head PUBLISHED. The ranking of a category, and the latest result.
-function actRankScene(cat) {
-  const t = D.activities.totals[cat], rows = t.rows.filter(r => r.done).slice(0, 8), mx = Math.max(1, t.max), medal = ['🥇', '🥈', '🥉'];
-  return `<h2 class="st">🏅 ترتيب الأنشطة · ${esc(t.name)}</h2><div class="rank">${rows.map((x, i) => `<div class="lr"><span style="text-align:center">${medal[i] || (i + 1)}</span><b>${esc(x.label)}</b><div class="bar"><i data-w="${Math.round(x.score / mx * 100)}%" style="width:${Math.round(x.score / mx * 100)}%;background:${teamColor(x.label, i)}"></i></div><span class="pt">${x.score}</span></div>`).join('')}</div>`;
-}
-function actPodiumScene(g) {
-  const rows = g.rows.slice(0, 3), order = [rows[1], rows[0], rows[2]].filter(Boolean), h = [17, 12, 9], md = ['🥇', '🥈', '🥉'];
-  return `<h2 class="st">${g.icon || '🏅'} ${esc(g.activity)} <span class="new">${esc(g.cat)}${g.grp ? ' · المجموعة ' + esc(g.grp) : ''}</span></h2><div class="pod">${order.map(r => { const i = rows.indexOf(r);
-    return `<div class="pd"><div class="m">${md[r.place - 1] || ''}</div><div class="n">${esc(r.team)}</div><div class="b${i === 0 ? ' first' : ''}" style="height:${h[i]}vw">${r.value !== null && r.value !== undefined ? esc(r.value) + (g.unit ? ' ' + esc(g.unit) : '') : r.points}</div></div>`; }).join('')}</div>`;
-}
 function podiumScene(g) {
   const rows = g.rows.slice(0, 3), order = [rows[1], rows[0], rows[2]].filter(Boolean), h = [17, 12, 9], md = ['🥇', '🥈', '🥉'];
   return `<h2 class="st">🎯 ${esc(g.competition)} <span class="new">النتيجة</span></h2><div class="pod">${order.map(r => { const i = rows.indexOf(r);
@@ -285,9 +277,9 @@ function scenes(ps) {
   const res = D && D.results || [], fr = res.filter(g => freshAt['pod-' + g.competition]).sort((a, b) => freshAt['pod-' + b.competition] < freshAt['pod-' + a.competition] ? -1 : 1)[0] || res[res.length - 1];
   if (fr) s.push({ key: 'pod-' + fr.competition, at: freshAt['pod-' + fr.competition], html: () => podiumScene(fr) });
   if (D && D.totals && D.totals.length) s.push({ key: 'rank', at: freshAt.rank, html: rankScene });
-  const AC = D && D.activities;
-  if (AC) { (AC.latest || []).slice(0, 2).forEach(g => s.push({ key: 'act-' + g.activity + g.cat + g.grp + g.at, at: g.at, html: () => actPodiumScene(g) }));
-    Object.keys(AC.totals || {}).forEach(cat => s.push({ key: 'actrank-' + cat, html: () => actRankScene(cat) })); }
+  // Activities: the same scenes as the head's preview (race, last result, line, ranks, heat), one set per category.
+  { const AC = D && D.activities;
+    Object.keys((AC && AC.totals) || {}).forEach(c => SB.scenes(D, c).forEach(x => s.push({ key: 'act-' + c + '-' + x.key + (x.fresh || ''), at: x.fresh, html: () => SB.bare(x.html(), $('stage').parentElement.dataset.tone) }))); }
   ann('wisdom').slice(0, 1).forEach(a => s.push({ key: a.id, at: a.publishedAt, html: () => textScene('📖', 'حكمة اليوم', a.title, a.body, true, 'wisdom') }));
   ann('kudos').slice(0, 3).forEach(a => s.push({ key: a.id, at: a.publishedAt, html: () => textScene('🤝', 'شكر وموقف طيب', a.title, a.body, false, 'kudos') }));
   ann('quote').slice(0, 3).forEach(a => s.push({ key: a.id, at: a.publishedAt, html: () => textScene('💬', 'قالوا عن المخيم', '«' + a.body + '»', a.title, false, 'quote') }));
@@ -369,10 +361,10 @@ function showScene() {
   seen[cur.key] = true;
   const st = $('stage').parentElement; st.dataset.tone = st.dataset.tone === 'light' ? 'dark' : 'light';
   $('stage').innerHTML = `<section class="sc">${fresh ? '<div style="text-align:center;margin-bottom:.6vw"><span class="new">جديد</span></div>' : ''}${cur.html()}</section>`;
-  lastKey = cur.key;
+  lastKey = cur.key; if (/^act-/.test(cur.key)) { SB.fit($('stage')); SB.play($('stage')); }
   if (cur.key === 'rank') { setTimeout(() => { document.querySelectorAll('#stage [data-w]').forEach(e => { e.style.width = e.dataset.w; }); prevTotals = null; }, 900); }
-  if (fresh && /^pod-/.test(cur.key)) setTimeout(confetti, 2600);
-  schedule(fresh && /^pod-/.test(cur.key) ? 16000 : CONFIG.slideSeconds * 1000);
+  if (fresh && /^(pod-|act-.*-last)/.test(cur.key)) setTimeout(confetti, 2600);
+  schedule(fresh && /^(pod-|act-.*-last)/.test(cur.key) ? 16000 : CONFIG.slideSeconds * 1000);
   $('dots').innerHTML = s.map(x => `<i class="${x.key === cur.key ? 'on' : ''}"></i>`).join('');
 }
 function tick() {
@@ -396,6 +388,7 @@ if (!store.get('mk_feed_key')) setup();
 paintHeader(); paintRail(); paintTicker(); showScene();
 load().then(() => { idx = -1; paintHeader(); paintRail(); paintTicker(); showScene(); }); // start the loop from "now" once the data is in
 setInterval(tick, 1000);
+addEventListener('resize', () => SB.fit($('stage')));
 schedule(CONFIG.slideSeconds * 1000);
 setInterval(() => load().then(paintTicker), 20000);
 window.addEventListener('online', () => load().then(paintTicker));

@@ -39,7 +39,7 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}table.st td,table.st
 .erow.pend{opacity:.65}
 .sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 6px}
 .tot{display:grid;grid-template-columns:42px 1fr 70px;gap:8px;align-items:center;padding:6px 0}.tot .bar{height:12px;border-radius:9px;background:var(--soft);overflow:hidden}.tot .bar i{display:block;height:100%;background:#EBBA4E}
-.pvw{position:relative;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line,#0003);background:#2b201c}.pvw .sbw{position:absolute;top:0;right:0;transform-origin:top right}.pvb{display:flex;gap:8px;margin-top:10px}.pvb .btn{flex:1}
+.pvw{position:relative;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line,#0003);background:#2b201c}.pvw{aspect-ratio:1600/740;background:#372A25}.pvw .sbw{position:absolute;inset:0}.pvb{display:flex;gap:8px;margin-top:10px}.pvb .btn{flex:1}
 </style>
 </head>
 <body>
@@ -178,11 +178,11 @@ function previewView() {
   const T = { name, max: rows[0] ? rows[0].max : 100 * (tt.weights[c.cat] || 1), w: tt.weights[c.cat] || 1, rows };
   const kind = st.pv === 'race' ? 'race' : 'last';
   const inner = kind === 'race' && !rows.length ? '<div class="empty">لا توجد نتائج منشورة بعد</div>' : SB.one(kind, T, g, 'pv-' + c.cat);
-  return `<section class="card"><h2 class="h2" style="margin-bottom:2px">👁 هكذا ستظهر على الشاشة بعد النشر</h2><div class="muted" style="font-size:12.5px;margin-bottom:10px">معاينة حيّة — لا تُنشر حتى تضغط «اعتماد ونشر»</div>
-    <div class="pvw" id="pvw"><div class="sbw" id="pvs">${SB.frame(inner, { theme: 'dark', sub: 'مخيم نشاط التدريس ١٣ · ' + name, cats: [name], cur: 0, dots: [2, kind === 'last' ? 0 : 1], note: 'معاينة' })}</div></div>
+  return `<section class="card"><h2 class="h2" style="margin-bottom:2px">👁 هكذا ستظهر في شاشة العرض بعد النشر</h2><div class="muted" style="font-size:12.5px;margin-bottom:10px">معاينة حيّة — لا تُنشر حتى تضغط «اعتماد ونشر»</div>
+    <div class="pvw" id="pvw"><div class="sbw" id="pvs">${SB.bare(inner, 'dark')}</div></div>
     <div class="pvb"><button class="btn ${kind === 'last' ? '' : 'alt'}" data-pv="last">النتيجة</button><button class="btn ${kind === 'race' ? '' : 'alt'}" data-pv="race">الترتيب الحالي</button></div></section>`;
 }
-function fitPreview() { const w = $('pvw'), s = $('pvs'); if (!w || !s) return; const k = w.clientWidth / 1600; s.style.transform = 'scale(' + k + ')'; w.style.height = (900 * k) + 'px'; SB.play(s); }
+function fitPreview() { const s = $('pvs'); if (!s) return; SB.fit(s); SB.play(s); }
 function groupView() {
   const c = st.cur;
   return `<button class="chip" data-back="1">→ رجوع</button>

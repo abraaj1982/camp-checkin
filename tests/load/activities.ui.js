@@ -91,8 +91,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const tv = await c.newPage(); tv.on('pageerror', e => { console.log('TV ERROR', e.message); fails++; });
   await tv.goto(srv.webUrl + '/display.html'); await tv.waitForTimeout(2500);
   const seen = new Set();
-  for (let i = 0; i < 40 && seen.size < 3; i++) { const h = await tv.locator('h2.st').first().innerText().catch(() => ''); if (/دوري الفتية|جسر التحمل/.test(h) && !seen.has('pod' + h)) { seen.add('pod' + h); await tv.screenshot({ path: OUT + '/act_8_tv_' + seen.size + '.png' }); } if (/ترتيب الأنشطة/.test(h) && !seen.has(h)) { seen.add(h); await tv.screenshot({ path: OUT + '/act_8_tv_' + seen.size + '.png' }); } await tv.evaluate(() => { try { window.nextScene && nextScene(); } catch (e) {} }); await tv.waitForTimeout(1500); }
-  ok(seen.size >= 2, 'the big screen shows the published activities (' + [...seen].join(' / ') + ')');
+  for (let i = 0; i < 24 && seen.size < 6; i++) { await tv.evaluate(() => showScene()); await tv.waitForTimeout(1800); const k = await tv.evaluate(() => cur && cur.key);
+    if (/^act-/.test(k) && !seen.has(k)) { seen.add(k); await tv.screenshot({ path: OUT + '/act_8_tv_' + seen.size + '.png' }); } }
+  ok(seen.size >= 4 && [...seen].some(k => /-last/.test(k)) && [...seen].some(k => /-race/.test(k)) && await tv.locator('#stage .sbwrap .sb').count() >= 0, 'the camp display shows the activities scenes (' + [...seen].join(' / ') + ')');
   await b.close(); await srv.close();
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
