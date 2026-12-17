@@ -1,5 +1,5 @@
 // =============================================================
-// Activities and scoring (الفعاليات والنتائج).
+// Activities and scoring (الأنشطة والنتائج).
 // Flow: the activity supervisor ENTERS results on the spot -> sends them to the committee head -> the head REVIEWS and
 // PUBLISHES -> only published results reach the big screen (feed). The media committee's own results are untouched.
 //
