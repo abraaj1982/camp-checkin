@@ -24,6 +24,7 @@ function createEmu(seedOut, cfg) {
     switch (op) {
       case 'open': return later(L.open, () => true);
       case 'has': return later(5, () => !!book[a[0]]);
+      case 'insert': return later(L.open, () => { if (!book[a[0]]) book[a[0]] = { rows: [] }; return true; });
       case 'read': return later(L.readBase + L.readPerKCell * cells(a[0]) / 1000, () => book[a[0]].rows.map(r => r.slice()));
       case 'lastRow': return later(L.getRange, () => book[a[0]].rows.length);
       case 'lastCol': return later(L.getRange, () => Math.max(...book[a[0]].rows.map(r => r.length), 1));

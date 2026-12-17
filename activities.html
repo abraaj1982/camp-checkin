@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الفعاليات — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="ui.js" defer></script>
+<script src="outbox.js"></script>
+<script src="calls.js" defer></script>
+<style>
+.act{display:flex;align-items:center;gap:12px}.aic{width:48px;height:48px;border-radius:15px;background:#372A25;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.act b{font-size:16.5px}.gchips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.gchip{flex:1;min-width:140px;border:1.5px solid var(--line);border-radius:14px;padding:10px;background:var(--card);font:inherit;text-align:start;cursor:pointer;color:var(--ink)}
+.gchip b{display:block;font-size:14.5px}.gchip .muted{font-size:12px}
+.pl{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
+.pl.draft{background:var(--soft);color:var(--muted)}.pl.submitted{background:#FBF3D7;color:#8A5A12}.pl.returned{background:#F8DCD8;color:#B3261E}.pl.published{background:#DCEFD9;color:#1F6B2E}
+.tm{border:3px solid transparent;border-radius:18px;padding:16px 6px;text-align:center;font-weight:900;font-size:28px;color:#fff;cursor:pointer;user-select:none;font-family:inherit;width:100%;position:relative;transition:transform .1s}
+.tm small{display:block;font-size:12px;font-weight:700;opacity:.9}.tm.win{border-color:#EBBA4E;box-shadow:0 0 0 4px #EBBA4E66;transform:scale(1.03)}.tm.dim{opacity:.35}
+.tA{background:#C0392B}.tB{background:#2471A3}.tC{background:#1E8449}.tD{background:#B9770E}.tE{background:#7D3C98}.tF{background:#283747}.tX{background:#5D6D7E}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-top:10px}.vs .x{font-weight:900;color:var(--muted)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.grid3 .tm{font-size:22px;padding:12px 4px}
+.badge{position:absolute;top:-8px;inset-inline-start:-6px;background:#EBBA4E;color:#372A25;border-radius:999px;width:28px;height:28px;font-size:15px;display:flex;align-items:center;justify-content:center;font-weight:900}
+.step{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:8px}.step button{width:46px;height:46px;border-radius:12px;border:0;background:var(--soft);font-size:24px;font-weight:900;color:var(--ink);cursor:pointer}.step span{min-width:36px;text-align:center;font-size:24px;font-weight:900}
+.fx{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fx button{border:1.5px solid var(--line);border-radius:999px;padding:7px 12px;background:var(--card);font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}.fx button.done{background:#DCEFD9;color:#1F6B2E;border-color:#BFE0B8}.fx button.on{background:#372A25;color:#FBF3D7}
+.trow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.dot{width:40px;height:40px;border-radius:12px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+.num{width:110px;border:2px solid var(--field);border-radius:12px;padding:9px;font:inherit;font-size:20px;font-weight:800;text-align:center;background:var(--card);color:var(--ink)}
+.num.chg{border-color:#EBBA4E;background:#FFFBEE}.rk{margin-inline-start:auto;font-weight:900;min-width:58px;text-align:center}
+table.st{width:100%;border-collapse:collapse;font-size:14px}table.st td,table.st th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:center}table.st th{color:var(--muted);font-size:12px}
+.erow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.erow .x{margin-inline-start:auto;border:0;background:var(--soft);border-radius:10px;width:34px;height:34px;cursor:pointer;color:var(--ink)}
+.erow.pend{opacity:.65}
+.sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 6px}
+.tot{display:grid;grid-template-columns:42px 1fr 70px;gap:8px;align-items:center;padding:6px 0}.tot .bar{height:12px;border-radius:9px;background:var(--soft);overflow:hidden}.tot .bar i{display:block;height:100%;background:#EBBA4E}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🏅</div><div><h1>الفعاليات</h1><p id="hS">إدخال النتائج واعتمادها</p></div></section>
+  <div id="mkCalls" data-role="notify"></div>
+  <main id="app"></main>
+</div>
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
+const pref = { get(k, d) { try { return localStorage.getItem('mk_pref_' + k) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('mk_pref_' + k, v); } catch (e) {} } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+const me = () => { try { return sessionStorage.getItem('mukhayyam_fullName') || ''; } catch (e) { return ''; } };
+if (!token) location.href = 'login.html'; else if (!can('actenter') && !can('actpublish')) location.href = 'hub.html';
+
+const ST_NAME = { draft: 'لم تُرسل', submitted: 'بانتظار الاعتماد', returned: 'أُعيدت للتعديل', published: 'منشورة ✓' };
+const TYPE_HINT = { match: 'اضغط على الفريق الفائز', places: 'اضغط على الفرق بترتيب وصولها', number: 'اكتب رقم كل فريق' };
+const st = { theme: pref.get('theme', 'light'), cfg: null, tab: 'enter', cur: null, data: null, msg: null, m: { a: '', b: '', w: '', ga: 0, gb: 0 }, order: [], vals: {}, retNote: '', totals: null };
+const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
+const tcls = t => 't' + (/^[A-F]$/.test(t) ? t : 'X');
+const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toTimeString().slice(0, 5); };
+
+async function api(payload) {
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)) })).json();
+  if (r && r.code && AUTH_ERR.test(r.code)) { say('bad', 'انتهت الجلسة. سجّل الدخول مرة أخرى.'); render(); setTimeout(() => { sessionStorage.clear(); location.href = 'login.html'; }, 1500); throw new Error('auth'); }
+  return r;
+}
+async function loadCfg() { try { const r = await api({ action: 'actConfig' }); if (r.success) st.cfg = r; else say('bad', r.error || 'تعذّر التحميل'); } catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); } }
+async function loadState() {
+  if (!st.cur) return; const c = st.cur;
+  try { const r = await api({ action: 'actState', activity: c.act.id, cat: c.cat, grp: c.grp }); if (r.success && st.cur === c) { st.data = r; } } catch (e) {}
+}
+const actOf = id => (st.cfg.activities || []).find(a => a.id === id);
+const teamsOf = (cat, grp) => ((st.cfg.teams[cat] || {})[grp]) || [];
+const keyOf = c => c.act.id + '|' + c.cat + '|' + c.grp;
+
+/* ---------- the entries the screen shows = server entries + saves still on their way (outbox) - undone ones ---------- */
+function liveEntries() {
+  const c = st.cur, srv = (st.data && st.data.entries) || [], pend = MKOutbox.pending();
+  const voided = new Set(pend.filter(x => x.body.action === 'actVoid').map(x => x.body.id || x.body.cref));
+  const have = new Set(srv.map(e => e.clientId).filter(Boolean));
+  const mine = pend.filter(x => x.body.action === 'actAdd' && x.body.activity === c.act.id && x.body.cat === c.cat && x.body.grp === c.grp && !have.has(x.body.clientId))
+    .map(x => ({ id: '', clientId: x.body.clientId, time: new Date(x.at).toISOString(), data: x.body.data, by: me(), pending: true }));
+  return mine.reverse().concat(srv).filter(e => !voided.has(e.id) && !voided.has(e.clientId));
+}
+// Same rules as the server (Activities.gs): match win = 3; places 3/2/1; number = latest value; place -> 100/85/70/...
+function standings(act, teams, entries) {
+  const row = {}; teams.forEach(t => { row[t] = { team: t, played: 0, won: 0, gf: 0, ga: 0, pts: 0, value: null, rounds: 0 }; });
+  const RP = st.cfg.roundPts, PP = st.cfg.placePts;
+  if (act.type === 'match') entries.forEach(e => { const d = e.data, A = row[d.a], B = row[d.b]; if (!A || !B) return; A.played++; B.played++; A.gf += +d.ga || 0; A.ga += +d.gb || 0; B.gf += +d.gb || 0; B.ga += +d.ga || 0; if (d.winner === d.a) { A.won++; A.pts += 3; } else if (d.winner === d.b) { B.won++; B.pts += 3; } });
+  else if (act.type === 'places') entries.forEach(e => (e.data.order || []).forEach((t, i) => { if (row[t]) { row[t].pts += RP[i] || 0; row[t].rounds++; } }));
+  else entries.slice().reverse().forEach(e => { const r = row[e.data.team]; if (r && e.data.value !== '' && isFinite(+e.data.value)) r.value = +e.data.value; });
+  const score = r => act.type === 'number' ? r.value : r.pts, has = r => act.type === 'number' ? r.value !== null : entries.length > 0, dir = act.type === 'number' && act.high === false ? 1 : -1;
+  const list = teams.map(t => row[t]), ranked = list.filter(has).sort((x, y) => dir * (score(x) - score(y)) || (act.type === 'match' ? ((y.gf - y.ga) - (x.gf - x.ga)) || (y.gf - x.gf) : 0));
+  ranked.forEach((r, i) => { const p = ranked[i - 1]; r.place = (p && score(p) === score(r) && (act.type !== 'match' || (p.gf - p.ga === r.gf - r.ga && p.gf === r.gf))) ? p.place : i + 1; r.points = PP[r.place - 1] || 0; });
+  return ranked.concat(list.filter(r => !has(r)).map(r => Object.assign(r, { place: null, points: 0 })));
+}
+const medal = p => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p ? '#' + p : '—';
+
+/* ---------- views ---------- */
+function homeView() {
+  const acts = st.cfg.activities, l = acts.length;
+  if (!l) return `<div class="card muted">لا توجد أنشطة لحسابك.</div>`;
+  const pending = acts.reduce((n, a) => n + a.groups.filter(g => g.status === 'submitted').length, 0);
+  return (st.cfg.canPublish && pending ? `<div class="banner warn">🏅 ${pending} ${pending === 1 ? 'نتيجة بانتظار' : 'نتائج بانتظار'} اعتمادك</div>` : '') + acts.map(a => `<section class="card">
+    <div class="act"><div class="aic">${a.icon}</div><div><b>${esc(a.name)}</b>${a.tentative ? ' <span class="pl draft">مبدئي</span>' : ''}<div class="muted" style="font-size:12.5px">${TYPE_HINT[a.type]}${a.unit ? ' (' + esc(a.unit) + ')' : ''}</div></div></div>
+    <div class="gchips">${a.groups.map(g => `<button class="gchip" data-open="${esc(a.id)}|${esc(g.cat)}|${esc(g.grp)}"><b>${esc(st.cfg.cats[g.cat])} · المجموعة ${esc(g.grp)}</b><span class="pl ${g.status}">${ST_NAME[g.status]}</span> <span class="muted">${g.entries ? g.entries + ' نتيجة' : ''}</span></button>`).join('')}</div></section>`).join('');
+}
+function entryForm() {
+  const c = st.cur, a = c.act, teams = teamsOf(c.cat, c.grp), locked = st.data && st.data.status === 'published' && !st.cfg.canPublish;
+  if (locked) return `<div class="banner ok">✓ النتائج منشورة. أي تعديل يفتحه رئيس اللجنة.</div>`;
+  if (a.type === 'match') {
+    const m = st.m, ents = liveEntries(), played = (x, y) => ents.some(e => (e.data.a === x && e.data.b === y) || (e.data.a === y && e.data.b === x));
+    const rounds = String(a.fixtures || '').split('|').filter(Boolean).map(r => r.split(',').map(p => p.split('-')));
+    const fx = rounds.length ? `<div class="muted" style="margin-top:4px">المباريات (اضغط على المباراة)</div>${rounds.map((r, i) => `<div class="fx"><span class="muted" style="align-self:center;min-width:56px">الجولة ${i + 1}</span>${r.map(p => `<button class="${played(p[0], p[1]) ? 'done' : (m.a === p[0] && m.b === p[1] ? 'on' : '')}" data-fx="${esc(p[0])}-${esc(p[1])}" data-round="${i + 1}">${played(p[0], p[1]) ? '✓ ' : ''}${esc(p[0])} ضد ${esc(p[1])}</button>`).join('')}</div>`).join('')}` : '';
+    const pick = side => `<div class="fx">${teams.map(t => `<button class="${m[side] === t ? 'on' : ''}" data-pick="${side}|${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
+    const ready = m.a && m.b && m.a !== m.b;
+    return `${fx}<div class="muted" style="margin-top:10px">${rounds.length ? 'أو اختر الفريقين' : 'اختر الفريقين'} (نهائي، ملك الملعب...)</div>${pick('a')}${pick('b')}
+      ${ready ? `<div style="font-weight:800;margin-top:12px">من الفائز؟</div><div class="vs"><button class="tm ${tcls(m.a)} ${m.w ? (m.w === m.a ? 'win' : 'dim') : ''}" data-win="${esc(m.a)}">${esc(m.a)}</button><div class="x">ضد</div><button class="tm ${tcls(m.b)} ${m.w ? (m.w === m.b ? 'win' : 'dim') : ''}" data-win="${esc(m.b)}">${esc(m.b)}</button></div>
+        ${a.goals ? `<div class="muted" style="margin-top:10px">الأهداف (اختياري، لفك التعادل في الترتيب)</div><div style="display:flex;justify-content:space-around"><div class="step"><button data-g="ga|-1">−</button><span>${m.ga}</span><button data-g="ga|1">+</button></div><div class="step"><button data-g="gb|-1">−</button><span>${m.gb}</span><button data-g="gb|1">+</button></div></div>` : ''}
+        <button class="btn go full" style="margin-top:12px" data-savem="1" ${m.w ? '' : 'disabled'}>✓ حفظ النتيجة</button>` : ''}`;
+  }
+  if (a.type === 'places') {
+    const n = liveEntries().length + 1;
+    return `<div style="font-weight:800">الجولة ${n}${a.rounds ? ' من ' + a.rounds : ''}: اضغط على الفرق بترتيب وصولها</div><div class="muted">الأول ثم الثاني ثم الثالث (${st.cfg.roundPts.join(' / ')} نقاط). ضغطة ثانية تلغي.</div>
+      <div class="grid3">${teams.map(t => { const j = st.order.indexOf(t); return `<button class="tm ${tcls(t)}" data-ord="${esc(t)}">${esc(t)}${j !== -1 ? `<span class="badge">${j + 1}</span>` : ''}</button>`; }).join('')}</div>
+      <button class="btn go full" style="margin-top:12px" data-savep="1" ${st.order.length >= 2 ? '' : 'disabled'}>✓ حفظ الجولة ${n}</button>`;
+  }
+  const rows = standings(a, teams, liveEntries()), cur = {}; rows.forEach(r => { cur[r.team] = r; });
+  const bud = st.data && st.data.budget, changed = Object.keys(st.vals).filter(t => st.vals[t] !== '' && +st.vals[t] !== (cur[t] && cur[t].value));
+  return `<div style="font-weight:800">${esc(a.name)}: ${a.high === false ? 'الأقل يفوز' : 'الأعلى يفوز'}${a.unit ? ' (' + esc(a.unit) + ')' : ''}</div>
+    ${bud && Object.keys(bud).length ? `<div class="banner" style="margin:8px 0 0;background:#FBF3D7;color:#7A5A12">💰 الميزانية من «${esc(st.data.budgetName)}» ظاهرة تحت كل فريق</div>` : ''}
+    ${teams.map(t => { const r = cur[t] || {}, v = st.vals[t] !== undefined ? st.vals[t] : (r.value === null || r.value === undefined ? '' : r.value);
+      return `<div class="trow"><div class="dot ${tcls(t)}">${esc(t)}</div><div><input class="num ${st.vals[t] !== undefined && st.vals[t] !== '' && +st.vals[t] !== r.value ? 'chg' : ''}" id="v-${esc(t)}" data-val="${esc(t)}" inputmode="decimal" value="${esc(v)}" placeholder="${esc(a.unit || 'رقم')}">${bud && bud[t] !== undefined ? `<div class="muted" style="font-size:12px">💰 ${esc(bud[t])}</div>` : ''}</div><div class="rk">${medal(r.place)}</div></div>`; }).join('')}
+    <button class="btn go full" style="margin-top:12px" data-saven="1" ${changed.length ? '' : 'disabled'}>✓ حفظ ${changed.length ? '(' + changed.length + ')' : ''}</button>`;
+}
+function tableView() {
+  const c = st.cur, a = c.act, rows = standings(a, teamsOf(c.cat, c.grp), liveEntries());
+  const head = a.type === 'match' ? '<th>لعب</th><th>فاز</th><th>أهداف</th><th>نقاط</th>' : a.type === 'places' ? '<th>جولات</th><th>نقاط الجولات</th>' : '<th>' + esc(a.unit || 'النتيجة') + '</th>';
+  const cells = r => a.type === 'match' ? `<td>${r.played}</td><td>${r.won}</td><td>${r.gf}-${r.ga}</td><td><b>${r.pts}</b></td>` : a.type === 'places' ? `<td>${r.rounds}</td><td><b>${r.pts}</b></td>` : `<td><b>${r.value === null ? '—' : esc(r.value)}</b></td>`;
+  return `<section class="card"><h2 class="h2" style="margin-bottom:6px">الترتيب الآن</h2><table class="st"><tr><th>المركز</th><th>الفريق</th>${head}<th>نقاط المركز</th></tr>${rows.map(r => `<tr><td>${medal(r.place)}</td><td><b>${esc(r.team)}</b></td>${cells(r)}<td>${r.place ? r.points : '—'}</td></tr>`).join('')}</table>
+    <div class="muted" style="font-size:12px;margin-top:6px">نقاط المراكز: ${st.cfg.placePts.slice(0, 6).join(' / ')} · تُحسب تلقائيًا</div></section>`;
+}
+function entriesView() {
+  const c = st.cur, a = c.act, ents = liveEntries(); if (!ents.length) return '';
+  const txt = e => a.type === 'match' ? `${esc(e.data.a)} ضد ${esc(e.data.b)} · الفائز <b>${esc(e.data.winner)}</b>${(e.data.ga || e.data.gb) ? ' (' + e.data.ga + '-' + e.data.gb + ')' : ''}` : a.type === 'places' ? (e.data.order || []).map((t, i) => (i + 1) + '. <b>' + esc(t) + '</b>').join(' · ') : `<b>${esc(e.data.team)}</b>: ${esc(e.data.value)} ${esc(a.unit || '')}`;
+  const locked = st.data && st.data.status === 'published' && !st.cfg.canPublish;
+  return `<section class="card"><h2 class="h2" style="margin-bottom:4px">ما أُدخل (${ents.length})</h2>${ents.map(e => `<div class="erow ${e.pending ? 'pend' : ''}"><span>${txt(e)}</span><span class="muted" style="font-size:12px">${e.pending ? '⏳' : hm(e.time)}${e.by && e.by !== me() ? ' · ' + esc(e.by) : ''}</span>${locked ? '' : `<button class="x" title="إلغاء" data-void="${esc(e.id || '')}|${esc(e.clientId || '')}">✕</button>`}</div>`).join('')}</section>`;
+}
+function decisionView() {
+  const c = st.cur, s = (st.data && st.data.status) || 'draft', n = liveEntries().length;
+  let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>الحالة</b><span class="pl ${s}">${ST_NAME[s]}</span></div>`;
+  if (st.data && st.data.note && s === 'returned') h += `<div class="banner warn" style="margin:8px 0 0">↩ ${esc(st.data.note)}</div>`;
+  if (st.cfg.canPublish) {
+    h += s === 'published' ? `<div class="two" style="margin-top:10px"><button class="btn alt" data-dec="reopen">فتح للتعديل</button><button class="btn" data-dec="publish" data-again="1">إعادة النشر</button></div>`
+      : `<button class="btn go full" style="margin-top:10px" data-dec="publish" ${n ? '' : 'disabled'}>✓ اعتماد ونشر على الشاشة</button>
+         <input id="retNote" type="text" maxlength="200" value="${esc(st.retNote)}" placeholder="سبب الإعادة للمشرف (عند الحاجة)" style="margin-top:10px"><button class="btn alt full" style="margin-top:6px" data-dec="return" ${st.retNote.trim().length < 2 ? 'disabled' : ''}>↩ إعادة للمشرف</button>`;
+  } else if (s !== 'published') h += `<button class="btn full" style="margin-top:10px" data-dec="submit" ${n && s !== 'submitted' ? '' : 'disabled'}>📨 ${s === 'submitted' ? 'أُرسلت لرئيس اللجنة' : 'إرسال النتائج لرئيس اللجنة'}</button>`;
+  return `<section class="card">${h}</section>`;
+}
+function groupView() {
+  const c = st.cur;
+  return `<button class="chip" data-back="1">→ رجوع</button>
+    <section class="card"><div class="act"><div class="aic">${c.act.icon}</div><div><b>${esc(c.act.name)}</b><div class="muted">${esc(st.cfg.cats[c.cat])} · المجموعة ${esc(c.grp)}</div></div></div>
+    ${st.data ? `<div style="margin-top:10px">${entryForm()}</div>` : '<div class="muted" style="margin-top:10px">...</div>'}</section>
+    ${st.data ? tableView() + decisionView() + entriesView() : ''}`;
+}
+function totalsView() {
+  if (!st.totals) return `<div class="card muted">...</div>`;
+  return Object.keys(st.totals.totals).map(cat => { const rows = st.totals.totals[cat], mx = Math.max(1, ...rows.map(r => r.max));
+    return `<section class="card"><h2 class="h2">${esc(st.cfg.cats[cat])}</h2><div class="muted" style="font-size:12.5px;margin-bottom:6px">متوسط نقاط المراكز في الأنشطة المنشورة × ${st.totals.weights[cat]} (من ${mx})</div>
+      ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done ? i + 1 : 0)}</b><div><b>${esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.done} نشاط · متوسط ${r.avg}</span><div class="bar"><i style="width:${Math.round(r.score / mx * 100)}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
+}
+function render() {
+  document.documentElement.dataset.theme = st.theme; $('themeBtn').textContent = st.theme === 'light' ? '🌙 داكن' : '☀️ فاتح';
+  const ae = document.activeElement, keep = ae && ae.id ? { id: ae.id, pos: ae.selectionStart } : null;
+  const tabs = `<div class="tabs"><button class="${st.tab === 'enter' ? 'on' : ''}" data-tab="enter">🏅 الأنشطة</button><button class="${st.tab === 'totals' ? 'on' : ''}" data-tab="totals">🏆 الترتيب العام</button></div>`;
+  $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${!st.cfg ? '<div class="card muted">...</div>' : st.cur ? groupView() : tabs + (st.tab === 'totals' ? totalsView() : homeView())}`;
+  if (keep && $(keep.id) && ['INPUT', 'TEXTAREA'].indexOf($(keep.id).tagName) !== -1) { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
+  if (window.mkShowBuild) window.mkShowBuild();
+}
+
+/* ---------- actions: on screen at once, sent in the background (outbox.js) ---------- */
+function add(data, label) { const c = st.cur; MKOutbox.add({ action: 'actAdd', activity: c.act.id, cat: c.cat, grp: c.grp, data: data }, c.act.name + ' · ' + label); }
+function saveMatch() { const m = st.m; if (!m.w) return; add({ a: m.a, b: m.b, winner: m.w, ga: m.ga, gb: m.gb, round: m.round || '' }, m.a + ' ضد ' + m.b); say('ok', '✓ حُفظت: الفائز ' + m.w); st.m = { a: '', b: '', w: '', ga: 0, gb: 0 }; render(); }
+function savePlaces() { if (st.order.length < 2) return; add({ order: st.order.slice(), round: String(liveEntries().length + 1) }, 'جولة'); say('ok', '✓ حُفظت الجولة: الأول ' + st.order[0]); st.order = []; render(); }
+function saveNumbers() { const a = st.cur.act, cur = {}; standings(a, teamsOf(st.cur.cat, st.cur.grp), liveEntries()).forEach(r => { cur[r.team] = r.value; });
+  const ch = Object.keys(st.vals).filter(t => st.vals[t] !== '' && isFinite(+st.vals[t]) && +st.vals[t] !== cur[t]); if (!ch.length) return;
+  ch.forEach(t => add({ team: t, value: +st.vals[t] }, t + ': ' + st.vals[t])); st.vals = {}; say('ok', '✓ حُفظ ' + ch.length + (ch.length === 1 ? ' رقم' : ' أرقام')); render(); }
+function voidEntry(v) { const p = v.split('|'), id = p[0], cref = p[1];
+  if (!confirm('إلغاء هذه النتيجة؟')) return;
+  MKOutbox.add({ action: 'actVoid', id: id, cref: cref }, 'إلغاء نتيجة'); if (st.data && st.data.entries) st.data.entries = st.data.entries.filter(e => !((id && e.id === id) || (cref && e.clientId === cref))); say('ok', 'أُلغيت.'); render(); }
+async function decide(step, again) {
+  const c = st.cur; if (step === 'publish' && !confirm('اعتماد النتائج ونشرها على الشاشة؟')) return;
+  if (MKOutbox.pending().length) { say('warn', '⏳ انتظر حتى تُرسل النتائج (ثوانٍ) ثم أعد المحاولة.'); return render(); }
+  say('ok', '⏳ ...'); render();
+  try { const r = await api({ action: 'actDecide', activity: c.act.id, cat: c.cat, grp: c.grp, step: step, note: step === 'return' ? st.retNote : '', again: !!again });
+    if (r.success) { say('ok', { submit: '📨 أُرسلت لرئيس اللجنة', publish: '✓ نُشرت على الشاشة', 'return': '↩ أُعيدت للمشرف', reopen: 'فُتحت للتعديل' }[step]); st.retNote = ''; } else say('bad', r.error || 'تعذّر'); }
+  catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); }
+  await loadState(); loadCfg(); render();
+}
+function openGroup(k) { const p = k.split('|'), a = actOf(p[0]); if (!a) return; st.cur = { act: a, cat: p[1], grp: p[2] }; st.data = null; st.m = { a: '', b: '', w: '', ga: 0, gb: 0 }; st.order = []; st.vals = {}; st.msg = null; render(); window.scrollTo({ top: 0 }); loadState().then(render); }
+
+document.addEventListener('input', e => { const t = e.target;
+  if (t.dataset && t.dataset.val !== undefined) { st.vals[t.dataset.val] = t.value; const b = document.querySelector('[data-saven]'); if (b) { const n = Object.keys(st.vals).filter(k => st.vals[k] !== '').length; b.disabled = !n; } t.classList.add('chg'); }
+  else if (t.id === 'retNote') { st.retNote = t.value; const b = document.querySelector('[data-dec="return"]'); if (b) b.disabled = st.retNote.trim().length < 2; } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.val !== undefined) { const ins = [...document.querySelectorAll('[data-val]')], i = ins.indexOf(e.target); if (ins[i + 1]) ins[i + 1].focus(); else saveNumbers(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.tab) { st.tab = d.tab; st.msg = null; render(); if (d.tab === 'totals') api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); }
+  else if (d.open) openGroup(d.open);
+  else if (d.back) { st.cur = null; st.data = null; st.msg = null; render(); loadCfg().then(render); }
+  else if (d.fx) { const p = d.fx.split('-'); st.m = { a: p[0], b: p[1], w: '', ga: 0, gb: 0, round: d.round }; render(); }
+  else if (d.pick) { const p = d.pick.split('|'); st.m[p[0]] = st.m[p[0]] === p[1] ? '' : p[1]; st.m.w = ''; st.m.round = ''; render(); }
+  else if (d.win) { st.m.w = d.win; render(); }
+  else if (d.g) { const p = d.g.split('|'); st.m[p[0]] = Math.max(0, st.m[p[0]] + +p[1]); render(); }
+  else if (d.savem) saveMatch();
+  else if (d.ord) { const i = st.order.indexOf(d.ord); if (i !== -1) st.order.splice(i, 1); else st.order.push(d.ord); render(); }
+  else if (d.savep) savePlaces(); else if (d.saven) saveNumbers();
+  else if (d.void) voidEntry(d.void);
+  else if (d.dec) decide(d.dec, d.again);
+});
+$('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
+MKOutbox.init({ name: 'activities', api: api, alreadyDone: { actVoid: ['ALREADY_VOID'] },
+  onDone: () => { if (st.cur && !MKOutbox.pending().length) loadState().then(render); },
+  onFail: () => { if (st.cur) loadState().then(render); },
+  onChange: () => { if (!document.activeElement || !document.activeElement.id) render(); } });
+render(); loadCfg().then(render);
+setInterval(() => { if (document.hidden || (document.activeElement && document.activeElement.id)) return; if (st.cur) loadState().then(render); else loadCfg().then(render); }, 30000);
+</script>
+</body></html>

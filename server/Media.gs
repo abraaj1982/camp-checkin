@@ -205,7 +205,7 @@ function handleFeed_(data) {
     announcements: publicAnnouncements_(['public']).slice(0, 30), results: groupResults_(),
     prayers: allPrayers_(), iqamaMinutes: iqamaMinutes_(), totals: teamTotals_(), displayTheme: displayTheme_(),
     program: readProgram_(), weather: (function() { try { return weatherCached_(); } catch (e) { return null; } })(),
-    lost: lostOpenPublic_(), lostFlash: lostFlash_(),
+    lost: lostOpenPublic_(), lostFlash: lostFlash_(), activities: actFeed_(),
     campName: String(getSetting_('CampName') || ''), campSlogan: String(getSetting_('CampSlogan') || ''), campDays: Number(getSetting_('CampDays')) || 4 };
 }
 

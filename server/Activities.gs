@@ -1,0 +1,265 @@
+// =============================================================
+// Activities and scoring (الفعاليات والنتائج).
+// Flow: the activity supervisor ENTERS results on the spot -> sends them to the committee head -> the head REVIEWS and
+// PUBLISHES -> only published results reach the big screen (feed). The media committee's own results are untouched.
+//
+// Every activity uses one of three entry types, so a supervisor learns three screens whatever the number of activities:
+//   match  : who won (padel, the league, dodgeball); goals optional (tie-break)    -> win = 3 points in the table
+//   places : order of arrival in a round (whisper, nest): 1st 3, 2nd 2, 3rd 1       -> sum of the rounds
+//   number : one number per team (bridge kg, auction points, weakest-link riyals, factory balls), higher (or lower) wins
+// The raw result becomes a PLACE inside the group, the place becomes points (100/85/70/60/50/40/...), so very different
+// activities add up fairly. A team's activities score = average of its place points (out of 100) x the category weight
+// (grades 7-9: x6 = up to 600 of 1000; grades 10-11: x5 = up to 500), all adjustable later in Settings.
+// No student data anywhere here: teams are labels (A..F) inside a category and a group.
+// =============================================================
+
+const ACT_CATS_ = ['7-9', '10-11'];
+const ACT_CAT_NAME_ = { '7-9': 'الصفوف 7–9', '10-11': 'الصفوف 10–11' };
+const ACT_TYPES_ = ['match', 'places', 'number'];
+// Initial list from the committees' papers (sports 7-9; religious & cultural for both categories until they say otherwise).
+// fixtures: who plays whom per round (from the sports plan), the supervisor can still pick any two teams.
+const ACT_DEFAULTS_ = [
+  { id: 'padel', name: 'بادل', icon: '🏸', com: 'sports', cats: ['7-9'], type: 'match', fixtures: 'A-B,C-D|A-E,C-F|B-E,D-F' },
+  { id: 'whisper', name: 'اهمس صح', icon: '🗣️', com: 'sports', cats: ['7-9'], type: 'places', rounds: 7 },
+  { id: 'league', name: 'دوري الفتية', icon: '⚽', com: 'sports', cats: ['7-9'], type: 'match', goals: true, fixtures: 'A-B,C-D|A-E,C-F|B-E,D-F' },
+  { id: 'nest', name: 'عبي عشك', icon: '🪺', com: 'sports', cats: ['7-9'], type: 'places', rounds: 9 },
+  { id: 'dodge', name: 'الكرة الحارقة: الطبيب', icon: '🏐', com: 'sports', cats: ['7-9'], type: 'match' },
+  { id: 'auction', name: 'المزاد الكبير', icon: '📦', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'نقطة', high: true },
+  { id: 'bridge', name: 'جسر التحمل', icon: '🌉', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'كجم', high: true, budgetFrom: 'weakest' },
+  { id: 'factory', name: 'المصنع', icon: '🏭', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'كرة', high: true },
+  { id: 'weakest', name: 'الحلقة الأضعف', icon: '🔗', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'ريال', high: true },
+  { id: 'debate', name: 'نشاط مع اللجنة الدينية', icon: '🎙️', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'نقطة', high: true, tentative: true }
+];
+const ACT_TEAMS_DEFAULT_ = { '7-9': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F'], 'ب': ['A', 'B', 'C', 'D', 'E', 'F'] }, '10-11': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F'] } };
+const ACT_PLACE_PTS_ = [100, 85, 70, 60, 50, 40, 30, 20, 10];
+const ACT_ROUND_PTS_ = [3, 2, 1];
+const ACT_WEIGHT_DEFAULT_ = { '7-9': 6, '10-11': 5 };
+// Which staff committees see which activities (the others: everything). C07/C09/C10 religious & cultural, C08 sports.
+const ACT_COMMITTEES_ = { sports: ['C08'], cultural: ['C07', 'C09', 'C10'] };
+
+function actJsonSetting_(key, def) { try { const v = String(getSetting_(key) || ''); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+function actList_() { return actJsonSetting_('ActList', ACT_DEFAULTS_); }
+function actTeams_() { return actJsonSetting_('ActTeams', ACT_TEAMS_DEFAULT_); }
+function actWeight_(cat) { const w = Number(getSetting_('ActWeight_' + cat)); return w > 0 ? w : ACT_WEIGHT_DEFAULT_[cat]; }
+function actById_(id) { return actList_().filter(function(a) { return a.id === id; })[0] || null; }
+
+// The two tabs make themselves the first time (nothing to run by hand).
+function actSheet_(name, headers) {
+  let sh = null;
+  try { sh = getSheetByName_(name); } catch (e) {
+    const ss = SpreadsheetApp.openById(SHEET_ID); sh = ss.insertSheet(name); sh.getRange(1, 1, 1, headers.length).setValues([headers]); SHEET_MEMO_[name] = sh;
+  }
+  return sh;
+}
+const ACT_ENTRY_HEADERS_ = ['Id', 'Time', 'Activity', 'Cat', 'Grp', 'Data', 'By', 'Status', 'ClientId'];
+const ACT_PUB_HEADERS_ = ['Time', 'Key', 'Status', 'By', 'Note', 'Snapshot'];
+function actEntriesSheet_() { return actSheet_('ActEntries', ACT_ENTRY_HEADERS_); }
+function actPubSheet_() { return actSheet_('ActPublish', ACT_PUB_HEADERS_); }
+
+function actReadEntries_() {
+  const v = actEntriesSheet_().getDataRange().getValues(), h = v[0] || [], out = [];
+  for (let r = 1; r < v.length; r++) {
+    const g = function(n) { return v[r][h.indexOf(n)]; };
+    if (!g('Id')) continue;
+    let d = {}; try { d = JSON.parse(String(g('Data') || '{}')); } catch (e) { d = {}; }
+    out.push({ id: String(g('Id')), time: isoOf_(g('Time')), activity: String(g('Activity')), cat: String(g('Cat')), grp: String(g('Grp')), data: d,
+      by: String(g('By')), status: String(g('Status')), clientId: String(g('ClientId') || ''), _row: r + 1 });
+  }
+  return out;
+}
+// The latest decision per activity/category/group: draft (nothing yet) / submitted / returned / published.
+function actReadPub_() {
+  const v = actPubSheet_().getDataRange().getValues(), h = v[0] || [], last = {};
+  for (let r = 1; r < v.length; r++) {
+    const g = function(n) { return v[r][h.indexOf(n)]; }, key = String(g('Key') || '');
+    if (!key) continue;
+    let snap = null; try { snap = g('Snapshot') ? JSON.parse(String(g('Snapshot'))) : null; } catch (e) { snap = null; }
+    const prev = last[key];
+    last[key] = { key: key, status: String(g('Status')), by: String(g('By')), at: isoOf_(g('Time')), note: String(g('Note') || ''),
+      snapshot: snap || (prev && prev.snapshot) || null, publishedAt: String(g('Status')) === 'published' ? isoOf_(g('Time')) : (prev ? prev.publishedAt : '') };
+  }
+  return last;
+}
+const actKey_ = function(a, cat, grp) { return a + '|' + cat + '|' + grp; };
+
+// ---- the table of one activity in one group, from its entries ----
+function actStandings_(act, cat, grp, entries) {
+  const teams = ((actTeams_()[cat] || {})[grp] || []).slice(), row = {};
+  teams.forEach(function(t) { row[t] = { team: t, played: 0, won: 0, gf: 0, ga: 0, pts: 0, value: null, rounds: 0 }; });
+  const mine = entries.filter(function(e) { return e.activity === act.id && e.cat === cat && e.grp === grp && e.status === 'ok'; });
+  if (act.type === 'match') {
+    mine.forEach(function(e) { const d = e.data, A = row[d.a], B = row[d.b]; if (!A || !B) return;
+      A.played++; B.played++; A.gf += Number(d.ga) || 0; A.ga += Number(d.gb) || 0; B.gf += Number(d.gb) || 0; B.ga += Number(d.ga) || 0;
+      if (d.winner === d.a) { A.won++; A.pts += 3; } else if (d.winner === d.b) { B.won++; B.pts += 3; } });
+  } else if (act.type === 'places') {
+    mine.forEach(function(e) { (e.data.order || []).forEach(function(t, i) { if (row[t]) { row[t].pts += ACT_ROUND_PTS_[i] || 0; row[t].rounds++; } }); });
+  } else {
+    mine.sort(function(x, y) { return x.time < y.time ? -1 : 1; }).forEach(function(e) { const r = row[e.data.team]; if (r && e.data.value !== '' && e.data.value !== null && isFinite(Number(e.data.value))) r.value = Number(e.data.value); });
+  }
+  const score = function(r) { return act.type === 'number' ? r.value : r.pts; };
+  const has = function(r) { return act.type === 'number' ? r.value !== null : (act.type === 'match' ? r.played > 0 : r.rounds > 0) || mine.length > 0; };
+  const dir = act.type === 'number' && act.high === false ? 1 : -1;
+  const list = teams.map(function(t) { return row[t]; });
+  const ranked = list.filter(has).sort(function(x, y) { return dir * (score(x) - score(y)) || (act.type === 'match' ? ((y.gf - y.ga) - (x.gf - x.ga)) || (y.gf - x.gf) : 0); });
+  // equal results share a place (and its points)
+  ranked.forEach(function(r, i) { const p = ranked[i - 1]; r.place = (p && score(p) === score(r) && (act.type !== 'match' || (p.gf - p.ga === r.gf - r.ga && p.gf === r.gf))) ? p.place : i + 1; r.points = ACT_PLACE_PTS_[r.place - 1] || 0; });
+  list.filter(function(r) { return !has(r); }).forEach(function(r) { r.place = null; r.points = 0; ranked.push(r); });
+  return { entries: mine.length, rows: ranked.map(function(r) { return { team: r.team, place: r.place, points: r.points, played: r.played, won: r.won, gf: r.gf, ga: r.ga, pts: r.pts, value: r.value, rounds: r.rounds }; }) };
+}
+
+// ---- totals for a category: average place points of the PUBLISHED activities x weight ----
+function actTotals_(cat, pub) {
+  const groups = actTeams_()[cat] || {}, w = actWeight_(cat), out = [];
+  Object.keys(groups).forEach(function(grp) {
+    const done = actList_().filter(function(a) { return a.cats.indexOf(cat) !== -1; }).map(function(a) { const p = pub[actKey_(a.id, cat, grp)]; return p && p.snapshot && p.publishedAt ? p.snapshot : null; }).filter(Boolean);
+    groups[grp].forEach(function(t) {
+      const pts = done.map(function(s) { const r = s.rows.filter(function(x) { return x.team === t; })[0]; return r ? r.points : 0; });
+      const avg = pts.length ? pts.reduce(function(a, b) { return a + b; }, 0) / pts.length : 0;
+      out.push({ team: t, grp: grp, label: (Object.keys(groups).length > 1 ? grp + '-' : '') + t, avg: Math.round(avg * 10) / 10, score: Math.round(avg * w), max: 100 * w, done: pts.length });
+    });
+  });
+  return out.sort(function(a, b) { return b.score - a.score; });
+}
+
+function actCanSee_(user, act) {
+  if (hasPerm_(user, 'actpublish') || hasPerm_(user, 'manage')) return true;
+  const mine = splitCsv_(user.Committees), codes = [].concat(ACT_COMMITTEES_.sports, ACT_COMMITTEES_.cultural);
+  if (!mine.some(function(c) { return codes.indexOf(c) !== -1; })) return true; // no activity committee set: sees everything
+  return mine.some(function(c) { return (ACT_COMMITTEES_[act.com] || []).indexOf(c) !== -1; });
+}
+const actAnyPerm_ = requireAnyPerm_(['actenter', 'actpublish']);
+
+// Everything the screen needs at once: activities, teams, progress and the state of each group.
+function handleActConfig_(data) {
+  return withAuth_(data, actAnyPerm_, function(user) {
+    const pub = actReadPub_(), entries = actReadEntries_(), teams = actTeams_();
+    const acts = actList_().filter(function(a) { return actCanSee_(user, a); }).map(function(a) {
+      const groups = [];
+      a.cats.forEach(function(cat) { Object.keys(teams[cat] || {}).forEach(function(grp) { const p = pub[actKey_(a.id, cat, grp)] || {};
+        groups.push({ cat: cat, grp: grp, status: p.status || 'draft', note: p.note || '', at: p.at || '', publishedAt: p.publishedAt || '',
+          entries: entries.filter(function(e) { return e.activity === a.id && e.cat === cat && e.grp === grp && e.status === 'ok'; }).length }); }); });
+      return Object.assign({}, a, { groups: groups });
+    });
+    return { success: true, activities: acts, teams: teams, cats: ACT_CAT_NAME_, placePts: ACT_PLACE_PTS_, roundPts: ACT_ROUND_PTS_,
+      weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') }, canPublish: hasPerm_(user, 'actpublish') };
+  });
+}
+// One activity in one group: its entries (newest first), the live table, its state, and (bridge) the budgets from the weakest link.
+function handleActState_(data) {
+  return withAuth_(data, actAnyPerm_, function(user) {
+    const a = actById_(String(data.activity || '')), cat = String(data.cat || ''), grp = String(data.grp || '');
+    if (!a || a.cats.indexOf(cat) === -1 || !((actTeams_()[cat] || {})[grp])) return { success: false, code: 'NOT_FOUND', error: 'النشاط غير موجود' };
+    if (!actCanSee_(user, a)) return { success: false, code: 'FORBIDDEN', error: 'ليس من أنشطة لجنتك' };
+    const entries = actReadEntries_(), p = actReadPub_()[actKey_(a.id, cat, grp)] || {};
+    const out = { success: true, standings: actStandings_(a, cat, grp, entries), status: p.status || 'draft', note: p.note || '', publishedAt: p.publishedAt || '',
+      entries: entries.filter(function(e) { return e.activity === a.id && e.cat === cat && e.grp === grp && e.status === 'ok'; }).reverse().slice(0, 80)
+        .map(function(e) { return { id: e.id, time: e.time, data: e.data, by: repUserName_(e.by), clientId: e.clientId }; }) };
+    if (a.budgetFrom) { const src = actById_(a.budgetFrom); if (src) { const s = actStandings_(src, cat, grp, entries); out.budget = {}; s.rows.forEach(function(r) { if (r.value !== null) out.budget[r.team] = r.value; }); out.budgetName = src.name; } }
+    return out;
+  });
+}
+
+// One result. Validated against the group's teams; a published group is closed to supervisors (the head reopens it).
+function handleActAdd_(data) {
+  return withAuth_(data, actAnyPerm_, function(user) {
+    const a = actById_(String(data.activity || '')), cat = String(data.cat || ''), grp = String(data.grp || '');
+    const teams = a && a.cats.indexOf(cat) !== -1 ? ((actTeams_()[cat] || {})[grp] || null) : null;
+    if (!teams) return { success: false, code: 'NOT_FOUND', error: 'النشاط غير موجود' };
+    if (!actCanSee_(user, a)) return { success: false, code: 'FORBIDDEN', error: 'ليس من أنشطة لجنتك' };
+    const isT = function(t) { return teams.indexOf(String(t)) !== -1; }, d = data.data || {}, clean = {};
+    if (a.type === 'match') {
+      if (!isT(d.a) || !isT(d.b) || d.a === d.b) return { success: false, code: 'BAD_TEAMS', error: 'اختر فريقين مختلفين' };
+      if (d.winner !== d.a && d.winner !== d.b) return { success: false, code: 'NO_WINNER', error: 'اختر الفائز' };
+      clean.a = String(d.a); clean.b = String(d.b); clean.winner = String(d.winner); clean.ga = Math.max(0, Math.min(99, Number(d.ga) || 0)); clean.gb = Math.max(0, Math.min(99, Number(d.gb) || 0));
+      clean.round = String(d.round || '').slice(0, 10); clean.court = String(d.court || '').slice(0, 10);
+    } else if (a.type === 'places') {
+      const o = (Array.isArray(d.order) ? d.order : []).map(String);
+      if (o.length < 2 || o.length > 6 || !o.every(isT) || new Set(o).size !== o.length) return { success: false, code: 'BAD_ORDER', error: 'اضغط على فريقين على الأقل بالترتيب' };
+      clean.order = o; clean.round = String(d.round || '').slice(0, 10);
+    } else {
+      const val = Number(d.value);
+      if (!isT(d.team) || d.value === '' || d.value === null || !isFinite(val) || Math.abs(val) > 1e7) return { success: false, code: 'BAD_VALUE', error: 'اكتب رقمًا صحيحًا' };
+      clean.team = String(d.team); clean.value = val;
+    }
+    const clientId = String(data.clientId || '').slice(0, 60), lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const all = actReadEntries_();
+      if (clientId) { const dup = all.filter(function(e) { return e.clientId === clientId; })[0]; if (dup) return { success: true, repeated: true, id: dup.id }; }
+      const p = actReadPub_()[actKey_(a.id, cat, grp)];
+      if (p && p.status === 'published' && !hasPerm_(user, 'actpublish')) return { success: false, code: 'PUBLISHED', error: 'النتائج منشورة. اطلب من رئيس اللجنة فتحها للتعديل' };
+      const id = newId_('A');
+      appendSafe_(actEntriesSheet_(), [id, new Date(), a.id, cat, grp, JSON.stringify(clean), user.Username, 'ok', clientId]);
+      return { success: true, id: id };
+    } finally { lock.releaseLock(); }
+  });
+}
+// Undo one result (a mistake). Its author, or the head. Kept in the sheet as «void» (nothing is erased).
+function handleActVoid_(data) {
+  return withAuth_(data, actAnyPerm_, function(user) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const all = actReadEntries_(), id = String(data.id || ''), cref = String(data.cref || '');
+      const e = all.filter(function(x) { return (id && x.id === id) || (cref && x.clientId === cref); })[0];
+      if (!e) return { success: false, code: 'NOT_FOUND', error: 'غير موجود' };
+      if (e.status !== 'ok') return { success: false, code: 'ALREADY_VOID', error: 'أُلغيت مسبقًا' };
+      if (!sameUsername_(e.by, user.Username) && !hasPerm_(user, 'actpublish')) return { success: false, code: 'FORBIDDEN', error: 'يلغيها من أدخلها أو رئيس اللجنة' };
+      const p = actReadPub_()[actKey_(e.activity, e.cat, e.grp)];
+      if (p && p.status === 'published' && !hasPerm_(user, 'actpublish')) return { success: false, code: 'PUBLISHED', error: 'النتائج منشورة. اطلب من رئيس اللجنة فتحها للتعديل' };
+      setRowFields_(actEntriesSheet_(), e._row, { Status: 'void' });
+      writeAudit_(user.Username, 'ACT_VOID', e.activity + '|' + e.cat + '|' + e.grp, e.id);
+      return { success: true };
+    } finally { lock.releaseLock(); }
+  });
+}
+// submit (supervisor -> head) · publish (head: freezes the table and shows it on the screen) · return (head -> supervisor, with a note) · reopen (head)
+function handleActDecide_(data) {
+  return withAuth_(data, actAnyPerm_, function(user) {
+    const a = actById_(String(data.activity || '')), cat = String(data.cat || ''), grp = String(data.grp || ''), step = String(data.step || '');
+    if (!a || a.cats.indexOf(cat) === -1 || !((actTeams_()[cat] || {})[grp])) return { success: false, code: 'NOT_FOUND', error: 'النشاط غير موجود' };
+    if (!actCanSee_(user, a)) return { success: false, code: 'FORBIDDEN', error: 'ليس من أنشطة لجنتك' };
+    if (['submit', 'publish', 'return', 'reopen'].indexOf(step) === -1) return { success: false, error: 'Invalid step' };
+    if (step !== 'submit' && !hasPerm_(user, 'actpublish')) return { success: false, code: 'FORBIDDEN', error: 'الاعتماد والنشر لرئيس اللجنة' };
+    const note = String(data.note || '').trim().slice(0, 200);
+    if (step === 'return' && note.length < 2) return { success: false, code: 'NOTE_REQUIRED', error: 'اكتب سبب الإعادة' };
+    const key = actKey_(a.id, cat, grp), lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const cur = (actReadPub_()[key] || {}).status || 'draft';
+      if (step === 'submit' && cur === 'published') return { success: true, already: true };
+      if (step === 'publish' && cur === 'published' && !data.again) return { success: true, already: true };
+      const st = actStandings_(a, cat, grp, actReadEntries_());
+      if (step === 'publish' && !st.entries) return { success: false, code: 'EMPTY', error: 'لا توجد نتائج لنشرها' };
+      const status = { submit: 'submitted', publish: 'published', 'return': 'returned', reopen: 'returned' }[step];
+      appendSafe_(actPubSheet_(), [new Date(), key, status, user.Username, note, step === 'publish' ? JSON.stringify({ rows: st.rows }) : '']);
+      writeAudit_(user.Username, 'ACT_' + step.toUpperCase(), key, note);
+      if (step === 'submit') notifyPermLater_('actpublish', '🏅 نتائج بانتظار الاعتماد', a.name + ' · ' + ACT_CAT_NAME_[cat] + ' · المجموعة ' + grp, 'activities.html');
+      try { CacheService.getScriptCache().remove('act_feed_v1'); } catch (e) { /* ignore */ }
+      return { success: true, status: status };
+    } finally { lock.releaseLock(); }
+  });
+}
+// The totals table (staff screen).
+function handleActTotals_(data) {
+  return withAuth_(data, actAnyPerm_, function() { const pub = actReadPub_(); return { success: true, totals: { '7-9': actTotals_('7-9', pub), '10-11': actTotals_('10-11', pub) }, weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') } }; });
+}
+
+// For the big screen (public feed): PUBLISHED only, labels only. Cached a minute (the screens ask often).
+function actFeed_() {
+  const c = CacheService.getScriptCache();
+  try { const hit = c.get('act_feed_v1'); if (hit) return JSON.parse(hit); } catch (e) { /* rebuild */ }
+  let out = { totals: {}, latest: [] };
+  try {
+    const pub = actReadPub_(), teams = actTeams_();
+    ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), rows: t.slice(0, 12) }; });
+    out.latest = Object.keys(pub).map(function(k) { return pub[k]; }).filter(function(p) { return p.status === 'published' && p.snapshot; })
+      .sort(function(x, y) { return x.publishedAt < y.publishedAt ? 1 : -1; }).slice(0, 4).map(function(p) {
+        const parts = p.key.split('|'), a = actById_(parts[0]) || { name: parts[0], icon: '🏅' }, multi = Object.keys(teams[parts[1]] || {}).length > 1;
+        return { activity: a.name, icon: a.icon, cat: ACT_CAT_NAME_[parts[1]] || parts[1], grp: multi ? parts[2] : '', at: p.publishedAt,
+          rows: p.snapshot.rows.filter(function(r) { return r.place; }).slice(0, 6).map(function(r) { return { team: r.team, place: r.place, points: r.points, value: r.value }; }), unit: a.unit || '' };
+      });
+  } catch (e) { out = { totals: {}, latest: [] }; }
+  try { c.put('act_feed_v1', JSON.stringify(out), 60); } catch (e) { /* ignore */ }
+  return out;
+}

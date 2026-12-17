@@ -19,7 +19,7 @@ function sheetProxy(n) {
 }
 
 const svc = {
-  SpreadsheetApp: { openById: () => { rpc('open', []); return { getSheetByName: n => rpc('has', [n]) ? sheetProxy(n) : null, getName: () => 'x', copy: name => { rpc('copy', [name]); return { getSheetByName: () => null, getUrl: () => 'https://docs.google.com/spreadsheets/d/emulated-copy' }; } }; } },
+  SpreadsheetApp: { openById: () => { rpc('open', []); return { getSheetByName: n => rpc('has', [n]) ? sheetProxy(n) : null, insertSheet: n => { rpc('insert', [n]); return sheetProxy(n); }, getName: () => 'x', copy: name => { rpc('copy', [name]); return { getSheetByName: () => null, getUrl: () => 'https://docs.google.com/spreadsheets/d/emulated-copy' }; } }; } },
   CacheService: { getScriptCache: () => ({ get: k => rpc('cget', [k]), put: (k, v, t) => rpc('cput', [k, v, t]), remove: k => rpc('cdel', [[k]]), removeAll: ks => rpc('cdel', [ks]) }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => rpc('pget', [k]), setProperty: (k, v) => rpc('pset', [k, v]), deleteProperty: k => rpc('pset', [k, null]) }) },
   LockService: { getScriptLock: () => ({ waitLock: ms => { rpc('lock', [ms, curAction]); held = true; }, tryLock: ms => { try { rpc('lock', [ms, curAction]); held = true; return true; } catch (e) { return false; } }, releaseLock: () => { if (held) { held = false; rpc('unlock', []); } } }) }

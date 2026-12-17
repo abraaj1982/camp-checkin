@@ -25,7 +25,7 @@ const ctx={console,Logger:{log:()=>{}},Date,
   computeDigest:(a,seed)=>[...crypto.createHash('sha256').update(Array.isArray(seed)?Buffer.from(seed.map(x=>x&255)):seed).digest()],DigestAlgorithm:{SHA_256:1},getUuid:()=>crypto.randomUUID(),
   formatDate:(d,tz,f)=>{const x=new Date(d.getTime()+4*3600e3);return String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')}}};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname+'/../server/Auth.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Code.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Custody.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Health.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Media.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Shirts.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reports.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reception.gs','utf8'),ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/../server/Auth.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Code.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Custody.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Health.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Media.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Activities.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Shirts.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reports.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reception.gs','utf8'),ctx);
 const U=['Username','PasswordHash','Salt','FullName','Role','AssignedBus','Active','FailedAttempts','LockedUntil','TokenEpoch','LastActivityAt','CreatedAt','LastLogin'];
 book.Users=mkSheet([U]);book.Settings=mkSheet([['Key','Value']]);book.AuditLog=mkSheet([['Timestamp','ActorUsername','Action','TargetUsername','Details']]);
 // student sheet: reordered columns, includes Photo URL + Contact number which must never leak
@@ -1322,6 +1322,67 @@ const dump=JSON.stringify(r);assert(!/S-ACT-1/.test(dump)&&!dump.includes('Medic
 const iL=book.Users.rows[0].indexOf('LastActivityAt'),iG=book.Users.rows[0].indexOf('LastLogin'),ur=book.Users.rows.find(x=>x[0]==='sup2');
 ur[iL]=new Date(Date.now()-3*3600000);ur[iG]=new Date(Date.now()-3*3600000);for(const k of Object.keys(cache))if(/^users|^staff_act/.test(k))delete cache[k];
 r=post({action:'staffActivity',token:tA});assert(r.users.find(u=>u.username==='sup2').status==='idle','seen 3 hours ago -> idle');
+}
+// ---- activities: supervisor enters -> head reviews and publishes -> big screen
+{
+for(const k of Object.keys(cache))if(/^users|^evt_|^act_|^settings/.test(k))delete cache[k];
+const tA=post({action:'login',username:'Admin',password:'pw-12345'}).token;
+post({action:'createUser',token:tA,username:'sport1',password:'sp-12345',fullName:'مشرف رياضي',role:'supervisor',permissions:['actenter'],committees:['C08']});
+post({action:'createUser',token:tA,username:'cult1',password:'cu-12345',fullName:'مشرف ثقافي',role:'supervisor',permissions:['actenter'],committees:['C07']});
+post({action:'createUser',token:tA,username:'acthead',password:'ah-12345',fullName:'رئيس الفعاليات',role:'supervisor',permissions:['actpublish'],committees:[]});
+const tSp=post({action:'login',username:'sport1',password:'sp-12345'}).token,tCu=post({action:'login',username:'cult1',password:'cu-12345'}).token,tH=post({action:'login',username:'acthead',password:'ah-12345'}).token,tD=post({action:'login',username:'doc',password:'p7-12345'}).token;
+let r=post({action:'actConfig',token:tD});assert(!r.success,'without the activities permission: nothing');
+r=post({action:'actConfig',token:tSp});assert(r.success&&r.activities.every(a=>a.com==='sports')&&r.activities.length===5&&!r.canPublish,'the sports supervisor sees the 5 sports activities only');
+r=post({action:'actConfig',token:tCu});assert(r.activities.every(a=>a.com==='cultural')&&r.activities.find(a=>a.id==='bridge').groups.length===3,'the cultural supervisor: his activities, for both categories (3 groups)');
+r=post({action:'actConfig',token:tH});assert(r.success&&r.activities.length===10&&r.canPublish,'the head sees all ten');
+// match: the league, group A of grades 7-9
+const M=(a,b,w,ga,gb,c)=>post({action:'actAdd',token:tSp,activity:'league',cat:'7-9',grp:'أ',data:{a,b,winner:w,ga,gb},clientId:c});
+r=M('A','A','A',0,0,'x0');assert(!r.success&&r.code==='BAD_TEAMS','two different teams');
+r=M('A','B','',0,0,'x1');assert(!r.success&&r.code==='NO_WINNER','a winner is required');
+r=M('A','Z','A',0,0,'x2');assert(!r.success,'only the group teams');
+assert(M('A','B','A',2,1,'m1').success&&M('C','D','D',0,3,'m2').success&&M('A','E','E',1,2,'m3').success&&M('C','F','C',4,0,'m4').success&&M('B','E','B',3,1,'m5').success&&M('D','F','D',2,0,'m6').success,'six matches entered');
+r=M('A','B','A',2,1,'m1');assert(r.success&&r.repeated,'a resent result is not counted twice');
+r=post({action:'actAdd',token:tCu,activity:'league',cat:'7-9',grp:'أ',data:{a:'A',b:'B',winner:'A'}});assert(!r.success&&r.code==='FORBIDDEN','another committee cannot enter here');
+r=post({action:'actState',token:tSp,activity:'league',cat:'7-9',grp:'أ'});
+const st=r.standings.rows;assert(r.success&&st[0].team==='D'&&st[0].pts===6&&st[0].place===1&&st[0].points===100,'table: D first (2 wins, 5 goals for), 100 points');
+assert(st.find(x=>x.team==='F').place===6&&st.find(x=>x.team==='F').points===40,'F last: 40 points');
+assert(r.entries.length===6&&r.status==='draft','six results, not yet sent');
+// a mistake: undo it
+const wrong=post({action:'actAdd',token:tSp,activity:'league',cat:'7-9',grp:'أ',data:{a:'E',b:'F',winner:'F'},clientId:'m7'});
+r=post({action:'actVoid',token:tCu,id:wrong.id});assert(!r.success,'only its author or the head can undo it');
+r=post({action:'actVoid',token:tSp,cref:'m7'});assert(r.success,'the author undoes it (by the phone id too)');
+r=post({action:'actState',token:tSp,activity:'league',cat:'7-9',grp:'أ'});assert(r.entries.length===6,'back to six');
+// submit -> head: return -> publish
+r=post({action:'actDecide',token:tSp,activity:'league',cat:'7-9',grp:'أ',step:'publish'});assert(!r.success&&r.code==='FORBIDDEN','a supervisor cannot publish');
+r=post({action:'actDecide',token:tSp,activity:'league',cat:'7-9',grp:'أ',step:'submit'});assert(r.success&&r.status==='submitted','sent to the head');
+r=post({action:'actDecide',token:tH,activity:'league',cat:'7-9',grp:'أ',step:'return',note:''});assert(!r.success,'a return needs a reason');
+r=post({action:'actDecide',token:tH,activity:'league',cat:'7-9',grp:'أ',step:'return',note:'راجع مباراة C ضد F'});assert(r.success&&r.status==='returned','returned with a reason');
+r=post({action:'actConfig',token:tSp});assert(r.activities.find(a=>a.id==='league').groups.find(g=>g.grp==='أ').note.includes('C ضد F'),'the supervisor sees the reason');
+let fd=post({action:'feed',key:props.FEED_KEY});assert(!(fd.activities.latest||[]).length,'nothing on the screen before publishing');
+r=post({action:'actDecide',token:tH,activity:'league',cat:'7-9',grp:'أ',step:'publish'});assert(r.success&&r.status==='published','the head publishes');
+r=M('A','B','B',0,0,'m8');assert(!r.success&&r.code==='PUBLISHED','after publishing the supervisor cannot change it');
+// places: whisper, 3/2/1
+const P=(o,c)=>post({action:'actAdd',token:tSp,activity:'whisper',cat:'7-9',grp:'أ',data:{order:o},clientId:c});
+r=P(['A','A'],'p0');assert(!r.success,'a team once per round');
+assert(P(['B','A','C'],'p1').success&&P(['B','C','A'],'p2').success&&P(['E','D','F'],'p3').success,'rounds entered');
+r=post({action:'actState',token:tSp,activity:'whisper',cat:'7-9',grp:'أ'});assert(r.standings.rows[0].team==='B'&&r.standings.rows[0].pts===6,'whisper: B 6 round points, first');
+// number: weakest link -> bridge budget
+const N=(act,t,v,c)=>post({action:'actAdd',token:tCu,activity:act,cat:'10-11',grp:'أ',data:{team:t,value:v},clientId:c});
+r=N('bridge','A','abc','n0');assert(!r.success&&r.code==='BAD_VALUE','a number is required');
+N('weakest','A',120,'w1');N('weakest','B',300,'w2');
+N('bridge','A',12,'n1');N('bridge','B',18,'n2');N('bridge','C',18,'n3');N('bridge','A',15,'n4');
+r=post({action:'actState',token:tCu,activity:'bridge',cat:'10-11',grp:'أ'});
+const br=r.standings.rows;assert(br[0].place===1&&br[1].place===1&&br[0].points===100&&br.find(x=>x.team==='A').value===15&&br.find(x=>x.team==='A').place===3,'bridge: equal weights share 1st place; a corrected value replaces the old one');
+assert(br.find(x=>x.team==='D').place===null&&br.find(x=>x.team==='D').points===0,'a team with no result has no place yet');
+assert(r.budget&&r.budget.B===300&&r.budgetName==='الحلقة الأضعف','the bridge screen shows each team budget from the weakest link');
+// totals and the big screen
+post({action:'actDecide',token:tH,activity:'bridge',cat:'10-11',grp:'أ',step:'publish'});
+r=post({action:'actTotals',token:tH});const t79=r.totals['7-9'];
+assert(r.success&&t79[0].label==='أ-D'&&t79[0].score===600&&t79[0].max===600,'grades 7-9: D (100 in its only published activity) = 100 x 6 = 600 of 600');
+assert(r.totals['10-11'][0].score===500,'grades 10-11: weight 5 (up to 500)');
+fd=post({action:'feed',key:props.FEED_KEY});
+assert(fd.activities.latest.length===2&&fd.activities.latest.some(x=>x.activity==='دوري الفتية'&&x.grp==='أ'&&x.rows[0].team==='D')&&fd.activities.totals['7-9'].rows.length===12,'the big screen gets the published results and the totals');
+assert(!JSON.stringify(fd.activities).match(/sport1|acthead|مشرف/),'no staff names on the public screen');
 }
 // ---- lock-screen alerts: doctor -> secretariat, approved exit -> gate
 {
