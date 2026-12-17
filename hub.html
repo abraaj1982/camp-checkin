@@ -156,6 +156,8 @@ details.adv summary{cursor:pointer;font-weight:700;padding:10px 0;font-size:14.5
           <option value="nutrition_officer">لجنة التغذية</option>
           <option value="custody_officer">الأمانات</option>
           <option value="secretariat">السكرتارية (أمانات، طباعة، تقارير، وصول مباشر، مفقودات، قمصان)</option>
+          <option value="activity_supervisor">مشرف الأنشطة (يُدخل نتائج الأنشطة)</option>
+          <option value="activity_head">رئيس الأنشطة (يراجع وينشر النتائج)</option>
           <option value="scout">الكشافة (البوابة)</option>
           <option value="printer">الطباعة</option>
           <option value="support">دعم فني</option>
@@ -259,6 +261,8 @@ const roleLabels = {
   nutrition_officer: 'لجنة التغذية',
   custody_officer: 'الأمانات',
   secretariat: 'السكرتارية',
+  activity_supervisor: 'مشرف الأنشطة',
+  activity_head: 'رئيس الأنشطة',
   scout: 'الكشافة (البوابة)',
   printer: 'الطباعة',
   support: 'دعم فني'
@@ -273,6 +277,8 @@ const ROLE_PRESETS = {
   nutrition_officer: ['nutrition'],
   custody_officer: ['custody'],
   secretariat: ['custody', 'print', 'reports', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts'],
+  activity_supervisor: ['actenter'],
+  activity_head: ['actpublish'],
   scout: ['gate'],
   printer: ['print'],
   support: ['support'],
@@ -317,7 +323,7 @@ const HL = {
   en: { hello: 'Welcome,', tiles: 'Your screens', none: 'No screens are enabled for your account yet. Contact the secretariat.', bull: '📢 Announcements', logout: 'Log out', open: 'Open', soon: 'Soon', tv: 'Display screen', tvS: 'Open on the TV', manage: 'User management', support: 'Technical support', manageS: 'Users and permissions', dark: '🌙 Dark', light: '☀ Light', lang: 'العربية', back: '← Back to screens' }
 };
 const SCREEN_NAMES_EN = { actenter: 'Activities supervisor', actpublish: 'Activities head', lostfound: 'Lost and found', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Dashboard', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
-const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', camp_leader: 'Camp leader', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
+const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', camp_leader: 'Camp leader', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', activity_supervisor: 'Activities supervisor', activity_head: 'Activities head', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
 let hlang = 'ar'; try { hlang = localStorage.getItem('mk_pref_lang') === 'en' ? 'en' : 'ar'; } catch (e) {}
 const H = () => HL[hlang];
 function paintLang() {
