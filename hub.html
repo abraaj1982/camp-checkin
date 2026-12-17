@@ -783,9 +783,12 @@ function fillBusSelect(sel, current, selfName) {
 }
 
 async function loadUsersList() {
+  // if the answer is slow, say so and offer a retry (the list must never sit on «loading» without a way out)
+  const slowT = setTimeout(() => { if (usersListBody.querySelector('td') && /جاري التحميل/.test(usersListBody.textContent)) { usersListBody.innerHTML = '<tr><td colspan="5" style="text-align:center"><div class="hint">القائمة تأخرت. ما زال الطلب يعمل.</div></td></tr>'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn secondary'; b.textContent = 'إعادة التحميل'; b.addEventListener('click', loadUsersList); usersListBody.querySelector('td').appendChild(b); } }, 12000);
   const busP = loadBusOptions(); // both requests run at the same time (the list used to wait for the bus numbers first)
   try {
     const data = await api({ action: 'listUsers' }); await busP;
+    clearTimeout(slowT);
     if (!data.success) {
       usersListBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: var(--sap-red);"></td></tr>';
       usersListBody.querySelector('td').textContent = data.error || 'فشل التحميل';
@@ -822,7 +825,7 @@ async function loadUsersList() {
       usersListBody.appendChild(tr);
     });
     { const q = document.getElementById('userSearch').value; if (q) document.getElementById('userSearch').dispatchEvent(new Event('input')); }
-  } catch (err) {
+  } catch (err) { clearTimeout(slowT);
     usersListBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: var(--sap-red);">تعذّر الاتصال بالخادم</td></tr>';
   }
 }
