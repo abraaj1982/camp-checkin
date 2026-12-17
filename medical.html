@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
+<script src="outbox.js"></script>
 <style>
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.kp>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 6px;text-align:center}
 .kp .sv{font-size:26px;font-weight:700;line-height:1.1}.kp .sl{font-size:12px;color:var(--muted,#667);margin-top:2px}.kp .sv.bad{color:#b3261e}.kp .sv.ok{color:#2c6b3f}
@@ -65,7 +66,7 @@ const T = {
   openNow: 'الحالات المفتوحة الآن', noOpen: 'لا توجد حالات مفتوحة.', ago: m => m < 1 ? 'الآن' : m < 60 ? 'منذ ' + m + ' دقيقة' : 'منذ ' + Math.floor(m / 60) + ' ساعة' + (m % 60 ? ' و' + (m % 60) + ' دقيقة' : ''),
   docBy: 'الطبيب', symptoms: 'الأعراض', diag: 'التشخيص', medG: 'الدواء المُعطى', opened: 'فُتحت', closedAt: 'أُغلقت', more: 'التفاصيل', less: 'إخفاء',
   fDay: ['اليوم', 'أمس', 'الكل'], fDoc: 'كل الأطباء', fQ: 'ابحث بالاسم أو الرقم أو الدواء…', noVisits: 'لا توجد زيارات مطابقة.',
-  allowExit: 'السماح بمغادرة المخيم', allowExitHint: 'يصل الطلب إلى السكرتارية وهي التي تقرر وتحوّله للكشافة. لا تفاصيل طبية تُرسل.', exSend: 'إرسال الطلب إلى السكرتارية', exNotePh: 'ملاحظة قصيرة غير طبية للسكرتارية (اختياري) — مثال: ولي الأمر في الطريق', exNone: 'لم يُطلب السماح بالمغادرة', exLeft: 'غادر المخيم', exWaiting: 'اعتمدته السكرتارية — بانتظار البوابة', exCancelled: 'أُلغي استئذان الخروج', clrDone: (n, t) => `✅ وصل طلب مغادرة ${n} إلى السكرتارية الساعة ${t}. ستجد قرارها هنا.`, clrSentAt: 'أُرسل', noteL: 'ملاحظتك', allowExitAsk: 'إرسال طلب السماح للطالب بمغادرة المخيم إلى السكرتارية؟', clrSent: 'أُرسل طلب السماح بالمغادرة إلى السكرتارية.',
+  allowExit: 'السماح بمغادرة المخيم', allowExitHint: 'يصل الطلب إلى السكرتارية وهي التي تقرر وتحوّله للكشافة. لا تفاصيل طبية تُرسل.', exSend: 'إرسال الطلب إلى السكرتارية', obOpen: n => 'تسجيل حالة ' + n, obSave: n => 'حفظ حالة ' + n, obClose: n => 'إغلاق حالة ' + n, obExit: n => 'طلب مغادرة ' + n, exNotePh: 'ملاحظة قصيرة غير طبية للسكرتارية (اختياري) — مثال: ولي الأمر في الطريق', exNone: 'لم يُطلب السماح بالمغادرة', exLeft: 'غادر المخيم', exWaiting: 'اعتمدته السكرتارية — بانتظار البوابة', exCancelled: 'أُلغي استئذان الخروج', clrDone: (n, t) => `✅ وصل طلب مغادرة ${n} إلى السكرتارية الساعة ${t}. ستجد قرارها هنا.`, clrSentAt: 'أُرسل', noteL: 'ملاحظتك', allowExitAsk: 'إرسال طلب السماح للطالب بمغادرة المخيم إلى السكرتارية؟', clrSent: 'أُرسل طلب السماح بالمغادرة إلى السكرتارية.',
   clrPending: 'بانتظار قرار السكرتارية', clrApproved: 'اعتمدته السكرتارية', clrReturned: 'أعادته السكرتارية', clrTitle: 'طلبات السماح بالمغادرة', clrNone: 'لا توجد طلبات.',
   total: 'إجمالي الزيارات', openN: 'مفتوحة', closedN: 'مغلقة', urgentN: 'عاجلة', avg: 'متوسط زمن الإغلاق (دقيقة)', byDay: 'حسب اليوم', byDoctor: 'حسب الطبيب', byClass: 'حسب الصف',
   error: 'تعذّر الاتصال. حاول مرة أخرى.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.',
@@ -84,7 +85,7 @@ const T = {
   openNow: 'Open cases now', noOpen: 'No open cases.', ago: m => m < 1 ? 'now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') + ' ago',
   docBy: 'Doctor', symptoms: 'Symptoms', diag: 'Diagnosis', medG: 'Medication given', opened: 'Opened', closedAt: 'Closed', more: 'Details', less: 'Hide',
   fDay: ['Today', 'Yesterday', 'All'], fDoc: 'All doctors', fQ: 'Search name, number or medication…', noVisits: 'No matching visits.',
-  allowExit: 'Allow leaving the camp', allowExitHint: 'The request goes to the secretariat, which decides and forwards it to the scouts. No medical details are sent.', exSend: 'Send the request to the secretariat', exNotePh: 'Short non-medical note for the secretariat (optional) — e.g. guardian is on the way', exNone: 'No leave request sent', exLeft: 'Left the camp', exWaiting: 'Approved — waiting at the gate', exCancelled: 'Leave cancelled', clrDone: (n, t) => `✅ The leave request for ${n} reached the secretariat at ${t}. Its decision will show here.`, clrSentAt: 'Sent', noteL: 'Your note', allowExitAsk: 'Send the request to allow this student to leave the camp to the secretariat?', clrSent: 'The request to allow leaving was sent to the secretariat.',
+  allowExit: 'Allow leaving the camp', allowExitHint: 'The request goes to the secretariat, which decides and forwards it to the scouts. No medical details are sent.', exSend: 'Send the request to the secretariat', obOpen: n => 'New case for ' + n, obSave: n => 'Saving the case of ' + n, obClose: n => 'Closing the case of ' + n, obExit: n => 'Leave request for ' + n, exNotePh: 'Short non-medical note for the secretariat (optional) — e.g. guardian is on the way', exNone: 'No leave request sent', exLeft: 'Left the camp', exWaiting: 'Approved — waiting at the gate', exCancelled: 'Leave cancelled', clrDone: (n, t) => `✅ The leave request for ${n} reached the secretariat at ${t}. Its decision will show here.`, clrSentAt: 'Sent', noteL: 'Your note', allowExitAsk: 'Send the request to allow this student to leave the camp to the secretariat?', clrSent: 'The request to allow leaving was sent to the secretariat.',
   clrPending: 'Waiting for the secretariat', clrApproved: 'Approved by the secretariat', clrReturned: 'Returned by the secretariat', clrTitle: 'Leave-the-camp requests', clrNone: 'No requests.',
   total: 'Total visits', openN: 'Open', closedN: 'Closed', urgentN: 'Urgent', avg: 'Avg. time to close (min)', byDay: 'By day', byDoctor: 'By doctor', byClass: 'By class',
   error: 'Connection problem. Try again.', sessionEnd: 'Session expired. Please log in again.',
@@ -104,14 +105,25 @@ async function api(payload) {
   if (r && r.code && AUTH_ERR.test(r.code)) { st.msg = { cls: 'bad', t: L().sessionEnd }; render(); setTimeout(() => { sessionStorage.clear(); location.href = 'login.html'; }, 1500); throw new Error('auth'); }
   return r;
 }
-async function loadCases() { try { const r = await api({ action: 'medList' }); if (r.success) { st.cases = r.cases; st.loaded = true; } } catch (e) {} }
+async function loadCases() { try { const r = await api({ action: 'medList' }); if (r.success) { r.cases.forEach(c => { const k = 'L-' + c.cref; if (c.cref && st.drafts[k]) { st.drafts[c.id] = st.drafts[k]; delete st.drafts[k]; } }); st.cases = r.cases; st.loaded = true; applyPending(); } } catch (e) {} }
+/* saves not yet confirmed by the server stay visible (outbox.js): re-applied after every reload of the lists */
+function applyPending() {
+  if (!window.MKOutbox) return;
+  const pend = MKOutbox.pending(), refs = new Set(pend.filter(x => x.body.action === 'medOpen').map(x => x.body.clientId));
+  st.cases = st.cases.filter(c => !(String(c.id).indexOf('L-') === 0 && !refs.has(c.cref))); // a refused «register» disappears (its red notice stays)
+  pend.forEach(x => { const b = x.body;
+    if (b.action === 'medOpen' && !st.cases.some(c => c.cref === b.clientId) && x.local) st.cases.unshift(Object.assign({}, x.local));
+    else if (b.action === 'medUpdate' || b.action === 'medClose') { const c = st.cases.find(c => (b.id && c.id === b.id) || (b.cref && c.cref === b.cref)); if (c) { c.treatment = b.treatment; c.medication = b.medication; if (b.action === 'medClose') { c.status = 'closed'; c.closedAt = c.closedAt || new Date(x.at).toISOString(); c.closedByName = c.closedByName || me(); } } }
+    else if (b.action === 'medClearCreate' && !st.clr.some(c => c.studentId === b.studentId && c.status === 'pending') && x.local) { st.clr.unshift(Object.assign({}, x.local)); st.clrPending++; } });
+}
+const caseRef = c => ({ id: String(c.id).indexOf('L-') === 0 ? '' : c.id, cref: c.cref || '' });
 async function loadRoster() { try { const r = await api({ action: 'medRoster' }); if (r.success) { st.roster = r.roster; st.rosterLow = r.roster.map(x => (x.name || '').toLowerCase()); } } catch (e) {} }
 function localFind(q) {
   const ql = q.toLowerCase(), out = [];
   for (let i = 0; i < st.roster.length && out.length < 8; i++) { const x = st.roster[i]; if (x.id.toLowerCase() === ql || x.id.indexOf(ql) === 0 || (ql.length >= 2 && st.rosterLow[i].indexOf(ql) !== -1)) out.push({ id: x.id, name: x.name, cls: x.cls, age: x.age, hasNotes: x.hasNotes, openCase: (st.cases.find(c => c.studentId === x.id && c.status === 'open') || {}).id || null }); }
   return out;
 }
-async function loadClr() { try { const r = await api({ action: 'medClearList' }); if (r.success) { st.clr = r.list; st.clrPending = r.pending; } } catch (e) {} }
+async function loadClr() { try { const r = await api({ action: 'medClearList' }); if (r.success) { st.clr = r.list; st.clrPending = r.pending; applyPending(); } } catch (e) {} }
 
 /* ---------- helpers ---------- */
 const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toTimeString().slice(0, 5); };
@@ -170,35 +182,27 @@ function patientCard() {
     ${form}</section>`;
 }
 async function openCase() {
-  if (st.busy) return; const f = st.f; st.busy = true; say('ok', '⏳ جاري الحفظ…'); render();
-  try { const r = await api({ action: 'medOpen', studentId: st.cur.id, complaint: f.c, severity: st.severity, treatment: f.t, medication: f.m, clientId: uid() });
-    if (r.success) {
-      let extra = null; if (f.t.trim() || f.m.trim()) { if (r.warning) say('bad', r.warning); else extra = true; }
-      if (!r.repeated) st.cases.unshift({ id: r.id, studentId: st.cur.id, name: st.cur.name, cls: st.cur.cls || '', age: st.cur.age || '', openedAt: new Date().toISOString(), severity: st.severity, complaint: f.c, treatment: extra ? f.t : '', medication: extra ? f.m : '', status: 'open', closedAt: '', doctor: me() });
-      if (!st.msg) say('ok', L().openedOk(st.cur.name));
-      st.cur = null; st.q = ''; st.results = []; st.caseOpen = false; hideNotes(true); window.scrollTo({ top: 0, behavior: 'smooth' }); loadCases().then(render);
-    } else say('bad', errText(r));
-  } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  st.busy = false; render();
+  const f = st.f, cur = st.cur, cref = MKOutbox.uid(), sev = st.severity;
+  const local = { id: 'L-' + cref, cref: cref, studentId: cur.id, name: cur.name, cls: cur.cls || '', age: cur.age || '', openedAt: new Date().toISOString(), severity: sev, complaint: f.c, treatment: f.t, medication: f.m, status: 'open', closedAt: '', doctor: me() };
+  st.cases.unshift(Object.assign({}, local)); // on screen at once; the server gets it in the background (outbox.js)
+  MKOutbox.add({ action: 'medOpen', studentId: cur.id, complaint: f.c, severity: sev, treatment: f.t, medication: f.m, clientId: cref }, L().obOpen(cur.name), local);
+  say('ok', L().openedOk(cur.name));
+  st.cur = null; st.q = ''; st.results = []; st.caseOpen = false; st.f = { c: '', t: '', m: '' }; st.severity = 'normal'; hideNotes(true); window.scrollTo({ top: 0, behavior: 'smooth' });
+  render();
 }
 
 /* ---------- an open case: edit, save, close, allow leaving ---------- */
 const draft = c => st.drafts[c.id] || (st.drafts[c.id] = { t: c.treatment || '', m: c.medication || '' });
-async function saveCase(id, close) {
-  const c = st.cases.find(x => x.id === id) || {}, d = draft(c);
+function saveCase(id, close) {
+  const c = st.cases.find(x => x.id === id); if (!c) return; const d = draft(c);
   const msg = (cls, t) => { st.caseMsg[id] = { cls: cls, t: t }; };
   if (close && d.t.trim().length < 2) { msg('bad', L().needTreatment); return render(); }
   if (close && !confirm(L().confirmClose)) return;
-  if (st.busy) return; st.busy = true; msg('ok', '⏳ جاري الحفظ…'); render();
-  try {
-    const r = await api({ action: close ? 'medClose' : 'medUpdate', id: id, treatment: d.t, medication: d.m }); // one request only
-    if (r.success) {
-      c.treatment = d.t; c.medication = d.m; delete st.drafts[id];
-      if (close) { c.status = 'closed'; c.closedAt = new Date().toISOString(); c.closedByName = me(); delete st.caseMsg[id]; say('ok', L().closedOk); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-      else msg('ok', L().savedOk);
-    } else msg('bad', errText(r));
-  } catch (e) { if (e.message !== 'auth') msg('bad', L().error); }
-  st.busy = false; render();
+  MKOutbox.add(Object.assign({ action: close ? 'medClose' : 'medUpdate', treatment: d.t, medication: d.m }, caseRef(c)), (close ? L().obClose : L().obSave)(c.name));
+  c.treatment = d.t; c.medication = d.m; delete st.drafts[id];
+  if (close) { c.status = 'closed'; c.closedAt = new Date().toISOString(); c.closedByName = me(); delete st.caseMsg[id]; say('ok', L().closedOk); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  else msg('ok', L().savedOk);
+  render();
 }
 const latestClr = sid => st.clr.filter(x => x.studentId === sid).sort((p, q) => (p.time < q.time ? 1 : -1))[0];
 const exStatus = m => { const l = L(); return !m ? `<span class="pill">${l.exNone}</span>` : m.status === 'pending' ? `<span class="pill warn">⏳ ${l.clrPending}</span>` : m.status === 'returned' ? `<span class="pill warn">↩ ${l.clrReturned}</span>` : m.exit === 'left' ? `<span class="pill ok">🚪 ${l.exLeft}${m.exitAt ? ' · ' + hm(m.exitAt) : ''}</span>` : m.exit === 'cancelled' ? `<span class="pill">${l.exCancelled}</span>` : `<span class="pill ok">✅ ${l.exWaiting}</span>`; };
@@ -215,14 +219,14 @@ function exitCtl(sid) {
   return h + `<textarea class="ta" id="${key}" rows="2" maxlength="200" placeholder="${esc(l.exNotePh)}" data-exn="${esc(sid)}" style="margin-top:8px">${esc(st.exNote[sid] || '')}</textarea><button class="btn go full" style="margin-top:8px" data-allowexit="${esc(sid)}" ${st.busy ? 'disabled' : ''}>📨 ${l.exSend}</button><div class="muted" style="font-size:12.5px;margin-top:4px">${l.allowExitHint}</div>`;
 }
 const exitBlock = c => exitCtl(c.studentId);
-async function allowExit(sid) {
-  if (st.busy || !confirm(L().allowExitAsk)) return;
+function allowExit(sid) {
+  if (!confirm(L().allowExitAsk)) return;
   const nm = (st.cases.find(c => c.studentId === sid) || (st.roster || []).find(x => x.id === sid) || {}).name || sid, note = (st.exNote[sid] || '').trim().slice(0, 200);
-  st.busy = true; say('ok', '⏳ جاري الإرسال…'); render();
-  try { const r = await api({ action: 'medClearCreate', studentId: sid, note: note, clientId: uid() });
-    if (r.success) { say('ok', L().clrDone(nm, hm(new Date().toISOString()))); delete st.exNote[sid]; delete st.exOn[sid]; if (!r.repeated) { st.clr.unshift({ id: r.id, studentId: sid, name: nm, status: 'pending', time: new Date().toISOString(), note: note }); st.clrPending++; } loadClr().then(render); } else say('bad', errText(r));
-  } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  st.busy = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  const local = { id: 'L-' + MKOutbox.uid(), studentId: sid, name: nm, status: 'pending', time: new Date().toISOString(), note: note };
+  MKOutbox.add({ action: 'medClearCreate', studentId: sid, note: note }, L().obExit(nm), local);
+  st.clr.unshift(Object.assign({}, local)); st.clrPending++;
+  say('ok', L().clrDone(nm, hm(local.time))); delete st.exNote[sid]; delete st.exOn[sid];
+  render(); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function openCaseCard(c) {
   const l = L(), d = draft(c), m = st.caseMsg[c.id];
@@ -301,6 +305,12 @@ document.addEventListener('click', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.notes) hideNotes(); });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
+MKOutbox.init({ name: 'medical', api: api, alreadyDone: { medClose: ['NOT_OPEN'], medClearCreate: ['ALREADY_PENDING'] },
+  onDone: (x, r) => { const b = x.body;
+    if (b.action === 'medOpen' && r.id) { const c = st.cases.find(c => c.cref === b.clientId); if (c && String(c.id).indexOf('L-') === 0) { const old = c.id; c.id = r.id; if (st.drafts[old]) { st.drafts[r.id] = st.drafts[old]; delete st.drafts[old]; } if (st.caseMsg[old]) { st.caseMsg[r.id] = st.caseMsg[old]; delete st.caseMsg[old]; } } if (r.warning) say('bad', r.warning); }
+    if (b.action === 'medClearCreate' && r.id) { const c = st.clr.find(c => c.studentId === b.studentId && String(c.id).indexOf('L-') === 0); if (c) c.id = r.id; } },
+  onFail: () => { loadCases().then(render); loadClr().then(render); },
+  onChange: () => { applyPending(); if (!document.activeElement || !/^(f-|tr-|md-|exn-|q$|vq$)/.test(document.activeElement.id || '')) render(); } });
 render(); loadCases().then(render); loadClr().then(render); loadRoster();
 setInterval(() => { if (!document.hidden && !document.activeElement.id) loadClr().then(render); }, 60000);
 </script>

@@ -26,7 +26,7 @@ window.mkWipeLocal = function () {
 // Version stamp: every page shows its own build and the server's (known after the last sign-in / hub open), so it is clear at a glance
 // that the NEW page and the NEW server are both live. If the server is older than the page, a warning says what to do.
 // PAGE_BUILD must equal BUILD in server/Code.gs (a test checks it): change both whenever either side changes.
-var PAGE_BUILD = '2026-12-17.4';
+var PAGE_BUILD = '2026-12-17.5';
 // Speed check: the last save shows «⏱ total (server)» in seconds under the page, so a slow step can be traced (phone/network vs server).
 window.mkTiming = function (totalMs, serverMs) { try { window.__mkT = (totalMs / 1000).toFixed(1) + 's' + (serverMs ? ' (server ' + (serverMs / 1000).toFixed(1) + 's)' : ''); var e = document.getElementById('mkBuild'); if (e) window.mkShowBuild(); } catch (e) {} };
 window.mkShowBuild = function () {

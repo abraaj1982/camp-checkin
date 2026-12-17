@@ -233,6 +233,9 @@ r=post({action:'medRoster',token:td});assert(r.success&&r.roster.length>=4&&!JSO
 r=post({action:'medRoster',token:ts});assert(!r.success,'only the doctor gets the roster');
 r=post({action:'medOpen',token:td,studentId:'1002',complaint:'ألم بطن',treatment:'راحة',medication:'بنادول 5 مل',clientId:'d9'});assert(r.success&&!r.warning,'open with diagnosis+medication in ONE request');
 r=post({action:'medList',token:td});assert(r.cases.find(c=>c.studentId==='1002'&&c.treatment==='راحة'&&c.medication==='بنادول 5 مل'),'both fields were saved');
+r=post({action:'medClose',token:td,cref:'d9',treatment:'راحة تامة'});assert(r.success,'the phone closes a case by its own id (cref) before it knew the server id');
+r=post({action:'medClose',token:td,cref:'d9',treatment:'x'});assert(!r.success&&r.code==='NOT_OPEN','a resent close is recognised (the phone treats it as done)');
+r=post({action:'medList',token:td});assert(r.cases.find(c=>c.cref==='d9'&&c.status==='closed'),'the list gives the phone id back (to match its pending saves)');
 r=post({action:'medStats',token:t1});assert(!r.success,'supervisor cannot read medical stats');
 r=post({action:'nutritionSummary',token:t1});assert(!r.success,'supervisor cannot read nutrition');
 r=post({action:'nutritionSummary',token:tn});

@@ -104,12 +104,18 @@ function medSetFields_(sheet, h, row, data, extra) {
   rng.setValues(cur);
   return null;
 }
+// A case is found by its server id, or by the id the doctor's phone gave it (cref = its clientId): the phone may save/close
+// a case it registered a moment ago, before the server's answer came back (the saves go out in order, in the background).
+function medCaseOf_(all, data) {
+  const id = String(data.id || ''), cref = String(data.cref || '');
+  return all.filter(function(x) { return (id && x.id === id) || (cref && x.clientId === cref); })[0];
+}
 function handleMedUpdate_(data) {
   return withAuth_(data, requirePerm_('medical'), function(user) {
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
-      const c = readMedCases_().filter(function(x) { return x.id === String(data.id); })[0];
+      const c = medCaseOf_(readMedCases_(), data);
       if (!c) return { success: false, error: 'غير موجود' };
       if (c.status !== 'open') return { success: false, code: 'NOT_OPEN', error: 'الملف مغلق' };
       const sheet = medSheet_(), h = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -128,7 +134,7 @@ function handleMedClose_(data) {
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
-      const c = readMedCases_().filter(function(x) { return x.id === String(data.id); })[0];
+      const c = medCaseOf_(readMedCases_(), data);
       if (!c) return { success: false, error: 'غير موجود' };
       if (c.status !== 'open') return { success: false, code: 'NOT_OPEN', error: 'الملف مغلق' };
       const treatment = String(data.treatment !== undefined ? data.treatment : c.treatment).trim().slice(0, 2000);
@@ -152,7 +158,7 @@ function handleMedList_(data) {
     const list = readMedCases_().sort(function(a, b) { return (rank[a.status] - rank[b.status]) || (a.openedAt < b.openedAt ? 1 : -1); }).slice(0, 600).map(function(c) {
       const s = byId[c.studentId] || {};
       return { id: c.id, studentId: c.studentId, name: s.name || '', team: s.team || '', bus: s.bus || '', openedAt: c.openedAt, severity: c.severity, complaint: c.complaint,
-        treatment: c.treatment, medication: c.medication, status: c.status, closedAt: c.closedAt, openedBy: c.openedBy, closedBy: c.closedBy, cls: s.cls || '', age: s.age || '', doctor: repUserName_(c.openedBy), closedByName: c.closedBy ? repUserName_(c.closedBy) : '' };
+        treatment: c.treatment, medication: c.medication, status: c.status, closedAt: c.closedAt, openedBy: c.openedBy, closedBy: c.closedBy, cls: s.cls || '', age: s.age || '', doctor: repUserName_(c.openedBy), cref: c.clientId, closedByName: c.closedBy ? repUserName_(c.closedBy) : '' };
     });
     try { const ck = 'medlist_' + user.Username, cc = CacheService.getScriptCache(); if (!cc.get(ck)) { writeAudit_(user.Username, 'MED_LIST', '', 'n=' + list.length); cc.put(ck, '1', 600); } } catch (e) { /* the audit is best effort here */ }
     return { success: true, cases: list };

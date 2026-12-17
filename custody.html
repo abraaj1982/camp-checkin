@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
+<script src="outbox.js"></script>
 <script src="calls.js" defer></script>
 <style>
 </style>
@@ -107,20 +108,27 @@ async function cancelWd(id) {
   try { const r = await api({ action: 'withdrawCancel', id: id }); say(r.success ? 'ok' : 'bad', r.success ? L().cancelledOk : errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
   await loadAll(); await refreshCur();
 }
-async function docApprove(id) {
-  const g = (st.docG[id] || '').trim();
-  if (st.busy) return; st.busy = true; say('ok', '⏳ جاري الاعتماد…'); render();
-  try { const r = await api({ action: 'medClearApprove', id: id, guardian: g }); if (r.success) { say('ok', L().docOk); delete st.docG[id]; const x = st.docs.find(d => d.id === id); if (x) { x.status = 'approved'; st.docPending = Math.max(0, st.docPending - 1); } } else say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  st.busy = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); loadAll().then(render);
+// Approve / return a doctor's request: on screen at once, sent in the background (outbox.js). A refusal shows in red with «retry».
+function docApprove(id) {
+  const g = (st.docG[id] || '').trim(), x = st.docs.find(d => d.id === id); if (!x || g.length < 2) return;
+  MKOutbox.add({ action: 'medClearApprove', id: id, guardian: g }, L().docApprove + ': ' + x.name);
+  x.status = 'approved'; st.docPending = Math.max(0, st.docPending - 1); delete st.docG[id];
+  say('ok', L().docOk); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-async function docReturn(id) {
-  if (st.busy) return; st.busy = true; say('ok', '⏳ جاري الإرسال…'); render();
-  try { const r = await api({ action: 'medClearReturn', id: id, reason: st.retWhy }); if (r.success) { say('ok', L().returnedOk); const x = st.docs.find(d => d.id === id); if (x) { x.status = 'returned'; x.returnReason = st.retWhy; st.docPending = Math.max(0, st.docPending - 1); } st.retId = ''; st.retWhy = ''; } else say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  st.busy = false; render(); loadAll().then(render);
+function docReturn(id) {
+  const x = st.docs.find(d => d.id === id), why = st.retWhy.trim(); if (!x || !why) return;
+  MKOutbox.add({ action: 'medClearReturn', id: id, reason: why }, L().docReturn + ': ' + x.name);
+  x.status = 'returned'; x.returnReason = why; st.docPending = Math.max(0, st.docPending - 1); st.retId = ''; st.retWhy = '';
+  say('ok', L().returnedOk); render();
+}
+function applyPending() { // a decision not yet confirmed by the server stays visible after a reload of the list
+  if (!window.MKOutbox) return;
+  MKOutbox.pending().forEach(o => { const b = o.body, x = st.docs.find(d => d.id === b.id); if (!x || x.status !== 'pending') return;
+    if (b.action === 'medClearApprove') x.status = 'approved'; else if (b.action === 'medClearReturn') { x.status = 'returned'; x.returnReason = b.reason; } else return; st.docPending = Math.max(0, st.docPending - 1); });
 }
 async function loadSummary() { try { const r = await api({ action: 'custodySummary' }); if (r.success) st.sum = r; } catch (e) {} }
 async function loadWds() { try { const r = await api({ action: 'withdrawList' }); if (r.success) st.wds = r.withdrawals; } catch (e) {} }
-async function loadDocs() { try { const r = await api({ action: 'medClearList' }); if (r.success) { st.docs = r.list; st.docPending = r.pending; notifyDocs(); } } catch (e) {} }
+async function loadDocs() { try { const r = await api({ action: 'medClearList' }); if (r.success) { st.docs = r.list; st.docPending = r.pending; applyPending(); notifyDocs(); } } catch (e) {} }
 async function loadAll() { await Promise.all([loadSummary(), loadWds(), loadDocs()]); }
 function setTab(t) { st.tab = t; st.msg = null; render(); loadAll().then(render); }
 
@@ -210,6 +218,7 @@ document.addEventListener('click', e => {
 });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
+MKOutbox.init({ name: 'custody', api: api, alreadyDone: {}, onDone: () => { loadAll().then(render); }, onFail: () => { loadAll().then(render); }, onChange: () => { applyPending(); if (!document.activeElement || !document.activeElement.id) render(); } });
 render(); loadAll().then(render);
 setInterval(() => { if (!document.hidden && !document.activeElement.id) loadAll().then(render); }, 20000);
 </script>
