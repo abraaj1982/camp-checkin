@@ -1934,7 +1934,7 @@ function handleStaffActivity_(data) {
       return { username: u.Username, name: u.FullName || u.Username, role: u.Role, bus: String(u.AssignedBus || ''), phone: String(u.Phone || ''),
         seenAt: lastSeen ? new Date(lastSeen).toISOString() : '', ageMin: lastSeen ? Math.max(0, Math.round((now - lastSeen) / 60000)) : null,
         status: !lg ? 'never' : (lastSeen && now - lastSeen <= 10 * 60000) ? 'online' : (lastSeen && now - lastSeen <= 2 * 3600000) ? 'recent' : 'idle',
-        today: count[u.Username] || 0, lastAction: l ? l.label : '', lastActionAt: l ? new Date(l.at).toISOString() : '' };
+        today: count[u.Username] || 0, lastAction: l ? l.label : '', lastActionAt: l ? new Date(l.at).toISOString() : '', device: deviceInfoOf_(u.Username).label };
     });
     const order = { online: 0, recent: 1, idle: 2, never: 3 };
     users.sort(function(a, b) { return order[a.status] - order[b.status] || (a.ageMin || 0) - (b.ageMin || 0); });

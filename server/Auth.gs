@@ -339,6 +339,10 @@ const SESSION_BUSY_MS = 10 * 60 * 1000; // activity is written at most every 5 m
 const SESSION_BUSY_MSG_ = 'هذا الحساب داخل من جهاز آخر حاليا. لا يمكن استخدام الحساب نفسه على جهازين. اطلب من المسؤول إنهاء الجلسة الأخرى أو انتظر بضع دقائق.';
 function devKey_(username) { return 'DEV_' + String(username || '').toLowerCase(); }
 function cleanDeviceId_(d) { return String(d || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64); }
+// What kind of device each person signed in from last (a short label), kept with the device binding; shown to the administrator only.
+function cleanDeviceInfo_(d) { return String(d || '').replace(/[^A-Za-z0-9 \u00B7\u0600-\u06FF\-]/g, '').slice(0, 40).trim(); }
+function noteDeviceInfo_(username, info) { const v = cleanDeviceInfo_(info); if (!v) return; try { PropertiesService.getScriptProperties().setProperty('DEVINFO_' + String(username).toLowerCase(), v + '|' + Date.now()); } catch (e) {} }
+function deviceInfoOf_(username) { try { const v = String(PropertiesService.getScriptProperties().getProperty('DEVINFO_' + String(username).toLowerCase()) || ''); const i = v.lastIndexOf('|'); return i === -1 ? { label: '', at: 0 } : { label: v.slice(0, i), at: Number(v.slice(i + 1)) || 0 }; } catch (e) { return { label: '', at: 0 }; } }
 function clearDeviceBinding_(username) { try { PropertiesService.getScriptProperties().deleteProperty(devKey_(username)); } catch (e) {} }
 // Call under the lock BEFORE writeLoginSuccessRow_ (it overwrites LastActivityAt). Returns true when this login must be refused.
 // Otherwise it binds the device and, when the device changed, bumps cur.TokenEpoch so any older session of this account stops working.
@@ -412,6 +416,7 @@ function handleLogin_(data) {
     if (lockedNow) writeAudit_(data.username, 'ACCOUNT_LOCKED', data.username, 'too many failed attempts');
     return { success: false, error: 'Invalid username or password' };
   }
+  noteDeviceInfo_(user.Username, data.deviceInfo);
   clearUsersCache_(); // otherwise a cached copy still says "idle for 40 min" and the fresh login is rejected for up to a minute
 
   return loginOut_(user, now, epoch, 'LOGIN_SUCCESS');
@@ -1288,6 +1293,7 @@ function handlePkLogin_(data) {
     const h = all.headers, ic = h.indexOf('SignCount'), il = h.indexOf('LastUsedAt');
     if (ic !== -1 && il !== -1) { sh.getRange(row._rowNumber, ic + 1, 1, 1).setValues([[ad.count]]); sh.getRange(row._rowNumber, il + 1, 1, 1).setValues([[now]]); }
   } finally { lock.releaseLock(); }
+  noteDeviceInfo_(user.Username, data.deviceInfo);
   clearUsersCache_();
   const out = loginOut_(user, now, epoch, 'LOGIN_PASSKEY');
   out.via = 'passkey';

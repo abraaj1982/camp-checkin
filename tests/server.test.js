@@ -1460,4 +1460,13 @@ r=post({action:'busState',token:L.token,bus:'7'});assert(r.success&&r.bus==='','
 const one=post({action:'login',username:'sup1',password:'p1-12345',deviceId:'s1x'});
 if(one.success){r=post({action:'roster',token:one.token,bus:'2'});assert(r.success&&r.bus==='1','a one-bus supervisor still gets only his bus, whatever he sends');}
 }
+{ // the device label shown to the administrator
+const TA=post({action:'login',username:'Admin',password:'pw-12345',deviceId:'adm2'}).token;
+post({action:'createUser',token:TA,username:'devLbl',password:'dl-12345',fullName:'جهاز',role:'supervisor',assignedBus:'1',permissions:['checkin']});
+const l=post({action:'login',username:'devLbl',password:'dl-12345',deviceId:'dv1',deviceInfo:'iPhone \u00B7 Safari<script>'});assert(l.success,'sign-in with a device label');
+run('CacheService').getScriptCache().remove('staff_act');
+const a=post({action:'staffActivity',token:TA});const me=(a.users||[]).find(u=>u.username==='devLbl');
+assert(me&&me.device==='iPhone \u00B7 Safariscript','the administrator sees the device (cleaned of symbols): '+(me&&me.device));
+post({action:'login',username:'devLbl',password:'dl-12345',deviceId:'dv1'});
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

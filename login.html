@@ -149,6 +149,8 @@ function goOn(data) { location.replace(destOf(data.permissions || [])); }
    This phone remembers (mk_pk) who set it up here, only to show the button and not to ask twice. */
 const b2u = b => btoa(String.fromCharCode.apply(null, new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const u2b = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
+// A short description of this device for the administrator («iPhone · Safari»): no serial numbers, nothing that identifies the person.
+function devInfo() { try { const u = navigator.userAgent || '', os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'جهاز'; const br = /EdgA?\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /SamsungBrowser/.test(u) ? 'Samsung' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox/.test(u) ? 'Firefox' : /Safari/.test(u) ? 'Safari' : ''; return os + (br ? ' · ' + br : ''); } catch (e) { return ''; } }
 function devId() { try { let d = localStorage.getItem('mk_dev'); if (!d) { const a = new Uint8Array(16); crypto.getRandomValues(a); d = Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('mk_dev', d); } return d; } catch (e) { return ''; } }
 const PK = { get() { try { const o = JSON.parse(localStorage.getItem('mk_pk') || '{}'); return { on: o.on || [], never: o.never || [] }; } catch (e) { return { on: [], never: [] }; } }, set(o) { try { localStorage.setItem('mk_pk', JSON.stringify(o)); } catch (e) {} } };
 let pkOk = null;
@@ -170,7 +172,7 @@ $('pkBtn').onclick = async () => {
     const cred = await navigator.credentials.get({ publicKey: { challenge: pkClientChallenge(), rpId: location.hostname, userVerification: 'required', timeout: 60000 } }); // at once: nothing before it
     pkLabel(t.pkGo);
     const rs = cred.response;
-    const d = await api0({ action: 'pkLogin', deviceId: devId(), credId: b2u(cred.rawId), clientDataJSON: b2u(rs.clientDataJSON), authenticatorData: b2u(rs.authenticatorData), signature: b2u(rs.signature) });
+    const d = await api0({ action: 'pkLogin', deviceId: devId(), deviceInfo: devInfo(), credId: b2u(cred.rawId), clientDataJSON: b2u(rs.clientDataJSON), authenticatorData: b2u(rs.authenticatorData), signature: b2u(rs.signature) });
     if (d.success) { saveSession(d); msg('ok', t.ok); goOn(d); return; }
     msg('bad', d.code === 'ALREADY_IN' ? d.error : d.code === 'DISABLED' ? t.disabled : d.code === 'LOCKED' ? t.locked : d.code === 'UNKNOWN_DEVICE' ? t.pkGone : t.pkFail + ' (' + (d.code || d.error || '?') + ')');
   } catch (e) { msg('warn', e && e.name === 'NotAllowedError' ? t.pkCancel : e && (e.name === 'TypeError' || e.name === 'AbortError') ? t.net : t.pkFail + ' (' + (e && e.name || 'err') + ')'); }
@@ -212,7 +214,7 @@ $('form').addEventListener('submit', async e => {
   $('btn').disabled = true; $('btn').textContent = t.going;
   try {
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000); // never stay on «signing in…» forever
-    let res; try { res = await fetch(APPS_SCRIPT_URL, { method: 'POST', signal: ac.signal, body: JSON.stringify({ action: 'login', deviceId: devId(), username: $('username').value.trim(), password: $('password').value }) }); } finally { clearTimeout(to); }
+    let res; try { res = await fetch(APPS_SCRIPT_URL, { method: 'POST', signal: ac.signal, body: JSON.stringify({ action: 'login', deviceId: devId(), deviceInfo: devInfo(), username: $('username').value.trim(), password: $('password').value }) }); } finally { clearTimeout(to); }
     const data = await res.json();
     if (data.success) {
       saveSession(data); msg('ok', t.ok);
