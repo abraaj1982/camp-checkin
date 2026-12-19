@@ -208,6 +208,30 @@ function clinicHtml(ex) {
 }
 // ---------- weather ----------
 const WICON = c => c === 0 ? '☀️' : c === 1 ? '🌤' : c === 2 ? '⛅' : c === 3 ? '☁️' : c === 45 || c === 48 ? '🌫' : c >= 51 && c <= 57 ? '🌦' : c >= 61 && c <= 67 ? '🌧' : c >= 80 && c <= 82 ? '🌦' : c >= 95 ? '⛈' : '⛅';
+// ---- today's programme (from the Program tab, the same one the display screen shows): the card follows the clock, nothing to publish each morning
+const DP = { ar: { t: 'برنامج اليوم', d: ['اليوم الأول', 'اليوم الثاني', 'اليوم الثالث', 'اليوم الرابع'], now: 'الآن', next: 'التالي', soon: 'برنامج قادم', none: 'لا يوجد برنامج مسجّل لهذا اليوم بعد', staff: 'للكوادر', all: 'الجميع', more: 'كل البرنامج' },
+  en: { t: "Today's programme", d: ['Day 1', 'Day 2', 'Day 3', 'Day 4'], now: 'Now', next: 'Next', soon: 'Coming up', none: 'No programme entered for this day yet', staff: 'staff', all: 'Everyone', more: 'Full programme' } };
+async function loadProgram() { try { const r = await api('dayProgram'); if (r && r.success) { st.program = r.program || []; st.programAt = Date.now(); render(); } } catch (e) {} }
+function programHtml() {
+  const p = DP[st.lang], items = st.program;
+  if (!items) return '';
+  const pad = n => (n < 10 ? '0' : '') + n, t = new Date(), today = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()), nowT = pad(t.getHours()) + ':' + pad(t.getMinutes());
+  const days = Array.from(new Set(items.map(x => x.date))).sort();
+  const day = days.indexOf(today) !== -1 ? today : (days.find(d => d > today) || days[days.length - 1] || '');
+  if (!day) return `<section class="card"><h2 class="h2" style="margin:0 0 6px">📅 ${p.t}</h2><div class="muted">${p.none}</div></section>`;
+  const isToday = day === today, idx = CAMP_DAYS.indexOf(day), dn = idx !== -1 ? p.d[idx] : day;
+  const map = {}; items.filter(x => x.date === day).forEach(x => { (map[x.from] = map[x.from] || []).push(x); });
+  const keys = Object.keys(map).sort();
+  const endOf = (k, i) => { const e = map[k].map(x => x.to).filter(Boolean).sort().pop(); return e || keys[i + 1] || '23:59'; };
+  const curI = isToday ? keys.findIndex((k, i) => k <= nowT && nowT < endOf(k, i)) : -1, nextI = isToday ? keys.findIndex(k => k > nowT) : -1;
+  const rows = keys.map((k, i) => {
+    const list = map[k], titles = Array.from(new Set(list.map(x => x.title))), moving = list.every(x => x.type === 'حركة');
+    const sub = list.length > 1 ? list.map(x => esc((x.group || p.all).replace(/[()]/g, '')) + (x.place ? ' · ' + esc(x.place) : '')).join(' — ') : (list[0].place ? '📍 ' + esc(list[0].place) : '');
+    const past = isToday && i < (curI !== -1 ? curI : (nextI === -1 ? keys.length : nextI)), cur = i === curI, nxt = i === nextI && curI === -1 || (curI !== -1 && i === curI + 1);
+    return `<div style="display:flex;gap:10px;padding:8px 6px;border-top:1px solid var(--line);${cur ? 'background:var(--okbg);border-radius:12px;' : ''}${past ? 'opacity:.5;' : ''}"><b style="min-width:52px;direction:ltr;text-align:start">${esc(k)}</b><div style="flex:1;min-width:0"><div style="font-weight:700">${esc(titles.join(' · '))}${cur ? ` <span class="pill ok">${p.now}</span>` : nxt && isToday ? ` <span class="pill">${p.next}</span>` : ''}${moving ? ` <span class="muted" style="font-weight:500;font-size:12px">· ${p.staff}</span>` : ''}</div>${sub ? `<div class="muted" style="font-size:12.5px">${sub}</div>` : ''}</div></div>`;
+  }).join('');
+  return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="h2" style="margin:0">📅 ${isToday ? p.t : p.soon}</h2><span class="muted" style="font-size:12.5px;font-weight:700">${esc(dn)}</span></div><div style="margin-top:8px">${rows}</div></section>`;
+}
 async function loadWeather() { try { const r = await api('weather'); if (r && r.success) { st.weather = r.weather; st.weatherAt = Date.now(); render(); } } catch (e) {} }
 function weatherHtml() {
   const l = X_(), w = st.weather;
@@ -363,7 +387,7 @@ function render() {
   ${ev}
   <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="h2" style="margin:0">${alHidden && nAlerts ? `<span style="color:var(--${nBad ? 'bad' : 'warn'})">●</span> ${x.alCount(nAlerts)}` : x.alerts}</h2>${nAlerts ? `<button class="mini" id="alBtn">${alHidden ? x.alShow : x.alHide}</button>` : ''}</div>${alHidden && nAlerts ? '' : `<div style="margin-top:8px">${alertsHtml}</div>`}</section>
   <div class="kpis">${hero}${kpi(l.remaining, left, '', left ? 'warn' : 'ok')}${kpi(l.arrivedBuses, arrived + ' / ' + buses.length, '', arrived === buses.length && buses.length ? 'ok' : '')}${kpi(l.withdrawn, s.withdrawn, l.withdrawnNote, s.withdrawn ? 'bad' : '')}</div>
-  ${donutHtml(s)}${st.extra ? stagesHtml(ex) : ''}${weatherHtml()}
+  ${programHtml()}${donutHtml(s)}${st.extra ? stagesHtml(ex) : ''}${weatherHtml()}
   <div class="cols"><section class="card c2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 class="h2">${l.map}</h2><span style="display:flex;gap:6px;align-items:center">${st.canSetCamp ? `<button class="mini" id="campBtn">${st.picking ? l.setCampHint : l.setCamp}</button>` : ''}<span class="pill ok">● ${l.live}</span></span></div><div id="map"></div><div class="muted" style="font-size:12.5px;margin-top:8px">${st.camp ? l.note : l.campNone}</div></section>
   <aside class="c1" style="display:flex;flex-direction:column;gap:10px">${cards}</aside></div>
   ${comm}${st.extra ? clinicHtml(ex) : ''}
@@ -394,9 +418,10 @@ window.addEventListener('online', poll); window.addEventListener('offline', rend
 window.addEventListener('load', () => { if (!map) render(); });   // the map library loads after the first (instant, saved-data) render: redraw once it is ready
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 setInterval(() => { if (!document.hidden && navigator.onLine) poll(); }, POLL_MS);
-setInterval(() => { if (!document.hidden && navigator.onLine) loadWeather(); }, 1800000); // the weather changes slowly: every 30 minutes
+setInterval(() => { if (!document.hidden && navigator.onLine) loadWeather(); }, 1800000);
+setInterval(() => { if (!document.hidden && navigator.onLine) loadProgram(); }, 600000); // the card follows the clock; the programme itself rarely changes // the weather changes slowly: every 30 minutes
 setInterval(() => { const e = $('cd'); if (e && st.extra && st.extra.nextEvent) e.textContent = countdown(st.extra.nextEvent.startsAt); }, 30000);
-render(); poll(); loadWeather();
+render(); poll(); loadWeather(); loadProgram();
 </script>
 <div id="printArea"></div>
 </body></html>

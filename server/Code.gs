@@ -78,6 +78,7 @@ const ACTIONS_ = {
   leaderSummary: function(d) { return handleLeaderSummary_(d); },
   leaderAll: function(d) { return handleLeaderAll_(d); },
   weather: function(d) { return handleWeather_(d); },
+  dayProgram: function(d) { return handleDayProgram_(d); },
   setCampLocation: function(d) { return handleSetCampLocation_(d); },
   printList: function(d) { return handlePrintList_(d); },
   createCase: function(d) { return handleCreateCase_(d); },
@@ -170,7 +171,7 @@ function doPost(e) {
     const out = fn(data);
     if (AFTER_NOTIFY_.length) { try { flushNotify_(); } catch (e) { /* a notification never breaks the action */ } }
     if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
-    if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
+    if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness', 'dayProgram'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
     return json_(out);
   } catch (error) {
@@ -1014,6 +1015,10 @@ function weatherCached_() {
     try { const old = JSON.parse(props.getProperty('WeatherLast') || 'null'); if (old) { old.old = true; try { cache.put('weather_v1', JSON.stringify(old), 600); } catch (e) { /* ignore */ } return old; } } catch (e) { /* none */ }
     return null;
   }
+}
+// The camp programme (no student data) for the leader's «today» card: the same Program tab the display screen reads.
+function handleDayProgram_(data) {
+  return withAuth_(data, requireAnyPerm_(['dashboard', 'stats']), function() { return { success: true, program: readProgram_() }; });
 }
 function handleWeather_(data) {
   return withAuth_(data, requireAnyPerm_(['dashboard', 'stats']), function() { const w = weatherCached_(); return { success: true, weather: w }; });

@@ -1469,4 +1469,9 @@ const a=post({action:'staffActivity',token:TA});const me=(a.users||[]).find(u=>u
 assert(me&&me.device==='iPhone \u00B7 Safariscript','the administrator sees the device (cleaned of symbols): '+(me&&me.device));
 post({action:'login',username:'devLbl',password:'dl-12345',deviceId:'dv1'});
 }
+{ // the leader's «today's programme» card reads the programme without student data
+const TA=post({action:'login',username:'Admin',password:'pw-12345',deviceId:'adm3'}).token;
+let r=post({action:'dayProgram',token:TA});assert(r.success&&Array.isArray(r.program),'the programme is readable by those who hold dashboard/admin');
+const ts=post({action:'login',username:'devLbl',password:'dl-12345',deviceId:'dv1'}).token;r=post({action:'dayProgram',token:ts});assert(!r.success,'a bus supervisor cannot read it');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
