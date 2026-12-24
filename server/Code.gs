@@ -1229,7 +1229,8 @@ function handlePhotosDeleteAll_(data) {
 const RESET_TABS_ = [
   ['Scans', 'الوصول والاستلام والصعود والخروج المؤقت'], ['Photos', 'صور الطلاب'], ['BusLive', 'حالة الباصات ومواقعها'], ['Rounds', 'جولات التحقق'],
   ['Bags', 'الحقائب'], ['Cases', 'البلاغات'], ['MedicalCases', 'الحالات الطبية'], ['MedClearances', 'إذن الطبيب'], ['Withdrawals', 'الانسحابات'],
-  ['Custody', 'الأمانات'], ['LostItems', 'المفقودات'], ['Announcements', 'الإعلانات'], ['Results', 'النتائج'], ['ShirtLog', 'سجل توزيع القمصان'], ['Calls', 'النداءات']
+  ['Custody', 'الأمانات'], ['LostItems', 'المفقودات'], ['Announcements', 'الإعلانات'], ['Results', 'النتائج'], ['ShirtLog', 'سجل توزيع القمصان'], ['Calls', 'النداءات'],
+  ['ActEntries', 'نتائج الأنشطة المُدخلة'], ['ActPublish', 'نتائج الأنشطة المنشورة'], ['ExtraStudents', 'الطلاب المضافون يدويًا']
 ];
 // The reset is protected by its own secret number (6-12 digits), set from the app by the admin. Only a salted hash is stored; it can never be read back.
 // 5 wrong tries lock the reset for 15 minutes.
@@ -1299,7 +1300,8 @@ function handleResetEventData_(data) {
         clearUsersCache_();
       }
       // 5) the server's short memories
-      try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1', 'counter_on', 'photo_ids', 'lost_v1', 'calls_v1']); } catch (e) { /* ignore */ }
+      try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1', 'counter_on', 'photo_ids', 'lost_v1', 'calls_v1', 'act_feed_v2']); } catch (e) { /* ignore */ }
+      clearStudentsCache_();
       writeAudit_(user.Username, 'RESET_EVENT_DATA', '', JSON.stringify(counts) + ' · archive: ' + name);
       return { success: true, counts: counts, archive: name, archiveUrl: copy.getUrl ? copy.getUrl() : '', signedOut: signedOut };
     } finally {

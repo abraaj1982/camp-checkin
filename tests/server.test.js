@@ -1113,6 +1113,8 @@ for(let i=0;i<3;i++)post({action:'resetEventData',token:tA,pin:'222222'});
 r=post({action:'resetEventData',token:tA,pin:'482915'});assert(!r.success&&r.code==='PIN_LOCKED','5 wrong tries lock the reset, even for the right PIN');
 assert(book.AuditLog.rows.some(x=>x[2]==='RESET_REFUSED'),'refusals are in the audit log');
 delete cache['rpin_fail'];
+if(!book.ExtraStudents)book.ExtraStudents={rows:[['Id','Name','Class','Team','Bus','Shirt','Note','AddedAt','AddedBy','Active','ClientId']]};
+{const h=book.ExtraStudents.rows[0],row=h.map(()=>'');row[h.indexOf('Id')]='7777';row[h.indexOf('Name')]='طالب تجربة';row[h.indexOf('Active')]=true;book.ExtraStudents.rows.push(row);}
 copyFail=true;r=post({action:'resetEventData',token:tA,pin:'482915'});copyFail=false;
 assert(!r.success&&r.code==='BACKUP_FAILED'&&book.Scans.rows.length>1&&book.Photos.rows.length>1,'no archive copy -> nothing cleared');
 const scansN=book.Scans.rows.length-1;
@@ -1133,6 +1135,8 @@ const deskT2=post({action:'login',username:'deskp',password:'dp-12345'}).token;
 r=post({action:'counter',token:deskT2,op:'arrive',studentId:sb.id,phone:'yes',passport:true,clientId:'rs-c',clientTime:Date.now()});assert(r.success,'reception works again after the reset');
 r=post({action:'scan',token:ts1,studentId:sb.id,op:'board',method:'qr',clientId:'rs-new',clientTime:Date.now()});
 assert(r.success&&book.Scans.rows.length===3,'a new boarding after the reset works');
+assert(book.ExtraStudents.rows.slice(1).every(x=>x.every(c=>c===''||c==null)),'students added by hand in the rehearsal are cleared too');
+assert(['ActEntries','ActPublish'].every(t=>!book[t]||book[t].rows.slice(1).every(x=>x.every(c=>c===''||c==null))),'rehearsal activity results are cleared too');
 r=post({action:'resetEventData',token:tA,pin:'482915',tabs:['Users','Bus']});assert(!r.success&&r.code==='NOTHING'&&book.Users.rows.length===usersBefore,'only the known record tabs can ever be cleared');
 }
 
