@@ -1205,6 +1205,9 @@ assert(book.Passkeys&&book.Passkeys.rows.length===2&&book.Passkeys.rows[1][1]===
 assert(!JSON.stringify(book.Passkeys.rows).includes(K.priv.export({format:'jwk'}).d),'the private key never reaches the server');
 assert(book.AuditLog.rows.some(x=>x[2]==='PASSKEY_ADDED'&&x[3]==='sup1'),'audit: device added');
 r=post({action:'pkRegOptions',token:tS});assert(r.exclude.length===1,'the phone is told the key already exists (no double)');
+{const u=post({action:'login',username:'sup1',password:'p1-12345',wantPk:true}),n=post({action:'login',username:'sup1',password:'p1-12345'}),bad=post({action:'login',username:'sup1',password:'wrong',wantPk:true});
+  assert(u.success&&u.pkReg&&u.pkReg.success&&u.pkReg.challenge&&u.pkReg.exclude.length===1,'login brings the face set-up with it when the phone asks');
+  assert(n.success&&!n.pkReg,'not sent when not asked');assert(!bad.success&&!bad.pkReg,'never with a wrong password');}
 let L=login(K);assert(L.r.success&&L.r.via==='passkey'&&L.r.token&&L.r.role!==undefined&&Array.isArray(L.r.permissions),'sign-in with the face: a normal session');
 r=post({action:'roster',token:L.r.token});assert(r.success,'the session works like a password session');
 r=post({action:'pkLogin',credId:b64u(K.id),clientDataJSON:'',authenticatorData:'',signature:''});assert(!r.success,'empty answer -> refused');

@@ -419,7 +419,10 @@ function handleLogin_(data) {
   noteDeviceInfo_(user.Username, data.deviceInfo);
   clearUsersCache_(); // otherwise a cached copy still says "idle for 40 min" and the fresh login is rejected for up to a minute
 
-  return loginOut_(user, now, epoch, 'LOGIN_SUCCESS');
+  const out = loginOut_(user, now, epoch, 'LOGIN_SUCCESS');
+  // The phone asked (it can use Face ID and has not set it up): what it needs comes WITH the login, so the offer opens ready, with no second trip.
+  if (data.wantPk === true) { try { out.pkReg = pkRegOptionsFor_(user); } catch (e) { /* the phone asks again by itself */ } }
+  return out;
 }
 // The answer of a successful sign-in (password or face / fingerprint): the same session for both.
 function loginOut_(user, now, epoch, auditAction) {
@@ -1226,12 +1229,13 @@ function p256NewKey_() { const L = p256Lib_(), d = L.randScalar(), A = L.affine(
 
 // ---- 1) after a password sign-in: «enable face / fingerprint on this phone?»
 function handlePkRegOptions_(data) {
-  return withAuth_(data, null, function(user) {
-    const mine = readSheetAsObjects_(PASSKEY_SHEET_SAFE_()).rows.filter(function(r) { return r.Username === user.Username && r.Active === true; });
-    return { success: true, challenge: pkNewChallenge_({ t: 'reg', u: user.Username }), rpName: 'MUKHAYYAM',
-      userId: bytesToB64u_(sha256Bytes_(utf8Bytes_('mk:' + user.Username)).slice(0, 16)), userName: user.Username, displayName: user.FullName || user.Username,
-      exclude: mine.map(function(r) { return String(r.CredId); }) };
-  });
+  return withAuth_(data, null, pkRegOptionsFor_);
+}
+function pkRegOptionsFor_(user) {
+  const mine = readSheetAsObjects_(PASSKEY_SHEET_SAFE_()).rows.filter(function(r) { return r.Username === user.Username && r.Active === true; });
+  return { success: true, challenge: pkNewChallenge_({ t: 'reg', u: user.Username }), rpName: 'MUKHAYYAM',
+    userId: bytesToB64u_(sha256Bytes_(utf8Bytes_('mk:' + user.Username)).slice(0, 16)), userName: user.Username, displayName: user.FullName || user.Username,
+    exclude: mine.map(function(r) { return String(r.CredId); }) };
 }
 function PASSKEY_SHEET_SAFE_() { passkeySheet_(); return PASSKEY_SHEET; }
 function handlePkRegister_(data) {
