@@ -253,6 +253,8 @@ function ageFromDob_(v, nowMs) {
 }
 function dobText_(v) { const b = parseDob_(v); return b ? b.y + '-' + (b.m < 10 ? '0' : '') + b.m + '-' + (b.d < 10 ? '0' : '') + b.d : ''; }
 // fresh=true skips the cache (used inside the lock when a new student number is chosen).
+// «ولي الأمر» in the Bus column = he comes and leaves with his guardian: no bus on purpose (an EMPTY cell is still reported as a mistake).
+const WITH_GUARDIAN_RE_ = /ولي|أهل|اهل|guardian|parent/i;
 function readStudents_(fresh) {
   const cache = CacheService.getScriptCache();
   if (!fresh) { const hit = cache.get('students_v2'); if (hit) { try { return JSON.parse(hit); } catch (e) { /* fall through */ } } }
@@ -271,7 +273,7 @@ function readStudents_(fresh) {
       id: String(cell(data[i], 'id')).trim(),
       name: String(cell(data[i], 'name')).trim(),
       team: String(cell(data[i], 'team') || '').trim(),
-      bus: String(cell(data[i], 'bus') || '').trim(),
+      bus: WITH_GUARDIAN_RE_.test(String(cell(data[i], 'bus') || '')) ? '' : String(cell(data[i], 'bus') || '').trim(),
       cls: String(cell(data[i], 'cls') || '').trim(),
       photo: String(cell(data[i], 'photo') || '').trim(),
       shirt: String(cell(data[i], 'shirt') || '').trim(),
@@ -283,6 +285,7 @@ function readStudents_(fresh) {
       trip: isYes_(cell(data[i], 'trip')),
       _row: i + 1
     });
+    if (WITH_GUARDIAN_RE_.test(String(cell(data[i], 'bus') || ''))) students[students.length - 1].byGuardian = true;
   }
   readExtraStudents_().forEach(function(x) { if (!students.some(function(s) { return s.id === x.id; })) students.push(x); }); // students added by hand
   const result = { students: students, cols: cols };
@@ -1579,7 +1582,7 @@ function checkStudentSheet_() {
   const seen = {}, perBus = {}, dups = [], noBus = [];
   result.students.forEach(function(st) {
     if (seen[st.id]) dups.push(st.id); seen[st.id] = true;
-    if (!st.bus && !st.manual) noBus.push(who_(st)); // a student added at reception may come with his guardian (no bus)
+    if (!st.bus && !st.manual && !st.byGuardian) noBus.push(who_(st)); // a student added at reception may come with his guardian (no bus)
     perBus[st.bus || '—'] = (perBus[st.bus || '—'] || 0) + 1;
   });
   if (dups.length) { report.ok = false; report.problems.push('أرقام طلاب مكررة: ' + dups.join(', ')); }
@@ -1588,6 +1591,8 @@ function checkStudentSheet_() {
   result.students.forEach(function(st) { const k = normNameKey_(st.name).split(' ').sort().join(' '); if (!k) return; if (nameSeen[k]) { const o = nameSeen[k]; sameName.push('«' + o.name + '» (رقم ' + o.id + (o.bus ? '، باص ' + o.bus : '') + ') و«' + st.name + '» (رقم ' + st.id + (st.bus ? '، باص ' + st.bus : '') + ')'); } else nameSeen[k] = st; });
   if (sameName.length) report.notes.push('أسماء متشابهة (غالبًا طالبان مختلفان، تأكد من التسجيل): ' + sameName.slice(0, 15).join('، ') + (sameName.length > 15 ? ' …' : ''));
   if (noBus.length) { report.ok = false; report.problems.push('طلاب بلا باص: ' + noBus.join(', ')); }
+  const byG = result.students.filter(function(st) { return st.byGuardian; }).length;
+  if (byG) report.notes.push('يأتون ويغادرون مع ولي الأمر (بلا باص): ' + byG);
   if (result.cols.cls === -1) report.notes.push('عمود Class غير موجود (اختياري)');
   if (result.cols.photo === -1) report.notes.push('عمود Photo URL غير موجود (لازم للتعرف على الوجه)');
   if (result.cols.team === -1) report.notes.push('عمود Team name غير موجود (لازم للأساور)');

@@ -806,6 +806,12 @@ r=post({action:'custodySummary',token:tsc});assert(!r.success,'scout has no acce
  const cid=q.cases.find(c=>/الأول/.test(c.text)).id;post({action:'updateCase',token:tl,id:cid,status:'ack'});q=post({action:'myCases',token:t1});assert(q.cases.find(c=>c.id===cid).status==='ack','myCases: he sees the status the leader gave (تم الاطلاع)');
  assert(!post({action:'myCases',token:tl}).success,'myCases: only for check-in accounts');}
 // ---- sheet check
+{const H=book.Bus.rows[0],mk=(id,bus)=>{const w=H.map(()=>'');w[H.indexOf('Student ID')]=id;w[H.indexOf('Name')]='طالب '+id;w[H.indexOf('Bus number')]=bus;w[H.indexOf('Class')]='8';return w;};
+ book.Bus.rows.push(mk('8801','ولي الأمر'));for(const k of Object.keys(cache))delete cache[k];
+ let c=post({action:'checkStudentSheet',token:T});assert(c.report.ok&&c.report.notes.some(n=>n.includes('مع ولي الأمر')&&n.includes('1'))&&!c.report.perBus['ولي الأمر'],'«ولي الأمر» in the bus cell: no bus on purpose, a note and not a problem');
+ book.Bus.rows.push(mk('8802',''));for(const k of Object.keys(cache))delete cache[k];
+ c=post({action:'checkStudentSheet',token:T});assert(!c.report.ok&&c.report.problems.some(n=>n.includes('8802')&&!n.includes('8801')),'an EMPTY bus cell is still reported as a mistake');
+ book.Bus.rows.pop();book.Bus.rows.pop();for(const k of Object.keys(cache))delete cache[k];}
 r=post({action:'checkStudentSheet',token:T});assert(r.success&&r.report.ok&&r.report.total>=10,'student sheet check passes; students added by hand without a bus are not flagged');
 // ================= STAGES (مراحل المخيم): each stage has a date + time window; the scan follows the clock =================
 {
