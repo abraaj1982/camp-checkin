@@ -112,6 +112,7 @@ function standings(act, teams, entries) {
 }
 const medal = p => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p ? '#' + p : '—';
 
+function loadTotals() { api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); }
 /* ---------- views ---------- */
 function homeView(extra) {
   const acts = st.cfg.activities.filter(a => !a.tent && !!a.bonus === !!extra); // tents have their own page (the scouts)
@@ -207,7 +208,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.da
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.go) { location.href = d.go; return; }
-  if (d.tab) { st.tab = d.tab; st.msg = null; render(); if (d.tab === 'totals') api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); }
+  if (d.tab) { st.tab = d.tab; st.msg = null; render(); if (d.tab === 'totals') loadTotals(); }
   else if (d.open) openGroup(d.open);
   else if (d.back) { st.cur = null; st.data = null; st.msg = null; render(); loadCfg().then(render); }
   else if (d.fx) { const p = d.fx.split('-'); st.m = { a: p[0], b: p[1], w: '', ga: 0, gb: 0, round: d.round }; render(); }
@@ -225,8 +226,8 @@ MKOutbox.init({ name: 'activities', api: api, alreadyDone: { actVoid: ['ALREADY_
   onDone: () => { if (st.cur && !MKOutbox.pending().length) loadState().then(render); },
   onFail: () => { if (st.cur) loadState().then(render); },
   onChange: () => { if (!document.activeElement || !document.activeElement.id) render(); } });
-if (/^#(extra|totals)$/.test(location.hash)) { st.tab = location.hash.slice(1); if (st.tab === 'totals') api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); }
+if (/^#(extra|totals)$/.test(location.hash)) { st.tab = location.hash.slice(1); if (st.tab === 'totals') loadTotals(); }
 render(); loadCfg().then(render);
-setInterval(() => { if (document.hidden || (document.activeElement && document.activeElement.id)) return; if (st.cur) loadState().then(render); else loadCfg().then(render); }, 30000);
+setInterval(() => { if (document.hidden || (document.activeElement && document.activeElement.id)) return; if (st.cur) loadState().then(render); else loadCfg().then(render); if (!st.cur && st.tab === 'totals') loadTotals(); }, 30000);
 </script>
 </body></html>
