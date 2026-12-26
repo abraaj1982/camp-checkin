@@ -23,8 +23,8 @@
   </header>
   <section class="hero compact"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/flashlight-dark.png" alt=""></div><div><h1 id="busTitle">—</h1><p id="supName"></p></div></section>
   <div id="netbar" class="netbar" hidden></div>
-  <div id="mkCalls" data-role="sup"></div>
   <main id="app"></main>
+  <div id="mkCalls" data-role="sup"></div>
   <div id="cfm" aria-live="polite"></div>
 </div>
 <script>
@@ -838,7 +838,7 @@ function roundView() {
 /* ---------- reception before the bus (the first supervisor, MODE 'counter') and what the bus door adds:
    the reception marks, the refusal of a student who skipped reception (override by permission), the temporary exit and the return ---------- */
 const K = {
- ar: { deskRole: b => 'نقطة الاستلام' + (b ? ' · باص ' + b : ''), arrived: 'وصلوا وسُلّموا الجواز', notArrived: n => 'لم يصلوا ' + n, allTab: 'الكل', notTab: 'لم يمروا بالنقطة 1', doneTab: 'تجاوزوا النقطة 1', arrivedPill: t => 'النقطة 1 ✓ ' + t, notPill: 'لم يمر بالنقطة 1',
+ ar: { deskRole: b => 'نقطة الاستلام' + (b ? ' · باص ' + b : ''), arrived: 'تجاوزوا النقطة 1 (استلام وجواز)', notArrived: n => 'لم يمروا ' + n, allTab: 'الكل', notTab: 'لم يمروا بالنقطة 1', doneTab: 'تجاوزوا النقطة 1', arrivedPill: t => 'النقطة 1 ✓ ' + t, notPill: 'لم يمر بالنقطة 1',
   phoneYes: 'استُلم الجهاز', phoneNo: 'بلا جهاز', passport: 'سُلّم جواز المخيم', confirm: 'تأكيد الوصول', needBoth: 'التقط الصورة، واختر حالة الجهاز، وأكّد تسليم الجواز.',
   takePhoto: '📷 التقاط صورة الطالب', retake: '📷 إعادة التصوير', noPhoto: 'بلا صورة', addPhoto: '📷 إضافة صورة', shot: 'التقاط', flip: 'تبديل الكاميرا', photoSaved: n => 'حُفظت صورة ' + n, photoFail: 'لم تُحفظ الصورة', photoBad: 'تعذّر التقاط الصورة. حاول مرة أخرى.',
   waitTitle: n => 'تجاوزوا النقطة 1 ولم يصلوا الباص (' + n + ')', waitHint: 'اضغط على صورة الطالب لتسجيل صعوده.',
@@ -956,7 +956,7 @@ function tempBack(id) {
 function countCard(c, left, l) {
   const k = LK(), R = st.roster;
   if (MODE === 'counter') {
-    const t = R.students.length, d = R.students.filter(s => s.counter).length;
+    const t = R.students.filter(s => s.counter || s.state !== 'withdrawn').length, d = R.students.filter(s => s.counter).length; // the withdrawn are not waited for (same number as the list)
     return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="kl">${k.arrived}</div><div class="kv">${d} <span class="muted" style="font-size:16px;font-weight:500">/ ${t}</span></div></div><span class="pill ${t - d > 0 ? 'warn' : 'ok'}">${k.notArrived(t - d)}</span></div><div class="bar"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></div></section>`;
   }
   const o = outsOf().length;
