@@ -883,7 +883,7 @@ function marks(c) {
   if (c.counter) return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="pill ok">${k.mArr}</span><span class="pill ${c.counter.phone ? 'ok' : ''}">${c.counter.phone ? k.mPhone : k.mNoPhone}</span><span class="pill ok">${k.mPass}</span></div>`;
   return `<div style="margin-top:10px"><span class="pill bad">${k.mNo}</span></div>`;
 }
-const capTag = team => { const c = window.capOf && capOf(team); return c ? `<div style="flex-basis:100%;background:${c.color};color:${c.ink};border:2px solid rgba(0,0,0,.25);border-radius:12px;padding:8px 12px;font-size:19px;font-weight:800;text-align:center">${st.lang === 'en' ? 'Cap ' + c.photo : 'القبعة: ' + c.name}</div>` : ''; };
+const capTag = team => { const c = window.capOf && capOf(team); return c ? `<div style="flex-basis:100%;background:${c.color};color:${c.ink};border:2px solid rgba(0,0,0,.25);border-radius:12px;padding:8px 12px;font-size:19px;font-weight:800;text-align:center">${c.name}</div>` : ''; };
 function counterCard(c) {
   const l = L(), k = LK();
   if (c.notFound) return `<div class="card"><div class="banner bad">${l.notFound} (${esc(c.id)})</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
