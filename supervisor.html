@@ -996,6 +996,14 @@ function modeSwitch() {
   return `<div style="text-align:center"><a class="tlink" href="${MODE === 'counter' ? '#bus' : '#counter'}">${MODE === 'counter' ? k.toBus : k.toCounter}</a></div>`;
 }
 
+// What the student has done, in words: a bare tick did not say whether he boarded the bus or only arrived at reception.
+function resState(s) {
+  const ar = L().dir === 'rtl', pill = (cls, t) => `<span class="pill ${cls}">${t}</span>`;
+  if (s.via === 'guardian') return pill('', ar ? '🚗 مع ولي الأمر' : '🚗 With guardian');
+  if (s.state === 'boarded') return s.out ? pill('bad', ar ? 'خرج مؤقتًا' : 'Stepped out') : pill('ok', ar ? '✓ ركب الباص' : '✓ On the bus');
+  if (s.counter) return pill('', ar ? 'وصل الاستقبال' : 'At reception');
+  return '';
+}
 function resList() {
   const l = L(), q = st.q.trim().toLowerCase(); if (!q) return '';
   const num = st.method === 'num';
@@ -1003,7 +1011,7 @@ function resList() {
   const others = st.remote.filter(r => !mine.find(m => m.id === r.id));
   const all = mine.map(s => Object.assign({ mine: true }, s)).concat(others.map(s => Object.assign({ mine: false }, s)));
   if (!all.length) return `<div class="muted" style="margin-top:8px">${l.none}</div>`;
-  return all.map(s => `<button class="res" data-id="${esc(s.id)}" data-mine="${s.mine ? 1 : 0}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}</span><span style="display:flex;gap:6px;align-items:center">${thumb(s.id)}${s.via === 'guardian' ? '<span class="pill">🚗</span>' : s.state === 'boarded' ? '<span class="pill ok">✓</span>' : ''}<span class="pill ${s.mine ? 'ok' : 'bad'}">${s.bus ? l.bus(s.bus) : '🚗'}</span></span></button>`).join('');
+  return all.map(s => `<button class="res" data-id="${esc(s.id)}" data-mine="${s.mine ? 1 : 0}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}</span><span style="display:flex;gap:6px;align-items:center">${thumb(s.id)}${resState(s)}<span class="pill ${s.mine ? 'ok' : 'bad'}">${s.bus ? l.bus(s.bus) : '🚗'}</span></span></button>`).join('');
 }
 let qTimer = null;
 function onQ(v) {
