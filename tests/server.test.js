@@ -1417,6 +1417,13 @@ assert(!JSON.stringify(fd.activities).match(/sport1|acthead|مشرف/),'no staff
 assert(fd.activities.totals['7-9'].w===6&&fd.activities.totals['7-9'].rows.some(x=>x.pts.length===2&&x.acts.indexOf('دوري الفتية')!==-1),'the screen gets each team points per published activity (for the line, rank and heat scenes)');
 {const oldK=props.FEED_KEY,k=post({action:'feedKeyCreate',token:tA});assert(k.success&&k.key.length>=60&&k.key!==oldK,'the admin makes a new display code from the app');assert(post({action:'feed',key:k.key}).success,'the new code opens the feed');assert(!post({action:'feed',key:oldK}).success,'the old code stops at once');assert(!post({action:'feedKeyCreate',token:tSp}).success,'only the admin can make the code');assert(!JSON.stringify(post({action:'listAudit',token:tA})||{}).includes(k.key),'the code is never written to the log');}
 }
+// the real sheet stores "7-9" / "10-11" as dates: everything must still count
+{const tA=post({action:'login',username:'Admin',password:'pw-12345'}).token;const sh=book.ActEntries,i=sh.rows[0].indexOf('Cat'),as={'7-9':new Date(Date.UTC(2026,6,8,20)),'10-11':new Date(Date.UTC(2026,9,10,20))};
+const before=post({action:'actTotals',token:tA}).totals;sh.rows.slice(1).forEach(r=>{r[i]=as[r[i]]||r[i];});
+const V=(t,v)=>post({action:'actAdd',clientId:'d'+t,token:tA,activity:'bridge',cat:'10-11',grp:'أ',data:{team:t,value:v}});const q1=V('A',95);V('B',90);
+const now=post({action:'actTotals',token:tA}).totals['10-11'],a=now.find(x=>x.team==='A');
+assert(q1.success&&a.acts.indexOf('جسر التحمل')!==-1&&a.pts.indexOf(100)!==-1,'grades 10-11 count although the sheet turned the category into a date');
+const st=post({action:'actState',token:tA,activity:'league',cat:'7-9',grp:'أ'});assert(st.success&&st.entries.length>0,'the supervisor still sees the 7-9 entries');}
 // ---- lock-screen alerts: doctor -> secretariat, approved exit -> gate
 {
 for(const k of Object.keys(cache))if(/^users|^evt_/.test(k))delete cache[k];

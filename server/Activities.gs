@@ -85,13 +85,19 @@ const ACT_PUB_HEADERS_ = ['Time', 'Key', 'Status', 'By', 'Note', 'Snapshot'];
 function actEntriesSheet_() { return actSheet_('ActEntries', ACT_ENTRY_HEADERS_); }
 function actPubSheet_() { return actSheet_('ActPublish', ACT_PUB_HEADERS_); }
 
+// Google Sheets turns a typed "7-9" or "10-11" into a DATE (9 July, 11 October): read it back as the category.
+// +12h lands on the same calendar day whatever the sheet's time zone is.
+function actCatCell_(v) {
+  if (Object.prototype.toString.call(v) !== '[object Date]') return String(v);
+  const d = new Date(v.getTime() + 12 * 3600e3); return (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
+}
 function actReadEntries_() {
   const v = actEntriesSheet_().getDataRange().getValues(), h = v[0] || [], out = [];
   for (let r = 1; r < v.length; r++) {
     const g = function(n) { return v[r][h.indexOf(n)]; };
     if (!g('Id')) continue;
     let d = {}; try { d = JSON.parse(String(g('Data') || '{}')); } catch (e) { d = {}; }
-    out.push({ id: String(g('Id')), time: isoOf_(g('Time')), activity: String(g('Activity')), cat: String(g('Cat')), grp: String(g('Grp')), data: d,
+    out.push({ id: String(g('Id')), time: isoOf_(g('Time')), activity: String(g('Activity')), cat: actCatCell_(g('Cat')), grp: String(g('Grp')), data: d,
       by: String(g('By')), status: String(g('Status')), clientId: String(g('ClientId') || ''), _row: r + 1 });
   }
   return out;
