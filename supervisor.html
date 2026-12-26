@@ -838,7 +838,7 @@ function roundView() {
 /* ---------- reception before the bus (the first supervisor, MODE 'counter') and what the bus door adds:
    the reception marks, the refusal of a student who skipped reception (override by permission), the temporary exit and the return ---------- */
 const K = {
- ar: { deskRole: b => 'نقطة الاستلام' + (b ? ' · باص ' + b : ''), arrived: 'وصلوا وسُلّموا الجواز', notArrived: n => 'لم يصلوا ' + n, allTab: 'الكل', notTab: 'لم يصلوا', doneTab: 'وصلوا', arrivedPill: t => 'وصل ' + t, notPill: 'لم يصل',
+ ar: { deskRole: b => 'نقطة الاستلام' + (b ? ' · باص ' + b : ''), arrived: 'وصلوا وسُلّموا الجواز', notArrived: n => 'لم يصلوا ' + n, allTab: 'الكل', notTab: 'لم يمروا بالنقطة 1', doneTab: 'تجاوزوا النقطة 1', arrivedPill: t => 'النقطة 1 ✓ ' + t, notPill: 'لم يمر بالنقطة 1',
   phoneYes: 'استُلم الجهاز', phoneNo: 'بلا جهاز', passport: 'سُلّم جواز المخيم', confirm: 'تأكيد الوصول', needBoth: 'التقط الصورة، واختر حالة الجهاز، وأكّد تسليم الجواز.',
   takePhoto: '📷 التقاط صورة الطالب', retake: '📷 إعادة التصوير', noPhoto: 'بلا صورة', addPhoto: '📷 إضافة صورة', shot: 'التقاط', flip: 'تبديل الكاميرا', photoSaved: n => 'حُفظت صورة ' + n, photoFail: 'لم تُحفظ الصورة', photoBad: 'تعذّر التقاط الصورة. حاول مرة أخرى.',
   waitTitle: n => 'تجاوزوا النقطة 1 ولم يصلوا الباص (' + n + ')', waitHint: 'اضغط على صورة الطالب لتسجيل صعوده.',
@@ -972,7 +972,7 @@ function listCard(R, l) {
     const rows = (tab === 'all' ? pool : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? (b.counter.ts || 0) - (a.counter.ts || 0) : a.name.localeCompare(b.name, 'ar'));
     const chips = (R.buses || []).length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px"><button class="chip ${bf ? '' : 'on'}" onclick="setBusFilter('')">${st.lang === 'en' ? 'All buses' : 'كل الباصات'}</button>${R.buses.map(b => `<button class="chip ${String(b.bus) === bf ? 'on' : ''}" onclick="setBusFilter('${esc(b.bus)}')">${esc(l.bus(b.bus))}</button>`).join('')}</div>` : '';
     return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, pool.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>${chips}
-    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`}</span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
+    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`}</span>` : s.state === 'boarded' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${resState(s)}<span class="pill bad">${L().dir === 'rtl' ? 'لم يمر بالنقطة 1' : 'Skipped point 1'}</span></span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
   }
   const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
   const done = R.students.filter(s => s.state === 'boarded'), outs = outsOf();
@@ -1016,7 +1016,7 @@ function resState(s) {
   const ar = L().dir === 'rtl', pill = (cls, t) => `<span class="pill ${cls}">${t}</span>`;
   if (s.via === 'guardian') return pill('', ar ? '🚗 مع ولي الأمر' : '🚗 With guardian');
   if (s.state === 'boarded') return s.out ? pill('bad', ar ? 'خرج مؤقتًا' : 'Stepped out') : pill('ok', ar ? '✓ ركب الباص' : '✓ On the bus');
-  if (s.counter) return pill('', ar ? 'وصل الاستقبال' : 'At reception');
+  if (s.counter) return pill('warn', ar ? 'تجاوز النقطة 1 · لم يركب' : 'Passed point 1, not on bus');
   return '';
 }
 // The reception desk must see at a glance whether the student it received has boarded his bus yet.
