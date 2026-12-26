@@ -47,6 +47,7 @@ const marketManage_ = requireAnyPerm_(['market', 'actpublish']); // the market s
 const marketPerm_ = requireAnyPerm_(['market', 'actenter', 'actpublish']);
 function marketSheet_() { return actSheet_('MarketBuys', MARKET_HEADERS_); }
 function marketCoins_(p) { return MARKET_STEPS_.reduce(function(s, x) { return s + Math.floor(Math.max(0, Math.min(p, x[1]) - x[0]) / x[2]); }, 0); }
+function marketNext_(p) { const x = MARKET_STEPS_.filter(function(s) { return p < s[1]; })[0]; return x ? x[2] - ((p - x[0]) % x[2]) : 0; } // points still needed for the next coin
 function marketCfg_() { const c = actJsonSetting_('MarketCfg', {}); return { phase: c.phase || 'wed', items: c.items || {}, custom: c.custom || [] }; }
 function marketItems_(cfg) {
   return MARKET_ITEMS_.concat(cfg.custom).map(function(x) { const o = cfg.items[x[0]] || {};
@@ -72,7 +73,7 @@ function marketState_() {
         const key = cat + '|' + grp + '|' + t, row = totals.filter(function(r) { return r.grp === grp && r.team === t; })[0];
         const points = row ? Math.max(0, row.pts.reduce(function(a, b) { return a + b; }, row.bonus || 0)) : 0, mine = buys.filter(function(b) { return b.team === key; }), has = {};
         let spent = 0; mine.forEach(function(b) { spent += b.total; b.items.forEach(function(x) { has[x[0]] = (has[x[0]] || 0) + x[1]; }); });
-        return { key: key, letter: t, name: (actCap_(cat, t) || [])[2] || 'فريق ' + t, cap: actCap_(cat, t), points: points, score: row ? row.score : 0, coins: marketCoins_(points), balance: MARKET_START_ + marketCoins_(points) - spent, has: has };
+        return { key: key, letter: t, name: (actCap_(cat, t) || [])[2] || 'فريق ' + t, cap: actCap_(cat, t), points: points, score: row ? row.score : 0, coins: marketCoins_(points), next: marketNext_(points), balance: MARKET_START_ + marketCoins_(points) - spent, has: has };
       }) });
     });
   });
@@ -86,7 +87,7 @@ function handleMarketState_(data) {
     return Object.assign({ success: true, canManage: hasPerm_(user, 'actpublish') || hasPerm_(user, 'market') }, s);
   });
 }
-// Buy one item (data.item) or the starting kit (data.kit). Balance, stock and the rules are checked here, under the lock.
+// Sell a basket (data.cart = [[key, qty]]), one item (data.item) or the starting kit (data.kit), all or nothing. Balance, stock and the rules are checked here, under the lock.
 function handleMarketBuy_(data) {
   return withAuth_(data, marketPerm_, function(user) {
     const clientId = String(data.clientId || '').slice(0, 60), lock = LockService.getScriptLock();
@@ -97,21 +98,24 @@ function handleMarketBuy_(data) {
       let team = null; s.groups.forEach(function(g) { g.teams.forEach(function(t) { if (t.key === teamKey) team = t; }); });
       if (!team) return { success: false, code: 'NOT_FOUND', error: 'الفريق غير موجود' };
       const item = function(k) { return s.items.filter(function(i) { return i.key === k && !i.off; })[0]; };
-      const list = data.kit ? MARKET_KIT_ : [[String(data.item || ''), 1]];
+      const cart = Array.isArray(data.cart) ? data.cart.slice(0, 40).map(function(x) { return [String((x || [])[0] || ''), Number((x || [])[1])]; }) : null;
+      if (cart && (!cart.length || cart.some(function(x, n) { return !(x[1] >= 1 && x[1] <= 99 && x[1] % 1 === 0) || cart.findIndex(function(y) { return y[0] === x[0]; }) !== n; }))) return { success: false, code: 'BAD_VALUE', error: 'السلة غير صحيحة' };
+      const list = data.kit ? MARKET_KIT_ : cart || [[String(data.item || ''), 1]];
       if (!list.every(function(x) { return item(x[0]); })) return { success: false, code: 'NOT_FOUND', error: 'الغرض غير موجود' };
       if (data.kit) { if (Object.keys(team.has).length) return { success: false, code: 'KIT_TAKEN', error: 'حقيبة البداية لفريق لم يشترِ بعد' }; }
       else {
-        const it = item(list[0][0]);
-        if (it.later && s.phase === 'wed') return { success: false, code: 'CLOSED', error: 'هذا الغرض يفتح يوم الخميس' };
+        if (s.phase === 'wed' && list.some(function(x) { return item(x[0]).later; })) return { success: false, code: 'CLOSED', error: 'هذا الغرض يفتح يوم الخميس' };
         if (s.phase !== 'surplus') {
-          if ((team.has[it.key] || 0) >= (it.key === 'rope' ? 2 : 1)) return { success: false, code: 'HAS_IT', error: 'أخذ الفريق هذا الغرض' };
-          if (it.rare && s.items.some(function(i) { return i.rare && team.has[i.key]; })) return { success: false, code: 'RARE', error: 'لكل فريق غرض نادر واحد' };
+          const twice = list.filter(function(x) { return (team.has[x[0]] || 0) + x[1] > (x[0] === 'rope' ? 2 : 1); })[0];
+          if (twice) return { success: false, code: 'HAS_IT', error: 'أخذ الفريق هذا الغرض: ' + item(twice[0]).name };
+          const rare = list.filter(function(x) { return item(x[0]).rare; }).length;
+          if (rare && rare + (s.items.some(function(i) { return i.rare && team.has[i.key]; }) ? 1 : 0) > 1) return { success: false, code: 'RARE', error: 'لكل فريق غرض نادر واحد' };
         }
       }
       if (list.some(function(x) { return item(x[0]).stock === null; })) return { success: false, code: 'NO_QTY', error: 'لم يحدد مشرف السوق الكمية بعد' };
       if (!list.every(function(x) { return item(x[0]).left >= x[1]; })) return { success: false, code: 'SOLD_OUT', error: 'نفدت الكمية' };
       const lines = list.map(function(x) { return [x[0], x[1], item(x[0]).price]; });
-      const total = data.kit ? MARKET_START_ : lines[0][2]; // the kit costs exactly the starting coins
+      const total = data.kit ? MARKET_START_ : lines.reduce(function(n, l) { return n + l[1] * l[2]; }, 0); // the kit costs exactly the starting coins
       if (total > team.balance) return { success: false, code: 'NO_COINS', error: 'الرصيد لا يكفي، ينقصه ' + (total - team.balance) };
       appendSafe_(marketSheet_(), [newId_('M'), new Date(), teamKey, JSON.stringify(lines), total, user.Username, 'ok', clientId]);
       return { success: true, balance: team.balance - total };

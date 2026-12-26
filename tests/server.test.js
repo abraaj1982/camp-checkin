@@ -1579,6 +1579,11 @@ assert(B(m.groups[0].teams[2].key,{item:'tri'},'k8').code==='SOLD_OUT','sold out
 assert(post({action:'marketSet',token:tB,list:[{key:'fan',price:999,stock:20}]}).success&&B(t1.key,{item:'fan'},'k9').code==='NO_COINS','not enough coins');
 m=post({action:'marketState',token:tS});const b=m.buys.find(x=>x.team===t1.key&&x.items[0][0]==='tri');const before=m.groups[0].teams[1].balance;
 assert(post({action:'marketVoid',token:tS,id:b.id}).success,'undo a purchase');
+{const t2=()=>post({action:'marketState',token:tS}).groups[1].teams[0],k=t2().key,bal=t2().balance,C=(cart,c)=>post({action:'marketBuy',token:tS,team:k,cart,clientId:c});
+assert(post({action:'marketSet',token:tB,list:[{key:'fan',price:7,stock:20},{key:'rope',price:2,stock:20}]}).success,'quantities for the basket');
+assert(C([['fan',1],['rope',3]],'c1').code==='HAS_IT'&&C([['fan',0]],'c2').code==='BAD_VALUE'&&C([['rope',1],['rope',1]],'c3').code==='BAD_VALUE'&&t2().balance===bal,'a bad basket sells nothing');
+const ok=C([['fan',1],['rope',2]],'c4');assert(ok.success&&t2().balance===bal-11&&t2().has.rope===2,'a basket is sold at once and charged once');
+assert(C([['fan',1],['rope',2]],'c4').repeated===true&&t2().balance===bal-11,'the same basket again is not charged twice');}
 m=post({action:'marketState',token:tS});assert(m.groups[0].teams[1].balance===before+1&&m.items.find(i=>i.key==='tri').left===1,'coins and stock come back');
 }
 { // between reception and the bus: excused, back, cleared by boarding

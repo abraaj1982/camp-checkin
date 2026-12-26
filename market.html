@@ -22,11 +22,11 @@
 .tents{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
 .tc{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);color:inherit;font:inherit;padding:0;cursor:pointer;text-align:center}
 .tc svg,.big svg{width:100%;height:auto;display:block}.tc .lb{display:block;padding:8px}.tc b{display:block}.bal{font-size:24px;font-weight:800;color:#9A5F12}
-.its{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
-.it{border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:inherit;padding:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
-.it:disabled{opacity:.45;cursor:default}.it i{font-style:normal;font-size:28px}.it small{font-size:11.5px}.it em{font-style:normal;font-weight:800;color:#9A5F12}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .row input{width:64px;padding:6px;text-align:center}
+.it small{display:block;font-size:11.5px}.it.no{opacity:.5}.qty{display:flex;align-items:center;gap:8px;flex:none}.qty em{font-style:normal;font-weight:800;color:#9A5F12;min-width:22px;text-align:center}.qty span{min-width:20px;text-align:center;font-weight:800}
+.qty button{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit;font-size:20px;font-weight:800;cursor:pointer}.qty button:disabled{opacity:.3;cursor:default}
+.big svg{max-height:170px}.sum{display:flex;justify-content:space-around;align-items:center;text-align:center;margin-bottom:8px}.sum span{font-size:12.5px}.sum b{display:block;font-size:22px}.sum i{font-style:normal;font-size:20px;opacity:.5}.picked{font-size:12.5px;margin-bottom:8px;text-align:center}.basket{margin:0;padding:12px;position:sticky;bottom:0;box-shadow:0 -4px 14px #0002}@media(min-width:760px){.shop{display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start}.basket{top:8px;bottom:auto}}
 body.show .hdr,body.show .hero{display:none}body.show .wrap{max-width:none}body.show .tents{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 </style>
 </head>
@@ -90,14 +90,21 @@ const tabs = () => !can('actenter') && !can('actpublish') ? '' : `<div class="ta
 const itemOf = k => S.items.find(i => i.key === k);
 const teamOf = k => { let f = null; S.groups.forEach((g, gi) => g.teams.forEach((t, ti) => { if (t.key === k) f = Object.assign({ color: t.cap ? t.cap[1] : COLORS[ti % 8], group: gi }, t); })); return f; };
 const rankOf = (g, t) => (t.points || t.score ? 1 + g.teams.filter(o => o.score > t.score).length : 0); // the same order as the ranking tab
-function why(t, i) {
+// The basket of the open team: {key: quantity}. Nothing is sold before «تأكيد البيع», then all of it or nothing.
+let C = {}, LOG = false;
+const KIT = { wood: 1, rope: 2, ham: 1, led: 1, fan: 1 };
+const cartSum = () => Object.keys(C).reduce((n, k) => n + C[k] * ((itemOf(k) || {}).price || 0), 0);
+function why(t, i) { // why one more of this item cannot go in the basket ('' = it can)
+  const q = C[i.key] || 0;
   if (i.later && S.phase === 'wed') return 'يفتح الخميس';
-  if (i.left < 1) return 'نفد';
+  if (i.stock === null) return 'بلا كمية';
+  if (q >= i.left) return i.left ? 'المتوفر ' + i.left : 'نفد';
   if (S.phase !== 'surplus') {
-    if ((t.has[i.key] || 0) >= (i.key === 'rope' ? 2 : 1)) return 'أخذه';
-    if (i.rare && S.items.some(x => x.rare && t.has[x.key])) return 'أخذ نادرًا';
+    if ((t.has[i.key] || 0) + q >= (i.key === 'rope' ? 2 : 1)) return q ? 'في السلة' : 'أخذه';
+    if (i.rare && !q && S.items.some(x => x.rare && (t.has[x.key] || C[x.key]))) return 'نادر واحد فقط';
   }
-  return i.price > t.balance ? 'ينقصه ' + (i.price - t.balance) : '';
+  const need = i.price - (t.balance - cartSum());
+  return need > 0 ? 'ينقصه ' + need : '';
 }
 function villageView() {
   const g = S.groups[G];
@@ -105,16 +112,22 @@ function villageView() {
     <div class="tents">${g.teams.map((t, i) => `<button class="tc" data-t="${esc(t.key)}">${tent(t.has, t.cap ? t.cap[1] : COLORS[i % 8], rankOf(g, t), t.name)}<span class="lb"><b>${esc(t.name)}</b><small class="muted" style="display:block">${t.cap ? 'الفريق ' + esc(t.letter) + ' · ' + esc(t.cap[0]) : ''}</small><span class="bal">${t.balance}</span> <small>عملة</small><br><small class="muted">${rankOf(g, t) ? 'المركز ' + rankOf(g, t) + ' · نقاط السوق ' + t.points : 'لا نقاط منشورة بعد'}</small></span></button>`).join('')}</div>`;
 }
 function shopView() {
-  const t = teamOf(T), empty = !Object.keys(t.has).length;
+  const t = teamOf(T), total = cartSum(), lines = Object.keys(C).filter(k => itemOf(k));
+  const row = i => { const q = C[i.key] || 0, no = why(t, i); return `<div class="row it ${no && !q ? 'no' : ''}"><div><b>${i.icon} ${esc(i.name)}</b><small class="muted">${esc(i.unit)}${no ? ' · ' + no : ''}</small></div><div class="qty"><em>${i.price}</em><button data-plus="${i.key}" ${no || busy ? 'disabled' : ''} aria-label="زيادة ${esc(i.name)}">+</button><span>${q}</span><button data-minus="${i.key}" ${!q || busy ? 'disabled' : ''} aria-label="إنقاص ${esc(i.name)}">−</button></div></div>`; };
+  const kit = !Object.keys(t.has).length && Object.keys(KIT).every(k => itemOf(k) && !itemOf(k).off && itemOf(k).stock !== null && itemOf(k).left >= KIT[k]);
+  const kitCost = kit ? Object.keys(KIT).reduce((n, k) => n + KIT[k] * itemOf(k).price, 0) : 0;
   return `<div class="seg" style="margin-bottom:10px"><button data-back="1">→ القرية</button></div>
     <section class="card big">${tent(t.has, t.color, 0, t.name)}<div class="row"><b>${esc(t.name)}${t.cap ? ' · الفريق ' + esc(t.letter) + ' · ' + esc(t.cap[0]) : ''}</b><span><span class="bal">${t.balance}</span> عملة</span></div>
-      <div class="muted">${Object.keys(t.has).map(k => esc(itemOf(k).name) + (t.has[k] > 1 ? ' ×' + t.has[k] : '')).join('، ') || 'الخيمة فارغة'}</div>
-      ${empty ? `<button class="btn go full" style="margin-top:10px" data-kit="1" ${t.balance >= S.start && !busy && ['wood', 'rope', 'ham', 'led', 'fan'].every(k => itemOf(k).left >= (k === 'rope' ? 2 : 1) && !itemOf(k).off) ? '' : 'disabled'}>🎒 حقيبة البداية (${S.start})</button>` : ''}</section>
-    <section class="card"><div class="its">${S.items.filter(i => !i.off && i.stock !== null && (!i.later || S.phase !== 'wed')).map(i => { const no = why(t, i); return `<button class="it" data-buy="${i.key}" ${no || busy ? 'disabled' : ''}><i>${i.icon}</i><b>${esc(i.name)}</b><small>${esc(i.unit)}</small><small class="muted">${no || 'باقي ' + i.left}</small><em>${i.price}</em></button>`; }).join('') || '<div class="muted">لا توجد أدوات للبيع بعد. مشرف السوق يكتب الكميات من «📦 الأدوات والكميات».</div>'}</div></section>`;
+      <div class="muted">${Object.keys(t.has).map(k => esc((itemOf(k) || {}).name || k) + (t.has[k] > 1 ? ' ×' + t.has[k] : '')).join('، ') || 'الخيمة فارغة'}</div></section>
+    <div class="shop"><section class="card">${kit ? `<button class="btn alt full" style="margin-bottom:8px" data-kit="1" ${kitCost <= t.balance && !busy ? '' : 'disabled'}>🎒 ضع التجهيزات المقترحة في السلة (${kitCost})</button>` : ''}${S.items.filter(i => !i.off && (!i.later || S.phase !== 'wed')).map(row).join('')}</section>
+    <section class="card basket">
+      <div class="sum"><span>الرصيد<b>${t.balance}</b></span><i>−</i><span>السلة<b>${total}</b></span><i>=</i><span>الباقي<b class="bal">${t.balance - total}</b></span></div>
+      ${lines.length ? `<div class="muted picked">${lines.map(k => esc(itemOf(k).name) + (C[k] > 1 ? ' × ' + C[k] : '')).join('، ')}</div>` : ''}
+      <div class="two"><button class="btn go" data-sell="1" ${lines.length && total <= t.balance && !busy ? '' : 'disabled'}>✓ تأكيد البيع</button><button class="btn alt" data-clear="1" ${lines.length ? '' : 'disabled'}>مسح السلة</button></div></section></div>`;
 }
 function logView() {
-  if (!S.buys.length) return '';
-  return `<section class="card"><h2 class="h2">آخر المشتريات</h2>${S.buys.map(b => { const t = teamOf(b.team); return `<div class="row"><div><b>${esc(t ? t.name : b.team)}</b>: ${b.items.map(x => esc((itemOf(x[0]) || {}).name || x[0]) + (x[1] > 1 ? ' ×' + x[1] : '')).join('، ')}<div class="muted" style="font-size:12px">${b.total} عملة · ${esc(b.by)}</div></div>${b.mine || S.canManage ? `<button class="btn alt" data-void="${esc(b.id)}">إلغاء</button>` : ''}</div>`; }).join('')}</section>`;
+  if (!S.buys.length) return `<section class="card muted">لا توجد مبيعات بعد.</section>`;
+  return `<section class="card"><h2 class="h2">المبيعات</h2>${S.buys.map(b => { const t = teamOf(b.team); return `<div class="row"><div><b>${esc(t ? t.name : b.team)}</b>: ${b.items.map(x => esc((itemOf(x[0]) || {}).name || x[0]) + (x[1] > 1 ? ' ×' + x[1] : '')).join('، ')}<div class="muted" style="font-size:12px">${b.total} عملة · ${esc(b.by)}</div></div>${b.mine || S.canManage ? `<button class="btn alt" data-void="${esc(b.id)}">إلغاء</button>` : ''}</div>`; }).join('')}</section>`;
 }
 function headView() {
   if (!S.canManage) return '';
@@ -143,7 +156,7 @@ function itemsView() {
 function render() {
   if (!S) { $('app').innerHTML = (SHOW ? '' : tabs()) + `<div class="banner ${msg ? msg[0] : ''}">${esc(msg ? msg[1] : 'جارٍ التحميل...')}</div>`; return; }
   if (SHOW) { $('app').innerHTML = villageView(); return; }
-  $('app').innerHTML = tabs() + (msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '') + (T ? shopView() : prices && S.canManage ? itemsView() : villageView() + headView() + logView());
+  $('app').innerHTML = tabs() + (msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '') + (T ? shopView() : prices && S.canManage ? itemsView() : `<div class="seg" style="margin-bottom:10px"><button class="${LOG ? '' : 'on'}" data-log="0">🏕️ القرية</button><button class="${LOG ? 'on' : ''}" data-log="1">🧾 المبيعات</button></div>` + (LOG ? logView() : villageView() + headView()));
 }
 async function send(payload, ok) {
   if (busy) return; busy = true; msg = ['', 'جارٍ الحفظ...']; render();
@@ -154,15 +167,20 @@ async function send(payload, ok) {
   await load(); busy = false; render(); return msg && msg[0] === 'ok';
 }
 // The same purchase pressed again after a lost connection keeps its id, so the server takes it once.
-function buy(p, ok) { const k = p.team + '|' + (p.item || 'kit'); if (!pending || pending.k !== k) pending = { k: k, id: 'mk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }; send(Object.assign({ action: 'marketBuy', clientId: pending.id }, p), ok); }
+function buy(p, ok) { const k = p.team + '|' + JSON.stringify(p.cart); if (!pending || pending.k !== k) pending = { k: k, id: 'mk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }; return send(Object.assign({ action: 'marketBuy', clientId: pending.id }, p), ok); }
 $('app').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled || SHOW && !b.dataset.g) return; const d = b.dataset;
   if (d.go) location.href = d.go;
   else if (d.g !== undefined) { G = Number(d.g); msg = null; render(); }
-  else if (d.t) { T = d.t; msg = null; render(); window.scrollTo(0, 0); }
-  else if (d.back) { T = ''; prices = false; msg = null; render(); }
-  else if (d.kit) buy({ team: T, kit: true }, '✓ أخذ الفريق حقيبة البداية');
-  else if (d.buy) { const i = itemOf(d.buy); if (confirm(teamOf(T).name + ': ' + i.name + ' بـ ' + i.price + ' عملة؟')) buy({ team: T, item: d.buy }, '✓ ' + i.name + ': خُصم ' + i.price); }
+  else if (d.log !== undefined) { LOG = d.log === '1'; msg = null; render(); }
+  else if (d.t) { T = d.t; C = {}; msg = null; render(); window.scrollTo(0, 0); }
+  else if (d.back) { T = ''; C = {}; prices = false; msg = null; render(); }
+  else if (d.plus) { C[d.plus] = (C[d.plus] || 0) + 1; msg = null; render(); }
+  else if (d.minus) { if (--C[d.minus] < 1) delete C[d.minus]; msg = null; render(); }
+  else if (d.clear) { C = {}; msg = null; render(); }
+  else if (d.kit) { C = Object.assign({}, KIT); msg = null; render(); }
+  else if (d.sell) { const cart = Object.keys(C).map(k => [k, C[k]]), total = cartSum(), what = cart.map(x => itemOf(x[0]).name + ' × ' + x[1]).join('، ');
+    if (confirm(teamOf(T).name + ': ' + what + ' بمبلغ ' + total + ' عملة؟')) buy({ team: T, cart: cart }, '✓ تم البيع: خُصم ' + total).then(ok => { if (ok) { C = {}; render(); } window.scrollTo(0, 0); }); }
   else if (d.void) { if (confirm('إلغاء هذه العملية وإرجاع العملات؟')) send({ action: 'marketVoid', id: d.void }, '✓ أُلغيت ورجعت العملات'); }
   else if (d.phase) send({ action: 'marketSet', phase: d.phase }, '✓ تم');
   else if (d.prices) { prices = true; msg = null; render(); window.scrollTo(0, 0); }
