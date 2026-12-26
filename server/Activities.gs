@@ -36,9 +36,9 @@ const ACT_DEFAULTS_ = [
   ACT_N_('hands', 'يدًا بيد', '🤝', 'sports', '7-9', { day: 'الجمعة' }),
   ACT_N_('factory', 'المصنع', '🏭', 'cultural', '7-9', { day: 'السبت' }),
   ACT_N_('flyball', 'الكرة الطائشة', '🏐', 'sports', '7-9', { day: 'السبت' }),
-  ACT_N_('x-tent-thu', 'نظافة الخيمة · الخميس', '⛺', 'all', '', { bonus: true }),
-  ACT_N_('x-tent-fri', 'نظافة الخيمة · الجمعة', '⛺', 'all', '', { bonus: true }),
-  ACT_N_('x-tent-sat', 'نظافة الخيمة · السبت', '⛺', 'all', '', { bonus: true }),
+  ACT_N_('x-tent-thu', 'تقييم الخيمة · الخميس', '⛺', 'tent', '', { bonus: true, tent: 'الخميس' }),
+  ACT_N_('x-tent-fri', 'تقييم الخيمة · الجمعة', '⛺', 'tent', '', { bonus: true, tent: 'الجمعة' }),
+  ACT_N_('x-tent-sat', 'تقييم الخيمة · السبت', '⛺', 'tent', '', { bonus: true, tent: 'السبت' }),
   ACT_N_('x-line-wed', 'حضور الطابور · الأربعاء', '⏰', 'all', '', { bonus: true }),
   ACT_N_('x-line-thu', 'حضور الطابور · الخميس', '⏰', 'all', '', { bonus: true }),
   ACT_N_('x-line-fri', 'حضور الطابور · الجمعة', '⏰', 'all', '', { bonus: true }),
@@ -50,7 +50,10 @@ const ACT_TEAMS_DEFAULT_ = { '7-9': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F'], 'ب'
 const ACT_PLACE_PTS_ = [100, 85, 70, 60, 50, 40, 30, 20, 10];
 const ACT_ROUND_PTS_ = [3, 2, 1];
 const ACT_WEIGHT_DEFAULT_ = { '7-9': 6, '10-11': 5 };
-// Which staff committees see which activities (the others: everything). C07/C10 religious & cultural, C08 sports, C09 grades 10-11; com 'all' (the extra points): every activities supervisor. The scouts only tell them, they enter nothing.
+// Which staff committees see which activities (the others: everything). C07/C10 religious & cultural, C08 sports, C09 grades 10-11; com 'all' (the extra points): every activities supervisor; 'tent': the scouts' page and the head only.
+// Tent evaluation (tents.html): the scouts grade every team 1-5 in each of these, once a day. The total goes straight into the team's score; the head sees it and can correct it.
+const TENT_CRIT_ = ['نظافة الخيمة من الداخل', 'ترتيب الفرش والأغطية', 'ترتيب الحقائب والأغراض', 'ترتيب الأحذية', 'نظافة ما حول الخيمة'];
+const TENT_GRADES_ = [[5, 'ممتاز'], [4, 'جيد جدًا'], [3, 'جيد'], [2, 'مقبول'], [1, 'ضعيف']];
 const ACT_BONUS_MAX_ = 100; // one entry of extra points: a typing mistake (1000) is refused
 const ACT_COMMITTEES_ = { sports: ['C08'], cultural: ['C07', 'C10'], teens: ['C09'] };
 
@@ -144,6 +147,7 @@ function actCanSee_(user, act) {
   if (hasPerm_(user, 'actpublish') || hasPerm_(user, 'manage')) return true;
   const mine = splitCsv_(user.Committees), codes = Object.keys(ACT_COMMITTEES_).reduce(function(l, k) { return l.concat(ACT_COMMITTEES_[k]); }, []);
   if (act.com === 'all') return true;
+  if (act.com === 'tent') return false;
   if (!mine.some(function(c) { return codes.indexOf(c) !== -1; })) return true; // no activity committee set: sees everything
   return mine.some(function(c) { return (ACT_COMMITTEES_[act.com] || []).indexOf(c) !== -1; });
 }
@@ -158,7 +162,7 @@ function handleActConfig_(data) {
       a.cats.forEach(function(cat) { Object.keys(teams[cat] || {}).forEach(function(grp) { const p = pub[actKey_(a.id, cat, grp)] || {};
         groups.push({ cat: cat, grp: grp, status: p.status || 'draft', note: p.note || '', at: p.at || '', publishedAt: p.publishedAt || '',
           entries: entries.filter(function(e) { return e.activity === a.id && e.cat === cat && e.grp === grp && e.status === 'ok'; }).length }); }); });
-      return Object.assign({}, a, { groups: groups });
+      return Object.assign({}, a, { groups: groups }, a.tent ? { crit: TENT_CRIT_ } : {});
     });
     return { success: true, activities: acts, teams: teams, cats: ACT_CAT_NAME_, placePts: ACT_PLACE_PTS_, roundPts: ACT_ROUND_PTS_,
       weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') }, canPublish: hasPerm_(user, 'actpublish') };
@@ -212,6 +216,7 @@ function handleActAdd_(data) {
       if (p && p.status === 'published' && !hasPerm_(user, 'actpublish')) return { success: false, code: 'PUBLISHED', error: 'النتائج منشورة. اطلب من رئيس اللجنة فتحها للتعديل' };
       const id = newId_('A');
       appendSafe_(actEntriesSheet_(), [id, new Date(), a.id, cat, grp, JSON.stringify(clean), user.Username, 'ok', clientId]);
+      if (a.tent) actCountNow_(a, cat, grp, user);
       return { success: true, id: id };
     } finally { lock.releaseLock(); }
   });
@@ -231,6 +236,7 @@ function handleActVoid_(data) {
       if (p && p.status === 'published' && !hasPerm_(user, 'actpublish')) return { success: false, code: 'PUBLISHED', error: 'النتائج منشورة. اطلب من رئيس اللجنة فتحها للتعديل' };
       setRowFields_(actEntriesSheet_(), e._row, { Status: 'void' });
       writeAudit_(user.Username, 'ACT_VOID', e.activity + '|' + e.cat + '|' + e.grp, e.id);
+      const ea = actById_(e.activity); if (ea && ea.tent) actCountNow_(ea, e.cat, e.grp, user);
       return { success: true };
     } finally { lock.releaseLock(); }
   });
@@ -262,6 +268,42 @@ function handleActDecide_(data) {
     } finally { lock.releaseLock(); }
   });
 }
+// A tent evaluation counts as soon as it is saved: the group's table is written as published (called under the lock).
+function actCountNow_(a, cat, grp, user) {
+  const s = actStandings_(a, cat, grp, actReadEntries_());
+  appendSafe_(actPubSheet_(), [new Date(), actKey_(a.id, cat, grp), 'published', user.Username, '', JSON.stringify({ rows: s.rows })]);
+  try { CacheService.getScriptCache().remove('act_feed_v2'); } catch (e) { /* ignore */ }
+}
+const tentPerm_ = requireAnyPerm_(['tenteval', 'actpublish']);
+function handleTentState_(data) {
+  return withAuth_(data, tentPerm_, function() {
+    const teams = actTeams_(), names = typeof MARKET_TEAMS_ === 'undefined' ? {} : MARKET_TEAMS_, days = actList_().filter(function(a) { return a.tent; }), groups = [], done = {};
+    ACT_CATS_.forEach(function(cat) { const g = teams[cat] || {}; Object.keys(g).forEach(function(grp) {
+      groups.push({ cat: cat, grp: grp, name: ACT_CAT_NAME_[cat] + (Object.keys(g).length > 1 ? ' · المجموعة ' + grp : ''), teams: g[grp].map(function(t, i) { return { team: t, name: (names[cat + '|' + grp] || [])[i] || '' }; }) }); }); });
+    // the latest evaluation of each team and day
+    actReadEntries_().filter(function(e) { return e.status === 'ok' && days.some(function(d) { return d.id === e.activity; }); }).sort(function(x, y) { return x.time < y.time ? -1 : x.time > y.time ? 1 : 0; })
+      .forEach(function(e) { done[actKey_(e.activity, e.cat, e.grp) + '|' + e.data.team] = { scores: e.data.scores || null, total: e.data.value, note: e.data.note || '', by: repUserName_(e.by), time: e.time }; });
+    return { success: true, days: days.map(function(d) { return { id: d.id, name: d.tent }; }), criteria: TENT_CRIT_, grades: TENT_GRADES_, groups: groups, done: done };
+  });
+}
+// One team, one day: a grade for every criterion. A second save for the same team replaces the first.
+function handleTentSave_(data) {
+  return withAuth_(data, tentPerm_, function(user) {
+    const a = actById_(String(data.activity || '')), cat = String(data.cat || ''), grp = String(data.grp || ''), team = String(data.team || '');
+    if (!a || !a.tent || a.cats.indexOf(cat) === -1 || ((actTeams_()[cat] || {})[grp] || []).indexOf(team) === -1) return { success: false, code: 'NOT_FOUND', error: 'الفريق غير موجود' };
+    const sc = Array.isArray(data.scores) ? data.scores.map(Number) : [];
+    if (sc.length !== TENT_CRIT_.length || !sc.every(function(n) { return TENT_GRADES_.some(function(g) { return g[0] === n; }); })) return { success: false, code: 'INCOMPLETE', error: 'اختر درجة لكل بند' };
+    const clientId = String(data.clientId || '').slice(0, 60), lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      if (clientId && actReadEntries_().some(function(e) { return e.clientId === clientId; })) return { success: true, repeated: true };
+      const total = sc.reduce(function(x, y) { return x + y; }, 0);
+      appendSafe_(actEntriesSheet_(), [newId_('A'), new Date(), a.id, cat, grp, JSON.stringify({ team: team, value: total, scores: sc, note: String(data.note || '').trim().slice(0, 120) }), user.Username, 'ok', clientId]);
+      actCountNow_(a, cat, grp, user);
+      return { success: true, total: total };
+    } finally { lock.releaseLock(); }
+  });
+}
 // The totals table (staff screen).
 function handleActTotals_(data) {
   return withAuth_(data, actAnyPerm_, function() { const pub = actReadPub_(); return { success: true, totals: { '7-9': actTotals_('7-9', pub), '10-11': actTotals_('10-11', pub) }, weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') } }; });
@@ -275,7 +317,7 @@ function actFeed_() {
   try {
     const pub = actReadPub_(), teams = actTeams_();
     ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0 || x.bonus; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), w: actWeight_(cat), rows: t.slice(0, 12) }; });
-    out.latest = Object.keys(pub).map(function(k) { return pub[k]; }).filter(function(p) { return p.status === 'published' && p.snapshot; })
+    out.latest = Object.keys(pub).map(function(k) { return pub[k]; }).filter(function(p) { return p.status === 'published' && p.snapshot && !(actById_(p.key.split('|')[0]) || {}).tent; }) // a tent grade joins the totals quietly
       .sort(function(x, y) { return x.publishedAt < y.publishedAt ? 1 : -1; }).slice(0, 4).map(function(p) {
         const parts = p.key.split('|'), a = actById_(parts[0]) || { name: parts[0], icon: '🏅' }, multi = Object.keys(teams[parts[1]] || {}).length > 1;
         return { activity: a.name, icon: a.icon, cat: ACT_CAT_NAME_[parts[1]] || parts[1], grp: multi ? parts[2] : '', at: p.publishedAt,

@@ -116,7 +116,7 @@ function homeView(extra) {
   if (!l) return `<div class="card muted">${extra ? 'لا توجد نقاط إضافية لحسابك.' : 'لا توجد أنشطة لحسابك. جرّب «إضافية».'}</div>`;
   const pending = acts.reduce((n, a) => n + a.groups.filter(g => g.status === 'submitted').length, 0);
   return (st.cfg.canPublish && pending ? `<div class="banner warn">🏅 ${pending} ${pending === 1 ? 'نتيجة بانتظار' : 'نتائج بانتظار'} اعتمادك</div>` : '') + acts.map(a => `<section class="card">
-    <div class="act"><div class="aic">${a.icon}</div><div><b>${esc(a.name)}</b>${a.tentative ? ' <span class="pl draft">مبدئي</span>' : ''}<div class="muted" style="font-size:12.5px">${a.sum ? 'أي نقاط أخرى أو خصم، مع السبب' : a.bonus ? 'نقاط إضافية تُجمع كما هي (حتى 100)' : (a.day ? a.day + ' · ' : '') + TYPE_HINT[a.type]}</div></div></div>
+    <div class="act"><div class="aic">${a.icon}</div><div><b>${esc(a.name)}</b>${a.tentative ? ' <span class="pl draft">مبدئي</span>' : ''}<div class="muted" style="font-size:12.5px">${a.sum ? 'أي نقاط أخرى أو خصم، مع السبب' : a.tent ? 'من اللجنة الكشفية، تُحسب مباشرة' : a.bonus ? 'نقاط إضافية تُجمع كما هي (حتى 100)' : (a.day ? a.day + ' · ' : '') + TYPE_HINT[a.type]}</div></div></div>
     <div class="gchips">${a.groups.map(g => `<button class="gchip" data-open="${esc(a.id)}|${esc(g.cat)}|${esc(g.grp)}"><b>${esc(st.cfg.cats[g.cat])} · المجموعة ${esc(g.grp)}</b><span class="pl ${g.status}">${ST_NAME[g.status]}</span> <span class="muted">${g.entries ? g.entries + ' نتيجة' : ''}</span></button>`).join('')}</div></section>`).join('');
 }
 function entryForm() {
@@ -156,16 +156,17 @@ function tableView() {
   const head = a.type === 'match' ? '<th>لعب</th><th>فاز</th><th>أهداف</th><th>نقاط</th>' : a.type === 'places' ? '<th>جولات</th><th>نقاط الجولات</th>' : '<th>' + esc(a.unit || 'النتيجة') + '</th>';
   const cells = r => a.type === 'match' ? `<td>${r.played}</td><td>${r.won}</td><td>${r.gf}-${r.ga}</td><td><b>${r.pts}</b></td>` : a.type === 'places' ? `<td>${r.rounds}</td><td><b>${r.pts}</b></td>` : `<td><b>${r.value === null ? '—' : esc(r.value)}</b></td>`;
   return `<section class="card"><h2 class="h2" style="margin-bottom:6px">الترتيب الآن</h2><table class="st"><tr><th>المركز</th><th>الفريق</th>${head}${a.bonus ? '' : '<th>نقاط المركز</th>'}</tr>${rows.map(r => `<tr><td>${medal(r.place)}</td><td><b>${esc(r.team)}</b></td>${cells(r)}${a.bonus ? '' : `<td>${r.place ? r.points : '—'}</td>`}</tr>`).join('')}</table>
-    <div class="muted" style="font-size:12px;margin-top:6px">${a.bonus ? 'تدخل في مجموع الفريق بعد أن ينشرها رئيس الأنشطة' : `نقاط المراكز: ${st.cfg.placePts.slice(0, 8).join(' / ')} · تُحسب تلقائيًا`}</div></section>`;
+    <div class="muted" style="font-size:12px;margin-top:6px">${a.tent ? 'تُحسب في مجموع الفريق مباشرة' : a.bonus ? 'تدخل في مجموع الفريق بعد أن ينشرها رئيس الأنشطة' : `نقاط المراكز: ${st.cfg.placePts.slice(0, 8).join(' / ')} · تُحسب تلقائيًا`}</div></section>`;
 }
 function entriesView() {
   const c = st.cur, a = c.act, ents = liveEntries(); if (!ents.length) return '';
-  const txt = e => a.type === 'match' ? `${esc(e.data.a)} ضد ${esc(e.data.b)} · الفائز <b>${esc(e.data.winner)}</b>${(e.data.ga || e.data.gb) ? ' (' + e.data.ga + '-' + e.data.gb + ')' : ''}` : a.type === 'places' ? (e.data.order || []).map((t, i) => (i + 1) + '. <b>' + esc(t) + '</b>').join(' · ') : `<b>${esc(e.data.team)}</b>: <span dir="ltr">${esc(e.data.value)}</span> ${esc(a.unit || '')}${e.data.note ? ' · ' + esc(e.data.note) : ''}`;
+  const txt = e => a.type === 'match' ? `${esc(e.data.a)} ضد ${esc(e.data.b)} · الفائز <b>${esc(e.data.winner)}</b>${(e.data.ga || e.data.gb) ? ' (' + e.data.ga + '-' + e.data.gb + ')' : ''}` : a.type === 'places' ? (e.data.order || []).map((t, i) => (i + 1) + '. <b>' + esc(t) + '</b>').join(' · ') : `<b>${esc(e.data.team)}</b>: <span dir="ltr">${esc(e.data.value)}</span> ${esc(a.unit || '')}${e.data.scores && a.crit ? '<div class="muted" style="font-size:12px">' + e.data.scores.map((n, i) => esc(a.crit[i]) + ' ' + n).join(' · ') + '</div>' : ''}${e.data.note ? ' · ' + esc(e.data.note) : ''}`;
   const locked = st.data && st.data.status === 'published' && !st.cfg.canPublish;
   return `<section class="card"><h2 class="h2" style="margin-bottom:4px">ما أُدخل (${ents.length})</h2>${ents.map(e => `<div class="erow ${e.pending ? 'pend' : ''}"><span>${txt(e)}</span><span class="muted" style="font-size:12px">${e.pending ? '⏳' : hm(e.time)}${e.by && e.by !== me() ? ' · ' + esc(e.by) : ''}</span>${locked ? '' : `<button class="x" title="إلغاء" data-void="${esc(e.id || '')}|${esc(e.clientId || '')}">✕</button>`}</div>`).join('')}</section>`;
 }
 function decisionView() {
   const c = st.cur, s = (st.data && st.data.status) || 'draft', n = liveEntries().length;
+  if (c.act.tent) return `<section class="card"><b>⛺ من اللجنة الكشفية</b><div class="muted" style="margin-top:4px">تُحسب في مجموع الفريق مباشرة. لتصحيح درجة: اكتب الرقم الجديد للفريق واحفظ، فيحل محل القديم.</div></section>`;
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>الحالة</b><span class="pl ${s}">${ST_NAME[s]}</span></div>`;
   if (st.data && st.data.note && s === 'returned') h += `<div class="banner warn" style="margin:8px 0 0">↩ ${esc(st.data.note)}</div>`;
   if (st.cfg.canPublish) {
@@ -191,8 +192,8 @@ function groupView() {
   const c = st.cur;
   return `<button class="chip" data-back="1">→ رجوع</button>
     <section class="card"><div class="act"><div class="aic">${c.act.icon}</div><div><b>${esc(c.act.name)}</b><div class="muted">${esc(st.cfg.cats[c.cat])} · المجموعة ${esc(c.grp)}</div></div></div>
-    ${st.data && !HEAD ? `<div style="margin-top:10px">${entryForm()}</div>` : '<div class="muted" style="margin-top:10px">...</div>'}</section>
-    ${st.data ? tableView() + (HEAD ? previewView() : '') + decisionView() + entriesView() : ''}`;
+    ${st.data && (!HEAD || st.cur.act.tent) ? `<div style="margin-top:10px">${entryForm()}</div>` : st.data ? '' : '<div class="muted" style="margin-top:10px">...</div>'}</section>
+    ${st.data ? tableView() + (HEAD && !st.cur.act.tent ? previewView() : '') + decisionView() + entriesView() : ''}`;
 }
 function totalsView() {
   if (!st.totals) return `<div class="card muted">...</div>`;

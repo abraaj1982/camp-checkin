@@ -1349,13 +1349,20 @@ let r=post({action:'actConfig',token:tD});assert(!r.success,'without the activit
 r=post({action:'actConfig',token:tH});assert(r.activities.filter(a=>!a.bonus&&a.cats[0]==='7-9').length===10&&r.activities.filter(a=>!a.bonus&&a.cats[0]==='10-11').length===5&&r.activities.filter(a=>a.bonus).length===9,'guide: 10 activities for 7-9, 5 for 10-11, 9 kinds of extra points');
 {const V=(act,t,v,note)=>post({action:'actAdd',token:tH,activity:act,cat:'10-11',grp:'أ',data:{team:t,value:v,note}}),pubB=a=>post({action:'actDecide',token:tH,activity:a,cat:'10-11',grp:'أ',step:'publish'}),tot=()=>post({action:'actTotals',token:tH}).totals['10-11'];
 V('bowling','A',30);V('bowling','B',20);pubB('bowling');
-assert(V('x-tent-thu','B',20).success&&V('x-tent-thu','H',9).success,'tent points, team H too');assert(!V('x-tent-thu','B',-5).success&&!V('x-tent-thu','B',1000).success,'0 to 100 only');
-assert(V('x-tent-thu','B',25).success,'a corrected number replaces the first');
-assert(tot().find(x=>x.team==='B').score===425,'extra points count only once published');pubB('x-tent-thu');
+post({action:'createUser',token:tA,username:'tent1',password:'te-12345',fullName:'كشفي',role:'supervisor',permissions:['tenteval'],committees:[]});
+const tT=post({action:'login',username:'tent1',password:'te-12345'}).token,E=(team,scores,c,tk)=>post({action:'tentSave',token:tk||tT,activity:'x-tent-thu',cat:'10-11',grp:'أ',team,scores,clientId:c});
+let ts=post({action:'tentState',token:tT});assert(ts.success&&ts.days.length===3&&ts.criteria.length===5&&ts.groups.length===3&&ts.groups[2].teams.length===8,'tents: 3 days, 5 criteria, all the teams');
+assert(E('B',[5,5,5,5],'e0').code==='INCOMPLETE'&&E('B',[5,5,5,5,9],'e0').code==='INCOMPLETE'&&!E('Z',[5,5,5,5,5],'e0').success,'every criterion needs a grade 1-5');
+assert(E('B',[4,4,4,4,4],'e1').total===20&&E('B',[4,4,4,4,4],'e1').repeated&&E('H',[1,1,1,1,1],'e2').total===5,'graded, a resend counts once');
+assert(tot().find(x=>x.team==='B').score===445&&tot().find(x=>x.team==='H').bonus===5,'the grade counts at once, without publishing');
+assert(E('B',[5,5,5,5,5],'e3').total===25&&post({action:'tentState',token:tT}).done['x-tent-thu|10-11|أ|B'].total===25,'grading again replaces the first');
+assert(!post({action:'actConfig',token:tT}).success&&!E('B',[1,1,1,1,1],'e4',tSp).success&&!post({action:'actAdd',token:tSp,activity:'x-tent-thu',cat:'10-11',grp:'أ',data:{team:'B',value:3}}).success,'the scout grades tents only; an activities supervisor does not grade tents');
+{const hs=post({action:'actState',token:tH,activity:'x-tent-thu',cat:'10-11',grp:'أ'});assert(hs.success&&hs.entries[0].data.scores.length===5,'the head sees the grades');
+assert(V('x-tent-thu','H',9).success&&tot().find(x=>x.team==='H').bonus===9,'the head corrects a grade: counts at once');}
 let t=tot();assert(t.find(x=>x.team==='A').score===500&&t.find(x=>x.team==='B').score===450&&t.find(x=>x.team==='B').bonus===25,'the extra points are added as they are: 85x5+25');
 assert(!V('x-other','A',5).success,'other points need a reason');V('x-other','A',5,'مساعدة');V('x-other','A',-15,'تأخر');pubB('x-other');
 t=tot();assert(t.find(x=>x.team==='A').bonus===-10&&t.find(x=>x.team==='A').score===490,'other points add up, a deduction too');
-const sc=post({action:'actConfig',token:tSp}).activities;assert(sc.some(a=>a.id==='x-fence')&&sc.some(a=>a.id==='x-tent-thu')&&sc.some(a=>a.id==='racket')&&!sc.some(a=>a.id==='bowling'),'sports: his activities and all the extra points');
+const sc=post({action:'actConfig',token:tSp}).activities;assert(sc.some(a=>a.id==='x-fence')&&!sc.some(a=>a.id==='x-tent-thu')&&sc.some(a=>a.id==='x-line-thu')&&sc.some(a=>a.id==='racket')&&!sc.some(a=>a.id==='bowling'),'sports: his activities and the extra points, not the tents');
 book.ActEntries.rows.length=1;book.ActPublish.rows.length=1;}
 book.Settings.rows.push(['ActList',JSON.stringify(require('./act_types_list'))]);for(const k of Object.keys(cache))if(/^settings|^act_/.test(k))delete cache[k]; // the rest tests the three entry types
 r=post({action:'actConfig',token:tSp});assert(r.success&&r.activities.every(a=>a.com==='sports')&&r.activities.length===5&&!r.canPublish,'the sports supervisor sees the 5 sports activities only');

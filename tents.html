@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقييم الخيم — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="ui.js" defer></script>
+<script src="outbox.js"></script>
+<script src="calls.js" defer></script>
+<style>
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.seg button{flex:1;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:10px 8px;font:inherit;font-weight:700;cursor:pointer}
+.seg button.on{background:#372A25;color:#FBF3D7}
+.tms{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tm{border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit;font:inherit;padding:14px 10px;cursor:pointer;text-align:center}
+.tm b{display:block;font-size:17px}.tm.done{background:var(--okbg);border-color:#4CC38A}.tm .sc{font-size:22px;font-weight:800}
+.cr{padding:12px 0;border-bottom:1px solid var(--line)}.cr b{display:block;margin-bottom:8px}
+.gr{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.gr button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:8px 2px;font:inherit;font-size:11.5px;cursor:pointer;line-height:1.3}
+.gr button strong{display:block;font-size:20px}.gr button.on{background:#1F7A45;border-color:#1F7A45;color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic" aria-hidden="true">⛺</div><div><h1>تقييم الخيم</h1><p>اختر الفريق، وضع درجة لكل بند. تُضاف لمجموع الفريق مباشرة</p></div></section>
+  <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
+</div>
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
+if (!token) location.href = 'login.html'; else if (!can('tenteval') && !can('actpublish')) location.href = 'hub.html';
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+(function themeInit() {
+  let th = 'light'; try { th = localStorage.getItem('mk_pref_theme') || 'light'; } catch (e) {}
+  const btn = $('themeBtn'), paint = () => { document.documentElement.dataset.theme = th; btn.textContent = th === 'light' ? '🌙 داكن' : '☀ فاتح'; };
+  btn.addEventListener('click', () => { th = th === 'light' ? 'dark' : 'light'; try { localStorage.setItem('mk_pref_theme', th); } catch (e) {} paint(); });
+  paint();
+})();
+let S = null, day = '', G = 0, team = '', sc = [], note = '', msg = null;
+async function api(payload) {
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)) })).json();
+  if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
+  return r;
+}
+async function load() {
+  try { const r = await api({ action: 'tentState' }); if (r.success) { S = r; if (!day) day = today(); } else msg = ['bad', r.error || 'خطأ']; }
+  catch (e) { if (!S) msg = ['warn', 'تعذّر الاتصال. ستُعاد المحاولة.']; }
+  render();
+}
+// The camp day of today (Thursday 31 Dec - Saturday 2 Jan); before or after the camp: the first / last day.
+function today() { const n = new Date(), i = Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(2026, 11, 31)) / 864e5 + 0.5); return S.days[Math.max(0, Math.min(S.days.length - 1, i))].id; }
+const keyOf = t => { const g = S.groups[G]; return [day, g.cat, g.grp, t].join('|'); };
+// What the server has, or what this phone has saved and is still sending.
+function doneOf(t) { const g = S.groups[G], p = MKOutbox.pending().filter(x => x.body.activity === day && x.body.cat === g.cat && x.body.grp === g.grp && x.body.team === t).pop();
+  return p ? { scores: p.body.scores, total: p.body.scores.reduce((a, b) => a + b, 0), note: p.body.note, wait: true } : S.done[keyOf(t)]; }
+const full = () => S.criteria.length * 5;
+function listView() {
+  const g = S.groups[G], n = g.teams.filter(t => doneOf(t.team)).length;
+  return `<div class="seg">${S.days.map(d => `<button class="${d.id === day ? 'on' : ''}" data-day="${esc(d.id)}">${esc(d.name)}</button>`).join('')}</div>
+    <div class="seg">${S.groups.map((x, i) => `<button class="${i === G ? 'on' : ''}" data-g="${i}">${esc(x.name)}</button>`).join('')}</div>
+    <div class="card"><b>قُيّم ${n} من ${g.teams.length}</b><div class="tms" style="margin-top:12px">${g.teams.map(t => { const d = doneOf(t.team);
+      return `<button class="tm ${d ? 'done' : ''}" data-t="${esc(t.team)}"><b>${esc(t.name || 'الفريق ' + t.team)}</b><small class="muted">الفريق ${esc(t.team)}</small><div>${d ? `<span class="sc">${d.total}</span> من ${full()} ${d.wait ? '⏳' : '✓'}` : '<span class="muted">لم يُقيّم</span>'}</div></button>`; }).join('')}</div></div>`;
+}
+function formView() {
+  const t = S.groups[G].teams.find(x => x.team === team), left = S.criteria.filter((_, i) => !sc[i]).length, d = doneOf(team);
+  return `<div class="seg"><button data-back="1">→ كل الفرق</button></div>
+    <section class="card"><h2 class="h2">${esc(t.name || 'الفريق ' + team)} (${esc(team)})</h2><div class="muted">${esc(S.groups[G].name)} · ${esc(S.days.find(x => x.id === day).name)}${d && d.by ? ' · قيّمه ' + esc(d.by) : ''}</div>
+      ${S.criteria.map((c, i) => `<div class="cr"><b>${esc(c)}</b><div class="gr">${S.grades.map(g => `<button class="${sc[i] === g[0] ? 'on' : ''}" data-c="${i}" data-v="${g[0]}"><strong>${g[0]}</strong>${esc(g[1])}</button>`).join('')}</div></div>`).join('')}
+      <input id="note" type="text" maxlength="120" value="${esc(note)}" placeholder="ملاحظة (اختياري)" style="margin-top:12px;width:100%">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0"><b>المجموع</b><b style="font-size:26px">${sc.reduce((a, b) => a + (b || 0), 0)} <small>من ${full()}</small></b></div>
+      <button class="btn go full" data-save="1" ${left ? 'disabled' : ''}>${left ? 'باقي ' + left + ' من البنود' : '✓ حفظ التقييم'}</button></section>`;
+}
+function render() {
+  const m = msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '';
+  $('app').innerHTML = m + (!S ? '<div class="card muted">جارٍ التحميل...</div>' : team ? formView() : listView());
+}
+$('app').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+  if (d.c) { sc[+d.c] = +d.v; render(); return; }
+  msg = null;
+  if (d.day) day = d.day; else if (d.g) G = +d.g; else if (d.back) team = '';
+  else if (d.t) { team = d.t; const o = doneOf(team) || {}; sc = (o.scores || []).slice(); note = o.note || ''; window.scrollTo(0, 0); }
+  else if (d.save) { const g = S.groups[G], n = sc.reduce((a, x) => a + x, 0);
+    MKOutbox.add({ action: 'tentSave', activity: day, cat: g.cat, grp: g.grp, team: team, scores: sc.slice(), note: note.trim() }, 'تقييم الفريق ' + team);
+    msg = ['ok', '✓ الفريق ' + team + ': ' + n + ' من ' + full()]; team = ''; window.scrollTo(0, 0); }
+  render();
+});
+$('app').addEventListener('input', e => { if (e.target.id === 'note') note = e.target.value; });
+MKOutbox.init({ name: 'tents', api: api, onDone: x => { const b = x.body; if (S) S.done[[b.activity, b.cat, b.grp, b.team].join('|')] = { scores: b.scores, total: b.scores.reduce((a, n) => a + n, 0), note: b.note }; if (!team) render(); }, onChange: () => { if (S && !team) render(); } });
+load();
+setInterval(() => { if (!document.hidden && !team) load(); }, 45000);
+</script>
+</body></html>
