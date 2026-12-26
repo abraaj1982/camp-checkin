@@ -1660,7 +1660,15 @@ assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, 
  clr();assert(b1().boarded===1&&b1().missing===0,'the way home: everybody recorded -> nobody missing (it used to say all missing)');
  post({action:'scan',token:T3,studentId:'8105',op:'withdraw'});
  assert(post({action:'roundSave',token:T3,bus:'1',phase:'depart',absent:['8101'],clientId:'bg4'}).total===1,'the way home: the check round has the students of the bus');
- assert(b2().missing===2,'the way home: the other bus still waits for its students');}
+ assert(b2().missing===2,'the way home: the other bus still waits for its students');
+ // the reports: who went home is «غادر» (not «لم يصعد»), and the two groups of one bus number are two lines
+ clr();let q=post({action:'reportData',token:T3,report:'busAttendance',filters:{status:'departed'}});assert(q.rows.length===1&&q.rows[0].id==='8101'&&q.rows[0].state==='غادر','reports: a student who went home is «غادر»');
+ q=post({action:'reportData',token:T3,report:'boardingSummary',filters:{groupBy:'bus'}});const g=k=>q.rows.find(x=>x.key===k);
+ assert(g('7-11 · 1').total===1&&g('7-11 · 1').left===1&&g('7-11 · 1').missing===0&&g('4-6 · 1').total===3,'reports: bus 1 of 7-11 and bus 1 of 4-6 are separate lines, the one who left is not missing');
+ assert(q.rows.every(x=>x.total===x.boarded+x.left+x.missing+x.withdrawn)&&q.totalRow.total===8&&q.totalRow.left===1,'reports: every line adds up');
+ q=post({action:'reportData',token:T3,report:'boardingSummary',filters:{groupBy:'bus',grp:'4-6'}});assert(q.rows.length===1&&q.rows[0].key==='1'&&q.rows[0].total===3,'reports: one group only');
+ q=post({action:'reportData',token:T3,report:'studentSheet',filters:{grp:'7-11'}});assert(q.rows.length===5&&q.rows.every(x=>Number(x.cls)>=7),'reports: the unified sheet for one group');
+ q=post({action:'reportData',token:T3,report:'campSummary'}).sections[0].kpis;assert(q.reduce((n,x,i)=>i?n+x.value:n,0)===q[0].value,'reports: the camp summary adds up with «غادروا»');}
 book.Settings.rows.pop();delete book.Stages;clr();
 assert(/^1:\d\/5 2:\d\/2 4:\d\/1$/.test(tot()),'no Stages tab: counted by the number alone, as before ('+tot()+')');
 }

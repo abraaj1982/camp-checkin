@@ -4,20 +4,25 @@
 // - NO phone numbers in any report. Nothing is written to the sheets here.
 // =============================================================
 const REPORTS_ = [
-  { id: 'busAttendance', group: 'الحضور والباصات', title: 'كشف حضور الباص', filters: ['bus', 'team', 'cls', 'status'], landscape: false },
-  { id: 'boardingSummary', group: 'الحضور والباصات', title: 'ملخص الصعود', filters: ['groupBy'], landscape: false },
+  { id: 'busAttendance', group: 'الحضور والباصات', title: 'كشف حضور الباص', filters: ['grp', 'bus', 'team', 'cls', 'status'], landscape: false },
+  { id: 'boardingSummary', group: 'الحضور والباصات', title: 'ملخص الصعود', filters: ['grp', 'groupBy'], landscape: false },
   { id: 'exits', group: 'الخروج', title: 'استئذانات الخروج', filters: ['bus', 'exitStatus', 'from', 'to'], landscape: true },
   { id: 'shirtsStock', group: 'القمصان', title: 'القمصان: المسلَّم والمتبقي', filters: [], landscape: false },
   { id: 'shirtsPending', group: 'القمصان', title: 'القمصان: من لم يستلم', filters: ['kind', 'size'], landscape: false },
   { id: 'results', group: 'الفعاليات والنتائج', title: 'نتائج المسابقات', filters: [], landscape: false },
   { id: 'teamRanking', group: 'الفعاليات والنتائج', title: 'الترتيب العام للفرق', filters: [], landscape: false },
-  { id: 'studentSheet', group: 'ملخصات', title: 'الكشف الموحّد للطلاب', filters: ['groups', 'bus', 'team', 'cls'], landscape: true },
+  { id: 'studentSheet', group: 'ملخصات', title: 'الكشف الموحّد للطلاب', filters: ['groups', 'grp', 'bus', 'team', 'cls'], landscape: true },
   { id: 'campSummary', group: 'ملخصات', title: 'ملخص المخيم', filters: [], landscape: false }
 ];
 const REPORT_MAX_ROWS_ = 2000;
-const STATE_LABEL_ = { boarded: 'صعد', withdrawn: 'خرج بإذن', none: 'لم يصعد', guardian: 'حضر مع ولي الأمر' };
+const STATE_LABEL_ = { boarded: 'صعد', withdrawn: 'خرج بإذن', none: 'لم يصعد', departed: 'غادر', on_trip: 'في الرحلة', guardian: 'حضر مع ولي الأمر' };
 const EXIT_LABEL_ = { open: 'معتمد (بانتظار الخروج)', closed: 'خرج', cancelled: 'مُلغى', reversed: 'أُعيد الطالب' };
 
+// The two groups travel on different days with the same bus numbers, so a report can be made for one of them.
+// A student whose class cannot be read is kept in both (the same rule as the stages), so nobody disappears from a list.
+function repGrpOf_(s) { const g = gradeOf_(s.cls); return g === null ? '' : g <= 6 ? '4-6' : '7-11'; }
+function repGrp_(f) { return ['4-6', '7-11'].indexOf(f.grp) !== -1 ? f.grp : ''; }
+function repStudents_(f) { const grp = repGrp_(f); return readStudents_().students.filter(function(s) { const g = repGrpOf_(s); return !grp || !g || g === grp; }); }
 function repText_(v, n) { return String(v === undefined || v === null ? '' : v).trim().slice(0, n || 40); }
 function repUserName_(username) { const u = readUsersCached_().filter(function(r) { return r.Username === username; })[0]; return u && u.FullName ? u.FullName : String(username || ''); }
 function repNum_(a, b) { const x = Number(a), y = Number(b); return (isFinite(x) && isFinite(y)) ? x - y : String(a).localeCompare(String(b), 'ar'); }
@@ -60,33 +65,33 @@ function buildReport_(def, f) {
 }
 
 function repBusAttendance_(f) {
-  const bus = repText_(f.bus, 10), team = repText_(f.team), cls = repText_(f.cls, 10), status = ['boarded', 'missing', 'withdrawn'].indexOf(f.status) !== -1 ? f.status : '';
+  const bus = repText_(f.bus, 10), team = repText_(f.team), cls = repText_(f.cls, 10), status = ['boarded', 'missing', 'withdrawn', 'departed'].indexOf(f.status) !== -1 ? f.status : '';
   const states = scanStates_().states;
   const rows = [];
-  readStudents_().students.forEach(function(s) {
+  repStudents_(f).forEach(function(s) {
     if (bus && s.bus !== bus) return; if (team && s.team !== team) return; if (cls && s.cls !== cls) return;
     const st = states[s.id], state = st ? st.state : 'none';
-    if (status === 'boarded' && state !== 'boarded') return; if (status === 'withdrawn' && state !== 'withdrawn') return; if (status === 'missing' && state !== 'none') return;
+    if (status === 'boarded' && state !== 'boarded') return; if (status === 'withdrawn' && state !== 'withdrawn') return; if (status === 'missing' && state !== 'none') return; if (status === 'departed' && state !== 'departed') return;
     rows.push({ id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus, state: st && st.via === 'guardian' ? STATE_LABEL_.guardian : (STATE_LABEL_[state] || state), at: st && st.at && state !== 'none' ? st.at.toISOString() : '' });
   });
   rows.sort(function(a, b) { return repNum_(a.bus || '', b.bus || '') || repNum_(a.cls || '', b.cls || '') || String(a.name).localeCompare(String(b.name), 'ar'); });
   return { kind: 'table', columns: [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'cls', label: 'الصف' }, { key: 'bus', label: 'الباص' }, { key: 'state', label: 'الحالة' }, { key: 'at', label: 'الوقت', type: 'time' }], rows: rows,
-    filtersText: [bus && 'الباص ' + bus, team && 'الفريق ' + team, cls && 'الصف ' + cls, status && STATE_LABEL_[status === 'missing' ? 'none' : status]].filter(Boolean).join(' · ') };
+    filtersText: [repGrp_(f) && 'الصفوف ' + repGrp_(f), bus && 'الباص ' + bus, team && 'الفريق ' + team, cls && 'الصف ' + cls, status && STATE_LABEL_[status === 'missing' ? 'none' : status]].filter(Boolean).join(' · ') };
 }
 
 function repBoardingSummary_(f) {
   const by = ['bus', 'team', 'cls'].indexOf(f.groupBy) !== -1 ? f.groupBy : 'bus', label = { bus: 'الباص', team: 'الفريق', cls: 'الصف' }[by];
-  const states = scanStates_().states, g = {};
-  readStudents_().students.forEach(function(s) {
-    const k = s[by] || '—'; const r = g[k] = g[k] || { key: k, total: 0, boarded: 0, withdrawn: 0, missing: 0 };
+  const states = scanStates_().states, g = {}, split = by === 'bus' && !repGrp_(f) && !!readStages_(); // «bus 1» is two journeys: one line for each group
+  repStudents_(f).forEach(function(s) {
+    const k = (split && repGrpOf_(s) ? repGrpOf_(s) + ' · ' : '') + (s[by] || '—'); const r = g[k] = g[k] || { key: k, total: 0, boarded: 0, left: 0, withdrawn: 0, missing: 0 };
     const st = states[s.id]; r.total++;
-    if (st && st.state === 'boarded') r.boarded++; else if (st && st.state === 'withdrawn') r.withdrawn++; else r.missing++;
+    if (st && st.state === 'boarded') r.boarded++; else if (st && st.state === 'withdrawn') r.withdrawn++; else if (st) r.left++; else r.missing++; // left: went home (or on the trip) after he came
   });
-  const rows = Object.keys(g).sort(repNum_).map(function(k) { const r = g[k]; r.pct = r.total ? Math.round(r.boarded / r.total * 100) : 0; return r; });
-  const t = rows.reduce(function(a, r) { a.total += r.total; a.boarded += r.boarded; a.withdrawn += r.withdrawn; a.missing += r.missing; return a; }, { key: 'الإجمالي', total: 0, boarded: 0, withdrawn: 0, missing: 0 });
-  t.pct = t.total ? Math.round(t.boarded / t.total * 100) : 0;
-  return { kind: 'table', columns: [{ key: 'key', label: label }, { key: 'total', label: 'العدد', type: 'num' }, { key: 'boarded', label: 'صعدوا', type: 'num' }, { key: 'missing', label: 'لم يصعدوا', type: 'num' }, { key: 'withdrawn', label: 'خرجوا بإذن', type: 'num' }, { key: 'pct', label: 'نسبة الصعود %', type: 'num' }],
-    rows: rows, totalRow: t, filtersText: 'حسب ' + label };
+  const rows = Object.keys(g).sort(repNum_).map(function(k) { const r = g[k]; r.pct = r.total ? Math.round((r.boarded + r.left) / r.total * 100) : 0; return r; });
+  const t = rows.reduce(function(a, r) { a.total += r.total; a.boarded += r.boarded; a.left += r.left; a.withdrawn += r.withdrawn; a.missing += r.missing; return a; }, { key: 'الإجمالي', total: 0, boarded: 0, left: 0, withdrawn: 0, missing: 0 });
+  t.pct = t.total ? Math.round((t.boarded + t.left) / t.total * 100) : 0;
+  return { kind: 'table', columns: [{ key: 'key', label: label }, { key: 'total', label: 'العدد', type: 'num' }, { key: 'boarded', label: 'صعدوا', type: 'num' }, { key: 'left', label: 'غادروا', type: 'num' }, { key: 'missing', label: 'لم يصعدوا', type: 'num' }, { key: 'withdrawn', label: 'خرجوا بإذن', type: 'num' }, { key: 'pct', label: 'نسبة الصعود %', type: 'num' }],
+    rows: rows, totalRow: t, filtersText: [repGrp_(f) && 'الصفوف ' + repGrp_(f), 'حسب ' + label].filter(Boolean).join(' · ') };
 }
 
 function repExits_(f) {
@@ -139,8 +144,8 @@ function repTeamRanking_() {
 
 function repCampSummary_() {
   const students = readStudents_().students, states = scanStates_().states;
-  let boarded = 0, withdrawn = 0;
-  students.forEach(function(s) { const st = states[s.id]; if (st && st.state === 'boarded') boarded++; else if (st && st.state === 'withdrawn') withdrawn++; });
+  let boarded = 0, withdrawn = 0, left = 0;
+  students.forEach(function(s) { const st = states[s.id]; if (st && st.state === 'boarded') boarded++; else if (st && st.state === 'withdrawn') withdrawn++; else if (st) left++; });
   const wd = readWithdrawals_(), med = readMedCases_(), people = shirtPeople_(), log = readShirtLog_(), given = activeGiven_(log);
   const sc = shirtSummary_(people, log);
   const staffSetting = getSetting_('StaffCount');
@@ -148,7 +153,7 @@ function repCampSummary_() {
   const bySum = repBoardingSummary_({ groupBy: 'bus' });
   const top = teamTotals_().slice(0, 4).map(function(r, i) { return { rank: i + 1, team: r.team, points: r.points }; });
   return { kind: 'summary', filtersText: '', sections: [
-    { title: 'الحضور', kpis: [{ label: 'عدد الطلاب', value: students.length }, { label: 'صعدوا', value: boarded }, { label: 'لم يصعدوا', value: students.length - boarded - withdrawn }, { label: 'خرجوا بإذن', value: withdrawn }],
+    { title: 'الحضور', kpis: [{ label: 'عدد الطلاب', value: students.length }, { label: 'صعدوا', value: boarded }, { label: 'غادروا', value: left }, { label: 'لم يصعدوا', value: students.length - boarded - withdrawn - left }, { label: 'خرجوا بإذن', value: withdrawn }],
       table: { columns: bySum.columns, rows: bySum.rows, totalRow: bySum.totalRow } },
     { title: 'الخروج', kpis: [{ label: 'إجمالي الاستئذانات', value: wd.length }, { label: 'خرجوا فعلًا', value: wd.filter(function(w) { return w.status === 'closed'; }).length }, { label: 'بانتظار الخروج', value: wd.filter(function(w) { return w.status === 'open'; }).length }] },
     { title: 'الصحة (أعداد فقط)', kpis: [{ label: 'إجمالي الحالات', value: med.length }, { label: 'مفتوحة', value: med.filter(function(c) { return c.status === 'open'; }).length }, { label: 'مغلقة', value: med.filter(function(c) { return c.status === 'closed'; }).length }, { label: 'عاجلة', value: med.filter(function(c) { return c.severity === 'urgent'; }).length }] },
@@ -167,7 +172,7 @@ function repStudentSheet_(f) {
   const lastExit = {}; readWithdrawals_().forEach(function(w) { if (w.status !== 'cancelled') lastExit[w.studentId] = w; });
   const given = activeGiven_(readShirtLog_());
   const rows = [];
-  readStudents_().students.forEach(function(s) {
+  repStudents_(f).forEach(function(s) {
     if (bus && s.bus !== bus) return; if (team && s.team !== team) return; if (cls && s.cls !== cls) return;
     const r = { id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus };
     if (use.indexOf('att') !== -1) { const st = states[s.id], state = st ? st.state : 'none'; r.state = st && st.via === 'guardian' ? STATE_LABEL_.guardian : (STATE_LABEL_[state] || state); r.at = st && st.at && state !== 'none' ? st.at.toISOString() : ''; }
