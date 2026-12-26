@@ -42,16 +42,6 @@ const MARKET_ITEMS_ = [
   ['duel', '🏆', 'تحدي فريق آخر', 'بطاقة', 2, 1, 20]
 ];
 const MARKET_KIT_ = [['wood', 1], ['rope', 2], ['ham', 1], ['led', 1], ['fan', 1]];
-const MARKET_TEAMS_ = {
-  '7-9|أ': ['الإحسان', 'كظم الغيظ', 'التقوى', 'الإيثار', 'المودة', 'الصدق'],
-  '7-9|ب': ['الحياء', 'العفو', 'الحِلم', 'التسامح', 'التواضع', 'حسن الذكر'],
-  '10-11|أ': ['جبل شمس', 'جبل سمحان', 'الجبل الأخضر', 'جبل حفيت', 'جبل الكور', 'جبل القرا', 'جبل مدر', 'جبل المِشط']
-};
-function marketTeams_() {
-  const t = actTeams_(), out = {};
-  Object.keys(MARKET_TEAMS_).forEach(function(k) { const p = k.split('|'); (out[p[0]] = out[p[0]] || {})[p[1]] = MARKET_TEAMS_[k].map(function(n, i) { return ((t[p[0]] || {})[p[1]] || [])[i] || 'ABCDEFGH'.charAt(i); }); });
-  return out;
-}
 const MARKET_HEADERS_ = ['Id', 'Time', 'Team', 'Items', 'Total', 'By', 'Status', 'ClientId'];
 const marketManage_ = requireAnyPerm_(['market', 'actpublish']); // the market supervisor and the head: items, prices, quantities, phase
 const marketPerm_ = requireAnyPerm_(['market', 'actenter', 'actpublish']);
@@ -73,16 +63,16 @@ function marketReadBuys_() {
   return out;
 }
 function marketState_() {
-  const cfg = marketCfg_(), pub = actReadPub_(), buys = marketReadBuys_(), items = marketItems_(cfg), teams = marketTeams_(), sold = {}, groups = [];
+  const cfg = marketCfg_(), pub = actReadPub_(), buys = marketReadBuys_(), items = marketItems_(cfg), teams = actTeams_(), sold = {}, groups = [];
   buys.forEach(function(b) { b.items.forEach(function(i) { sold[i[0]] = (sold[i[0]] || 0) + i[1]; }); });
   ACT_CATS_.forEach(function(cat) {
     const totals = actTotals_(cat, pub);
     Object.keys(teams[cat] || {}).forEach(function(grp) {
-      groups.push({ cat: cat, grp: grp, name: ACT_CAT_NAME_[cat] + (Object.keys(teams[cat]).length > 1 ? ' · المجموعة ' + grp : ''), teams: teams[cat][grp].map(function(t, i) {
+      groups.push({ cat: cat, grp: grp, name: ACT_CAT_NAME_[cat] + (Object.keys(teams[cat]).length > 1 ? ' · المجموعة ' + grp : ''), teams: teams[cat][grp].map(function(t) {
         const key = cat + '|' + grp + '|' + t, row = totals.filter(function(r) { return r.grp === grp && r.team === t; })[0];
         const points = row ? Math.max(0, row.pts.reduce(function(a, b) { return a + b; }, row.bonus || 0)) : 0, mine = buys.filter(function(b) { return b.team === key; }), has = {};
         let spent = 0; mine.forEach(function(b) { spent += b.total; b.items.forEach(function(x) { has[x[0]] = (has[x[0]] || 0) + x[1]; }); });
-        return { key: key, letter: t, name: (MARKET_TEAMS_[cat + '|' + grp] || [])[i] || 'فريق ' + t, points: points, score: row ? row.score : 0, coins: marketCoins_(points), balance: MARKET_START_ + marketCoins_(points) - spent, has: has };
+        return { key: key, letter: t, name: (actCap_(cat, t) || [])[2] || 'فريق ' + t, cap: actCap_(cat, t), points: points, score: row ? row.score : 0, coins: marketCoins_(points), balance: MARKET_START_ + marketCoins_(points) - spent, has: has };
       }) });
     });
   });

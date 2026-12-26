@@ -88,7 +88,7 @@ async function load() {
 const HEAD = new URLSearchParams(location.search).get('m') === 'head', ACT = 'activities.html' + (HEAD ? '?m=head' : '');
 const tabs = () => !can('actenter') && !can('actpublish') ? '' : `<div class="tabs"><button data-go="${ACT}">${HEAD ? '📨 المراجعة' : '🏅 الأنشطة'}</button>${HEAD ? '' : `<button data-go="${ACT}#extra">⭐ إضافية</button>`}<button data-go="${ACT}#totals">🏆 الترتيب</button><button class="on">🏕️ السوق</button></div>`;
 const itemOf = k => S.items.find(i => i.key === k);
-const teamOf = k => { let f = null; S.groups.forEach((g, gi) => g.teams.forEach((t, ti) => { if (t.key === k) f = Object.assign({ color: COLORS[ti % 8], group: gi }, t); })); return f; };
+const teamOf = k => { let f = null; S.groups.forEach((g, gi) => g.teams.forEach((t, ti) => { if (t.key === k) f = Object.assign({ color: t.cap ? t.cap[1] : COLORS[ti % 8], group: gi }, t); })); return f; };
 const rankOf = (g, t) => (t.points || t.score ? 1 + g.teams.filter(o => o.score > t.score).length : 0); // the same order as the ranking tab
 function why(t, i) {
   if (i.later && S.phase === 'wed') return 'يفتح الخميس';
@@ -102,12 +102,12 @@ function why(t, i) {
 function villageView() {
   const g = S.groups[G];
   return `<div class="seg" style="margin-bottom:10px">${S.groups.map((x, i) => `<button class="${i === G ? 'on' : ''}" data-g="${i}">${esc(x.name)}</button>`).join('')}</div>
-    <div class="tents">${g.teams.map((t, i) => `<button class="tc" data-t="${esc(t.key)}">${tent(t.has, COLORS[i % 8], rankOf(g, t), t.name)}<span class="lb"><b>${esc(t.name)} <small>(${esc(t.letter)})</small></b><span class="bal">${t.balance}</span> <small>عملة</small><br><small class="muted">${rankOf(g, t) ? 'المركز ' + rankOf(g, t) + ' · نقاط السوق ' + t.points : 'لا نقاط منشورة بعد'}</small></span></button>`).join('')}</div>`;
+    <div class="tents">${g.teams.map((t, i) => `<button class="tc" data-t="${esc(t.key)}">${tent(t.has, t.cap ? t.cap[1] : COLORS[i % 8], rankOf(g, t), t.name)}<span class="lb"><b>${esc(t.name)}</b><small class="muted" style="display:block">${t.cap ? 'الفريق ' + esc(t.letter) + ' · ' + esc(t.cap[0]) : ''}</small><span class="bal">${t.balance}</span> <small>عملة</small><br><small class="muted">${rankOf(g, t) ? 'المركز ' + rankOf(g, t) + ' · نقاط السوق ' + t.points : 'لا نقاط منشورة بعد'}</small></span></button>`).join('')}</div>`;
 }
 function shopView() {
   const t = teamOf(T), empty = !Object.keys(t.has).length;
   return `<div class="seg" style="margin-bottom:10px"><button data-back="1">→ القرية</button></div>
-    <section class="card big">${tent(t.has, t.color, 0, t.name)}<div class="row"><b>${esc(t.name)} (${esc(t.letter)})</b><span><span class="bal">${t.balance}</span> عملة</span></div>
+    <section class="card big">${tent(t.has, t.color, 0, t.name)}<div class="row"><b>${esc(t.name)}${t.cap ? ' · الفريق ' + esc(t.letter) + ' · ' + esc(t.cap[0]) : ''}</b><span><span class="bal">${t.balance}</span> عملة</span></div>
       <div class="muted">${Object.keys(t.has).map(k => esc(itemOf(k).name) + (t.has[k] > 1 ? ' ×' + t.has[k] : '')).join('، ') || 'الخيمة فارغة'}</div>
       ${empty ? `<button class="btn go full" style="margin-top:10px" data-kit="1" ${t.balance >= S.start && !busy && ['wood', 'rope', 'ham', 'led', 'fan'].every(k => itemOf(k).left >= (k === 'rope' ? 2 : 1) && !itemOf(k).off) ? '' : 'disabled'}>🎒 حقيبة البداية (${S.start})</button>` : ''}</section>
     <section class="card"><div class="its">${S.items.filter(i => !i.off && i.stock !== null && (!i.later || S.phase !== 'wed')).map(i => { const no = why(t, i); return `<button class="it" data-buy="${i.key}" ${no || busy ? 'disabled' : ''}><i>${i.icon}</i><b>${esc(i.name)}</b><small>${esc(i.unit)}</small><small class="muted">${no || 'باقي ' + i.left}</small><em>${i.price}</em></button>`; }).join('') || '<div class="muted">لا توجد أدوات للبيع بعد. مشرف السوق يكتب الكميات من «📦 الأدوات والكميات».</div>'}</div></section>`;

@@ -31,7 +31,7 @@
 .badge{position:absolute;top:-8px;inset-inline-start:-6px;background:#EBBA4E;color:#372A25;border-radius:999px;width:28px;height:28px;font-size:15px;display:flex;align-items:center;justify-content:center;font-weight:900}
 .step{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:8px}.step button{width:46px;height:46px;border-radius:12px;border:0;background:var(--soft);font-size:24px;font-weight:900;color:var(--ink);cursor:pointer}.step span{min-width:36px;text-align:center;font-size:24px;font-weight:900}
 .fx{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fx button{border:1.5px solid var(--line);border-radius:999px;padding:7px 12px;background:var(--card);font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}.fx button.done{background:#DCEFD9;color:#1F6B2E;border-color:#BFE0B8}.fx button.on{background:#372A25;color:#FBF3D7}
-.trow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.dot{width:40px;height:40px;border-radius:12px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+.trow .nm{flex:0 0 76px;font-size:12.5px;font-weight:700;line-height:1.3}.trow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.dot{width:40px;height:40px;border-radius:12px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
 .num{width:110px;border:2px solid var(--field);border-radius:12px;padding:9px;font:inherit;font-size:20px;font-weight:800;text-align:center;background:var(--card);color:var(--ink)}
 .num.chg{border-color:#EBBA4E;background:#FFFBEE}.rk{margin-inline-start:auto;font-weight:900;min-width:58px;text-align:center}
 table.st{width:100%;border-collapse:collapse;font-size:14px}table.st td,table.st th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:center}table.st th{color:var(--muted);font-size:12px}
@@ -69,6 +69,13 @@ const TYPE_HINT = { match: 'اضغط على الفريق الفائز', places: 
 const st = { theme: pref.get('theme', 'light'), cfg: null, tab: 'enter', cur: null, data: null, msg: null, m: { a: '', b: '', w: '', ga: 0, gb: 0 }, order: [], vals: {}, bo: { team: '', sign: 1, n: '', why: '' }, retNote: '', totals: null };
 const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
 const tcls = t => 't' + (/^[A-H]$/.test(t) ? t : 'X');
+// A team wears the colour of its caps; dark ink on the light colours.
+const teamCap = (cat, t) => ((st.cfg && st.cfg.caps && st.cfg.caps[cat]) || {})[t] || null;
+const ink = h => { const n = parseInt(h.slice(1), 16); return (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 > 150 ? '#1d1512' : '#fff'; };
+const capCss = c => c ? ` style="background:${c[1]};color:${ink(c[1])}"` : '';
+const cs = t => capCss(teamCap(st.cur.cat, t));
+const sw = c => c ? `<i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:${c[1]};border:1px solid #0004;margin-inline-end:6px"></i>` : '';
+const cn = t => { const c = teamCap(st.cur.cat, t); return c ? `<small>${esc(c[2])}</small>` : ''; };
 const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toTimeString().slice(0, 5); };
 
 async function api(payload) {
@@ -129,18 +136,18 @@ function entryForm() {
     const pick = side => `<div class="fx">${teams.map(t => `<button class="${m[side] === t ? 'on' : ''}" data-pick="${side}|${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
     const ready = m.a && m.b && m.a !== m.b;
     return `${fx}<div class="muted" style="margin-top:10px">${rounds.length ? 'أو اختر الفريقين' : 'اختر الفريقين'} (نهائي، ملك الملعب...)</div>${pick('a')}${pick('b')}
-      ${ready ? `<div style="font-weight:800;margin-top:12px">من الفائز؟</div><div class="vs"><button class="tm ${tcls(m.a)} ${m.w ? (m.w === m.a ? 'win' : 'dim') : ''}" data-win="${esc(m.a)}">${esc(m.a)}</button><div class="x">ضد</div><button class="tm ${tcls(m.b)} ${m.w ? (m.w === m.b ? 'win' : 'dim') : ''}" data-win="${esc(m.b)}">${esc(m.b)}</button></div>
+      ${ready ? `<div style="font-weight:800;margin-top:12px">من الفائز؟</div><div class="vs"><button class="tm ${tcls(m.a)} ${m.w ? (m.w === m.a ? 'win' : 'dim') : ''}" data-win="${esc(m.a)}"${cs(m.a)}>${esc(m.a)}${cn(m.a)}</button><div class="x">ضد</div><button class="tm ${tcls(m.b)} ${m.w ? (m.w === m.b ? 'win' : 'dim') : ''}" data-win="${esc(m.b)}"${cs(m.b)}>${esc(m.b)}${cn(m.b)}</button></div>
         ${a.goals ? `<div class="muted" style="margin-top:10px">الأهداف (اختياري، لفك التعادل في الترتيب)</div><div style="display:flex;justify-content:space-around"><div class="step"><button data-g="ga|-1">−</button><span>${m.ga}</span><button data-g="ga|1">+</button></div><div class="step"><button data-g="gb|-1">−</button><span>${m.gb}</span><button data-g="gb|1">+</button></div></div>` : ''}
         <button class="btn go full" style="margin-top:12px" data-savem="1" ${m.w ? '' : 'disabled'}>✓ حفظ النتيجة</button>` : ''}`;
   }
   if (a.type === 'places') {
     const n = liveEntries().length + 1;
     return `<div style="font-weight:800">الجولة ${n}${a.rounds ? ' من ' + a.rounds : ''}: اضغط على الفرق بترتيب وصولها</div><div class="muted">الأول ثم الثاني ثم الثالث (${st.cfg.roundPts.join(' / ')} نقاط). ضغطة ثانية تلغي.</div>
-      <div class="grid3">${teams.map(t => { const j = st.order.indexOf(t); return `<button class="tm ${tcls(t)}" data-ord="${esc(t)}">${esc(t)}${j !== -1 ? `<span class="badge">${j + 1}</span>` : ''}</button>`; }).join('')}</div>
+      <div class="grid3">${teams.map(t => { const j = st.order.indexOf(t); return `<button class="tm ${tcls(t)}" data-ord="${esc(t)}"${cs(t)}>${esc(t)}${cn(t)}${j !== -1 ? `<span class="badge">${j + 1}</span>` : ''}</button>`; }).join('')}</div>
       <button class="btn go full" style="margin-top:12px" data-savep="1" ${st.order.length >= 2 ? '' : 'disabled'}>✓ حفظ الجولة ${n}</button>`;
   }
   if (a.sum) { const o = st.bo;
-    return `<div style="font-weight:800">اختر الفريق</div><div class="grid3">${teams.map(t => `<button class="tm ${tcls(t)} ${o.team ? (o.team === t ? 'win' : 'dim') : ''}" data-bt="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    return `<div style="font-weight:800">اختر الفريق</div><div class="grid3">${teams.map(t => `<button class="tm ${tcls(t)} ${o.team ? (o.team === t ? 'win' : 'dim') : ''}" data-bt="${esc(t)}"${cs(t)}>${esc(t)}${cn(t)}</button>`).join('')}</div>
       <div class="fx" style="align-items:center"><button class="${o.sign > 0 ? 'on' : ''}" data-bs="1">+ إضافة</button><button class="${o.sign < 0 ? 'on' : ''}" data-bs="-1">− خصم</button><input class="num" id="boN" inputmode="numeric" value="${esc(o.n)}" placeholder="النقاط"></div>
       <input id="boW" type="text" maxlength="80" value="${esc(o.why)}" placeholder="السبب (مثل: مساعدة فريق آخر)" style="margin-top:10px"><button class="btn go full" style="margin-top:12px" data-saveb="1">✓ حفظ</button>`; }
   const rows = standings(a, teams, liveEntries()), cur = {}; rows.forEach(r => { cur[r.team] = r; });
@@ -148,14 +155,14 @@ function entryForm() {
   return `<div style="font-weight:800">${a.bonus ? 'نقاط كل فريق (من 0 إلى 100)، تُضاف كما هي إلى المجموع' : esc(a.name) + ': ' + (a.high === false ? 'الأقل يفوز' : 'الأعلى يفوز') + (a.unit ? ' (' + esc(a.unit) + ')' : '')}</div>
     ${bud && Object.keys(bud).length ? `<div class="banner" style="margin:8px 0 0;background:#FBF3D7;color:#7A5A12">💰 الميزانية من «${esc(st.data.budgetName)}» ظاهرة تحت كل فريق</div>` : ''}
     ${teams.map(t => { const r = cur[t] || {}, v = st.vals[t] !== undefined ? st.vals[t] : (r.value === null || r.value === undefined ? '' : r.value);
-      return `<div class="trow"><div class="dot ${tcls(t)}">${esc(t)}</div><div><input class="num ${st.vals[t] !== undefined && st.vals[t] !== '' && +st.vals[t] !== r.value ? 'chg' : ''}" id="v-${esc(t)}" data-val="${esc(t)}" inputmode="decimal" value="${esc(v)}" placeholder="${esc(a.unit || 'رقم')}">${bud && bud[t] !== undefined ? `<div class="muted" style="font-size:12px">💰 ${esc(bud[t])}</div>` : ''}</div><div class="rk">${medal(r.place)}</div></div>`; }).join('')}
+      return `<div class="trow"><div class="dot ${tcls(t)}"${cs(t)} title="${esc((teamCap(st.cur.cat, t) || ['', '', '']).slice(0, 3).filter((x, i) => i !== 1).join(' · '))}">${esc(t)}</div>${teamCap(st.cur.cat, t) ? `<span class="nm">${esc(teamCap(st.cur.cat, t)[2])}</span>` : ''}<div><input class="num ${st.vals[t] !== undefined && st.vals[t] !== '' && +st.vals[t] !== r.value ? 'chg' : ''}" id="v-${esc(t)}" data-val="${esc(t)}" inputmode="decimal" value="${esc(v)}" placeholder="${esc(a.unit || 'رقم')}">${bud && bud[t] !== undefined ? `<div class="muted" style="font-size:12px">💰 ${esc(bud[t])}</div>` : ''}</div><div class="rk">${medal(r.place)}</div></div>`; }).join('')}
     <button class="btn go full" style="margin-top:12px" data-saven="1" ${changed.length ? '' : 'disabled'}>✓ حفظ ${changed.length ? '(' + changed.length + ')' : ''}</button>`;
 }
 function tableView() {
   const c = st.cur, a = c.act, rows = standings(a, teamsOf(c.cat, c.grp), liveEntries());
   const head = a.type === 'match' ? '<th>لعب</th><th>فاز</th><th>أهداف</th><th>نقاط</th>' : a.type === 'places' ? '<th>جولات</th><th>نقاط الجولات</th>' : '<th>' + esc(a.unit || 'النتيجة') + '</th>';
   const cells = r => a.type === 'match' ? `<td>${r.played}</td><td>${r.won}</td><td>${r.gf}-${r.ga}</td><td><b>${r.pts}</b></td>` : a.type === 'places' ? `<td>${r.rounds}</td><td><b>${r.pts}</b></td>` : `<td><b>${r.value === null ? '—' : esc(r.value)}</b></td>`;
-  return `<section class="card"><h2 class="h2" style="margin-bottom:6px">الترتيب الآن</h2><table class="st"><tr><th>المركز</th><th>الفريق</th>${head}${a.bonus ? '' : '<th>نقاط المركز</th>'}</tr>${rows.map(r => `<tr><td>${medal(r.place)}</td><td><b>${esc(r.team)}</b></td>${cells(r)}${a.bonus ? '' : `<td>${r.place ? r.points : '—'}</td>`}</tr>`).join('')}</table>
+  return `<section class="card"><h2 class="h2" style="margin-bottom:6px">الترتيب الآن</h2><table class="st"><tr><th>المركز</th><th>الفريق</th>${head}${a.bonus ? '' : '<th>نقاط المركز</th>'}</tr>${rows.map(r => `<tr><td>${medal(r.place)}</td><td style="white-space:nowrap">${sw(teamCap(st.cur.cat, r.team))}<b>${esc(r.team)}</b>${teamCap(st.cur.cat, r.team) ? ' ' + esc(teamCap(st.cur.cat, r.team)[2]) : ''}</td>${cells(r)}${a.bonus ? '' : `<td>${r.place ? r.points : '—'}</td>`}</tr>`).join('')}</table>
     <div class="muted" style="font-size:12px;margin-top:6px">${a.tent ? 'تُحسب في مجموع الفريق مباشرة' : a.bonus ? 'تدخل في مجموع الفريق بعد أن ينشرها رئيس الأنشطة' : `نقاط المراكز: ${st.cfg.placePts.slice(0, 8).join(' / ')} · تُحسب تلقائيًا`}</div></section>`;
 }
 function entriesView() {
@@ -179,7 +186,7 @@ function decisionView() {
 function previewView() {
   const c = st.cur, a = c.act, tt = st.totals; if (!tt) return `<section class="card muted">جارٍ تجهيز المعاينة…</section>`;
   const rows = tt.totals[c.cat] || [], name = st.cfg.cats[c.cat];
-  const g = { activity: a.name, cat: name, grp: '', rows: standings(a, teamsOf(c.cat, c.grp), liveEntries()).filter(r => r.place).slice(0, 8).map(r => ({ team: r.team, place: r.place, points: r.points })) };
+  const g = { activity: a.name, cat: name, grp: '', rows: standings(a, teamsOf(c.cat, c.grp), liveEntries()).filter(r => r.place).slice(0, 8).map(r => ({ team: r.team, cap: teamCap(c.cat, r.team), place: r.place, points: r.points })) };
   const T = { name, max: rows[0] ? rows[0].max : 100 * (tt.weights[c.cat] || 1), w: tt.weights[c.cat] || 1, rows };
   const kind = st.pv === 'race' ? 'race' : 'last';
   const inner = kind === 'race' && !rows.length ? '<div class="empty">لا توجد نتائج منشورة بعد</div>' : SB.one(kind, T, g, 'pv-' + c.cat);
@@ -199,7 +206,7 @@ function totalsView() {
   if (!st.totals) return `<div class="card muted">...</div>`;
   return Object.keys(st.totals.totals).map(cat => { const rows = st.totals.totals[cat], mx = Math.max(1, ...rows.map(r => Math.max(r.max, r.score)));
     return `<section class="card"><h2 class="h2">${esc(st.cfg.cats[cat])}</h2><div class="muted" style="font-size:12.5px;margin-bottom:6px">متوسط نقاط المراكز في الأنشطة المنشورة × ${st.totals.weights[cat]} (من ${100 * st.totals.weights[cat]}) + النقاط الإضافية المنشورة</div>
-      ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done || r.bonus ? i + 1 : 0)}</b><div><b>${esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.done} نشاط · متوسط ${r.avg}${r.bonus ? ' · إضافية <span dir="ltr">' + (r.bonus > 0 ? '+' : '') + r.bonus + '</span>' : ''}</span><div class="bar"><i style="width:${Math.max(0, Math.round(r.score / mx * 100))}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
+      ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done || r.bonus ? i + 1 : 0)}</b><div>${sw(r.cap)}<b>${r.cap ? esc(r.cap[2]) + ' (' + esc(r.label) + ')' : esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.done} نشاط · متوسط ${r.avg}${r.bonus ? ' · إضافية <span dir="ltr">' + (r.bonus > 0 ? '+' : '') + r.bonus + '</span>' : ''}</span><div class="bar"><i style="width:${Math.max(0, Math.round(r.score / mx * 100))}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
 }
 function render() {
   if (HEAD) { $('hT').textContent = 'رئيس الأنشطة'; $('hS').textContent = 'مراجعة النتائج المُرسلة واعتمادها ونشرها على شاشة العرض'; document.title = 'رئيس الأنشطة — MUKHAYYAM'; }

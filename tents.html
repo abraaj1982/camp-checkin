@@ -69,17 +69,18 @@ const keyOf = t => { const g = S.groups[G]; return [day, g.cat, g.grp, t].join('
 function doneOf(t) { const g = S.groups[G], p = MKOutbox.pending().filter(x => x.body.activity === day && x.body.cat === g.cat && x.body.grp === g.grp && x.body.team === t).pop();
   return p ? { scores: p.body.scores, total: p.body.scores.reduce((a, b) => a + b, 0), note: p.body.note, wait: true } : S.done[keyOf(t)]; }
 const full = () => S.criteria.length * 5;
+const bar = t => (t.cap ? ` style="border-top:10px solid ${t.cap[1]};padding-top:8px"` : '');
 function listView() {
   const g = S.groups[G], n = g.teams.filter(t => doneOf(t.team)).length;
   return `<div class="seg">${S.days.map(d => `<button class="${d.id === day ? 'on' : ''}" data-day="${esc(d.id)}">${esc(d.name)}</button>`).join('')}</div>
     <div class="seg">${S.groups.map((x, i) => `<button class="${i === G ? 'on' : ''}" data-g="${i}">${esc(x.name)}</button>`).join('')}</div>
     <div class="card"><b>قُيّم ${n} من ${g.teams.length}</b><div class="tms" style="margin-top:12px">${g.teams.map(t => { const d = doneOf(t.team);
-      return `<button class="tm ${d ? 'done' : ''}" data-t="${esc(t.team)}"><b>${esc(t.name || 'الفريق ' + t.team)}</b><small class="muted">الفريق ${esc(t.team)}</small><div>${d ? `<span class="sc">${d.total}</span> من ${full()} ${d.wait ? '⏳' : '✓'}` : '<span class="muted">لم يُقيّم</span>'}</div></button>`; }).join('')}</div></div>`;
+      return `<button class="tm ${d ? 'done' : ''}" data-t="${esc(t.team)}"${bar(t)}><b>${esc(t.cap ? t.cap[2] : 'الفريق ' + t.team)}</b><small class="muted">${t.cap ? 'الفريق ' + esc(t.team) + ' · ' + esc(t.cap[0]) : ''}</small><div>${d ? `<span class="sc">${d.total}</span> من ${full()} ${d.wait ? '⏳' : '✓'}` : '<span class="muted">لم يُقيّم</span>'}</div></button>`; }).join('')}</div></div>`;
 }
 function formView() {
   const t = S.groups[G].teams.find(x => x.team === team), left = S.criteria.filter((_, i) => !sc[i]).length, d = doneOf(team);
   return `<div class="seg"><button data-back="1">→ كل الفرق</button></div>
-    <section class="card"><h2 class="h2">${esc(t.name || 'الفريق ' + team)} (${esc(team)})</h2><div class="muted">${esc(S.groups[G].name)} · ${esc(S.days.find(x => x.id === day).name)}${d && d.by ? ' · قيّمه ' + esc(d.by) : ''}</div>
+    <section class="card"><h2 class="h2"${bar(t)}>${t.cap ? esc(t.cap[2]) + ' · الفريق ' + esc(team) + ' · ' + esc(t.cap[0]) : 'الفريق ' + esc(team)}</h2><div class="muted">${esc(S.groups[G].name)} · ${esc(S.days.find(x => x.id === day).name)}${d && d.by ? ' · قيّمه ' + esc(d.by) : ''}</div>
       ${S.criteria.map((c, i) => `<div class="cr"><b>${esc(c)}</b><div class="gr">${S.grades.map(g => `<button class="${sc[i] === g[0] ? 'on' : ''}" data-c="${i}" data-v="${g[0]}"><strong>${g[0]}</strong>${esc(g[1])}</button>`).join('')}</div></div>`).join('')}
       <input id="note" type="text" maxlength="120" value="${esc(note)}" placeholder="ملاحظة (اختياري)" style="margin-top:12px;width:100%">
       <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0"><b>المجموع</b><b style="font-size:26px">${sc.reduce((a, b) => a + (b || 0), 0)} <small>من ${full()}</small></b></div>

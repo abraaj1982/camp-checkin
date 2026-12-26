@@ -1345,6 +1345,10 @@ post({action:'createUser',token:tA,username:'cult1',password:'cu-12345',fullName
 post({action:'createUser',token:tA,username:'acthead',password:'ah-12345',fullName:'رئيس الفعاليات',role:'supervisor',permissions:['actpublish'],committees:[]});
 const tSp=post({action:'login',username:'sport1',password:'sp-12345'}).token,tCu=post({action:'login',username:'cult1',password:'cu-12345'}).token,tH=post({action:'login',username:'acthead',password:'ah-12345'}).token,tD=post({action:'login',username:'doc',password:'p7-12345'}).token;
 let r=post({action:'actConfig',token:tD});assert(!r.success,'without the activities permission: nothing');
+// default teams: the numbers of the camp report with their cap colours
+{const c=post({action:'actConfig',token:tH});assert(c.teams['7-9']['أ'].join()==='01,02,03,04,05,06'&&c.teams['7-9']['ب'][0]==='07'&&c.teams['10-11']['أ'].length===7&&c.caps['10-11']['01'][2]==='جبل شمس'&&c.caps['7-9']['07'][2]==='الحياء'&&c.caps['7-9']['11'][0]==='أحمر'&&c.caps['10-11']['05'][0]==='برتقالي','teams by number and cap colour');
+const t=post({action:'actTotals',token:tH}).totals['7-9'];assert(t.length===12&&t.every(x=>x.cap&&x.label===x.team),'the ranking shows the number and colour');}
+book.Settings.rows.push(['ActTeams',JSON.stringify({'7-9':{'أ':['A','B','C','D','E','F'],'ب':['A','B','C','D','E','F']},'10-11':{'أ':['A','B','C','D','E','F','G','H']}})]);for(const k of Object.keys(cache))if(/^settings|^act_/.test(k))delete cache[k]; // the rest uses letter teams
 // the default list = the participants' guide + the extra points
 r=post({action:'actConfig',token:tH});assert(r.activities.filter(a=>!a.bonus&&a.cats[0]==='7-9').length===10&&r.activities.filter(a=>!a.bonus&&a.cats[0]==='10-11').length===5&&r.activities.filter(a=>a.bonus).length===9,'guide: 10 activities for 7-9, 5 for 10-11, 9 kinds of extra points');
 {const V=(act,t,v,note)=>post({action:'actAdd',token:tH,activity:act,cat:'10-11',grp:'أ',data:{team:t,value:v,note}}),pubB=a=>post({action:'actDecide',token:tH,activity:a,cat:'10-11',grp:'أ',step:'publish'}),tot=()=>post({action:'actTotals',token:tH}).totals['10-11'];

@@ -9,6 +9,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 (async () => {
   const srv = await startServers({ seed: { students: 40, buses: 2, supervisors: 2 } });
   srv.s.book.Settings.rows.push(['ActList', JSON.stringify(require('../act_types_list'))]);
+  srv.s.book.Settings.rows.push(['ActTeams', JSON.stringify({ '7-9': { 'أ': ['A','B','C','D','E','F'], 'ب': ['A','B','C','D','E','F'] }, '10-11': { 'أ': ['A','B','C','D','E','F','G','H'] } })]);
   const P = srv.s.post, T = srv.s.tokens.admin;
   const mk = (u, perms, com) => P({ action: 'createUser', token: T, username: u, password: 'load-test-1', fullName: 'مستخدم ' + u, role: 'supervisor', permissions: perms, committees: com });
   mk('sport', ['actenter'], ['C08']); mk('cult', ['actenter'], ['C07']); mk('head', ['actpublish'], []);

@@ -46,7 +46,16 @@ const ACT_DEFAULTS_ = [
   ACT_N_('x-fence', 'تقييم السور', '🪵', 'all', '', { bonus: true }),
   ACT_N_('x-other', 'نقاط أخرى', '⭐', 'all', '', { bonus: true, sum: true })
 ];
-const ACT_TEAMS_DEFAULT_ = { '7-9': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F'], 'ب': ['A', 'B', 'C', 'D', 'E', 'F'] }, '10-11': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] } };
+// A team: its number, name and the colour of its caps (the camp's students sheet of 25 Dec). 7-9: group أ = teams 01-06, group ب = 07-12.
+const ACT_TEAMS_DEFAULT_ = { '7-9': { 'أ': ['01', '02', '03', '04', '05', '06'], 'ب': ['07', '08', '09', '10', '11', '12'] }, '10-11': { 'أ': ['01', '02', '03', '04', '05', '06', '07'] } };
+const ACT_CAP_ = { lg: ['رمادي فاتح', '#D9D9D9'], mar: ['خمري', '#800000'], roy: ['أزرق ملكي', '#2F5FD0'], navy: ['كحلي', '#1F2A5A'], lb: ['أزرق فاتح', '#ADD8E6'], bor: ['برتقالي فاقع', '#FF5F00'], blk: ['أسود', '#000000'], kha: ['كاكي', '#C2B090'],
+  dg: ['أخضر غامق', '#006400'], lem: ['أصفر ليموني', '#FFF466'], red: ['أحمر', '#E00000'], gray: ['رمادي', '#808080'], or: ['برتقالي', '#FFA500'], sky: ['سماوي', '#5DADE2'], lgr: ['أخضر فاتح', '#90EE90'], yel: ['أصفر', '#FFD500'] };
+const ACT_CAPS_BY_CAT_ = { '7-9': ['lg', 'mar', 'roy', 'navy', 'lb', 'bor', 'blk', 'kha', 'dg', 'lem', 'red', 'gray'], '10-11': ['lg', 'mar', 'roy', 'navy', 'or', 'sky', 'lgr'] };
+const ACT_NAMES_ = { '7-9': ['الإحسان', 'كظم الغيظ', 'التقوى', 'الإيثار', 'المودة', 'الصدق', 'الحياء', 'العفو', 'الحِلم', 'التسامح', 'التواضع', 'حسن الذكر'],
+  '10-11': ['جبل شمس', 'جبل سمحان', 'الجبل الأخضر', 'جبل حفيت', 'جبل الكور', 'جبل القرا', 'جبل مدر'] };
+// [colour name, colour, team name]
+function actCap_(cat, team) { const i = Number(team) - 1, k = (ACT_CAPS_BY_CAT_[cat] || [])[i]; return k ? ACT_CAP_[k].concat(ACT_NAMES_[cat][i]) : null; }
+function actCaps_() { const out = {}; Object.keys(ACT_CAPS_BY_CAT_).forEach(function(cat) { out[cat] = {}; ACT_CAPS_BY_CAT_[cat].forEach(function(k, i) { const t = (i < 9 ? '0' : '') + (i + 1); out[cat][t] = actCap_(cat, t); }); }); return out; }
 const ACT_PLACE_PTS_ = [100, 85, 70, 60, 50, 40, 30, 20, 10];
 const ACT_ROUND_PTS_ = [3, 2, 1];
 const ACT_WEIGHT_DEFAULT_ = { '7-9': 6, '10-11': 5 };
@@ -137,7 +146,7 @@ function actTotals_(cat, pub) {
       const of = function(d) { const r = d.snap.rows.filter(function(x) { return x.team === t; })[0]; return r ? r.points : 0; };
       const pts = done.map(of), bonus = extra.reduce(function(n, d) { return n + of(d); }, 0);
       const avg = pts.length ? pts.reduce(function(a, b) { return a + b; }, 0) / pts.length : 0;
-      out.push({ team: t, grp: grp, label: (Object.keys(groups).length > 1 ? grp + '-' : '') + t, avg: Math.round(avg * 10) / 10, score: Math.round(avg * w + bonus), bonus: bonus, max: 100 * w, done: pts.length, pts: pts, acts: done.map(function(d) { return d.name; }) });
+      out.push({ team: t, grp: grp, label: (Object.keys(groups).length > 1 && !actCap_(cat, t) ? grp + '-' : '') + t, cap: actCap_(cat, t), avg: Math.round(avg * 10) / 10, score: Math.round(avg * w + bonus), bonus: bonus, max: 100 * w, done: pts.length, pts: pts, acts: done.map(function(d) { return d.name; }) });
     });
   });
   return out.sort(function(a, b) { return b.score - a.score; });
@@ -164,7 +173,7 @@ function handleActConfig_(data) {
           entries: entries.filter(function(e) { return e.activity === a.id && e.cat === cat && e.grp === grp && e.status === 'ok'; }).length }); }); });
       return Object.assign({}, a, { groups: groups }, a.tent ? { crit: TENT_CRIT_ } : {});
     });
-    return { success: true, activities: acts, teams: teams, cats: ACT_CAT_NAME_, placePts: ACT_PLACE_PTS_, roundPts: ACT_ROUND_PTS_,
+    return { success: true, activities: acts, teams: teams, caps: actCaps_(), cats: ACT_CAT_NAME_, placePts: ACT_PLACE_PTS_, roundPts: ACT_ROUND_PTS_,
       weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') }, canPublish: hasPerm_(user, 'actpublish') };
   });
 }
@@ -277,9 +286,9 @@ function actCountNow_(a, cat, grp, user) {
 const tentPerm_ = requireAnyPerm_(['tenteval', 'actpublish']);
 function handleTentState_(data) {
   return withAuth_(data, tentPerm_, function() {
-    const teams = actTeams_(), names = typeof MARKET_TEAMS_ === 'undefined' ? {} : MARKET_TEAMS_, days = actList_().filter(function(a) { return a.tent; }), groups = [], done = {};
+    const teams = actTeams_(), days = actList_().filter(function(a) { return a.tent; }), groups = [], done = {};
     ACT_CATS_.forEach(function(cat) { const g = teams[cat] || {}; Object.keys(g).forEach(function(grp) {
-      groups.push({ cat: cat, grp: grp, name: ACT_CAT_NAME_[cat] + (Object.keys(g).length > 1 ? ' · المجموعة ' + grp : ''), teams: g[grp].map(function(t, i) { return { team: t, name: (names[cat + '|' + grp] || [])[i] || '' }; }) }); }); });
+      groups.push({ cat: cat, grp: grp, name: ACT_CAT_NAME_[cat] + (Object.keys(g).length > 1 ? ' · المجموعة ' + grp : ''), teams: g[grp].map(function(t, i) { return { team: t, cap: actCap_(cat, t) }; }) }); }); });
     // the latest evaluation of each team and day
     actReadEntries_().filter(function(e) { return e.status === 'ok' && days.some(function(d) { return d.id === e.activity; }); }).sort(function(x, y) { return x.time < y.time ? -1 : x.time > y.time ? 1 : 0; })
       .forEach(function(e) { done[actKey_(e.activity, e.cat, e.grp) + '|' + e.data.team] = { scores: e.data.scores || null, total: e.data.value, note: e.data.note || '', by: repUserName_(e.by), time: e.time }; });
@@ -321,7 +330,7 @@ function actFeed_() {
       .sort(function(x, y) { return x.publishedAt < y.publishedAt ? 1 : -1; }).slice(0, 4).map(function(p) {
         const parts = p.key.split('|'), a = actById_(parts[0]) || { name: parts[0], icon: '🏅' }, multi = Object.keys(teams[parts[1]] || {}).length > 1;
         return { activity: a.name, icon: a.icon, cat: ACT_CAT_NAME_[parts[1]] || parts[1], grp: multi ? parts[2] : '', at: p.publishedAt,
-          rows: p.snapshot.rows.filter(function(r) { return r.place; }).slice(0, 6).map(function(r) { return { team: r.team, place: r.place, points: r.points, value: r.value }; }), unit: a.unit || '' };
+          rows: p.snapshot.rows.filter(function(r) { return r.place; }).slice(0, 6).map(function(r) { return { team: r.team, cap: actCap_(parts[1], r.team), place: r.place, points: r.points, value: r.value }; }), unit: a.unit || '' };
       });
   } catch (e) { out = { totals: {}, latest: [] }; }
   try { c.put('act_feed_v2', JSON.stringify(out), 60); } catch (e) { /* ignore */ }
