@@ -857,7 +857,7 @@ let actSearchT = null;
 document.getElementById('actBtn').addEventListener('click', () => {
   const b = document.getElementById('actBody'), btn = document.getElementById('actBtn');
   if (actTimer) { clearInterval(actTimer); actTimer = null; b.innerHTML = ''; document.getElementById('actSearch').hidden = true; btn.textContent = 'عرض'; return; }
-  btn.disabled = true; btn.textContent = 'جارٍ التحميل...'; loadActivity(); actTimer = setInterval(() => { if (!document.hidden) loadActivity(); }, 30000); // refreshes by itself while open
+  btn.disabled = true; btn.textContent = 'جارٍ التحميل...'; b.textContent = 'جارٍ التحميل…'; loadActivity(); actTimer = setInterval(() => { if (!document.hidden) loadActivity(); }, 30000); // refreshes by itself while open
 });
 
 // ---- Camp readiness (permission «readiness»): what is still missing before the day, at one glance.
