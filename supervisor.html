@@ -763,9 +763,9 @@ function render() {
   ${MODE === 'counter' ? '' : stageCard()}
   ${countCard(c, left, l)}
   ${card}
-  ${MODE === 'bus' ? waitGrid() : ''}
   
   <section class="card"><div class="kl" style="margin-bottom:8px">${l.how}</div><div class="methods" style="grid-template-columns:repeat(${methods.length},1fr)">${methods.map(m => `<button class="m ${st.method === m[0] ? 'on' : ''}" ${m[0] === 'face' ? '' : ''} onclick="setMethod('${m[0]}')"><span aria-hidden="true" style="font-size:16px">${m[2]}</span>${m[1]}</button>`).join('')}</div><div style="margin-top:12px">${body}</div><button class="tick ${soundOn() ? 'on' : ''}" style="margin-top:12px" onclick="toggleSound()"><span class="sq">✓</span><span style="flex:1">${l.snd}</span></button></section>
+  ${MODE === 'bus' ? waitGrid() : ''}
   ${listCard(R, l)}
   <div id="trackBox"${canPick || MODE === 'counter' ? ' hidden' : ''}><section class="card"><h2 class="h2" style="margin-bottom:8px">${l.tracking}</h2>
   <button class="tick ${st.loc ? 'on' : ''}" onclick="toggleLoc()"><span class="sq">✓</span><span style="flex:1">${l.shareLoc}</span><span class="pill ${st.loc ? 'ok' : (st.locDenied ? 'bad' : '')}">${st.loc ? l.locOn : l.locOff}</span></button>
