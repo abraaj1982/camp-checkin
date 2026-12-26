@@ -185,7 +185,6 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
           <option value="custody_officer">الأمانات</option>
           <option value="secretariat">السكرتارية (أمانات، طباعة، تقارير، وصول مباشر، مفقودات، قمصان)</option>
           <option value="activity_supervisor">مشرف الأنشطة (يُدخل نتائج الأنشطة)</option>
-          <option value="activity_head">رئيس الأنشطة (يراجع وينشر النتائج)</option>
           <option value="scout">الكشافة (البوابة)</option>
           <option value="printer">الطباعة</option>
           <option value="support">دعم فني</option>
@@ -298,7 +297,7 @@ const ROLE_PRESETS = {
   custody_officer: ['custody'],
   secretariat: ['custody', 'print', 'reports', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts'],
   activity_supervisor: ['actenter'],
-  activity_head: ['actpublish', 'display'],
+  activity_head: ['actenter', 'display'],
   scout: ['gate'],
   printer: ['print'],
   support: ['support'],
@@ -325,25 +324,25 @@ const SCREEN_LINKS = {
   lostfound: 'lostfound.html',
   shirts: 'shirts.html',
   actenter: 'activities.html',
-  actpublish: 'activities.html?m=head',
+
   tenteval: 'tents.html'
 };
 const SCREEN_NAMES = {
-  stats: 'الإحصائيات', actenter: 'مشرف الأنشطة', actpublish: 'رئيس الأنشطة', tenteval: 'تقييم الخيم',
+  stats: 'الإحصائيات', actenter: 'مشرف الأنشطة', tenteval: 'تقييم الخيم',
   checkin: 'تسجيل الحضور', counter: 'نقطة الاستلام', dashboard: 'لوحة المعلومات', committee: 'مصاريف اللجنة',
   finance: 'اعتماد المصاريف', shirts: 'توزيع القمصان',
   lostfound: 'المفقودات',
   users: 'المستخدمون', results: 'اللجنة الإعلامية', medical: 'الصفحة الطبية', print: 'ملصقات الجوازات والكشوف', custody: 'استئذان الخروج من المخيم', gate: 'البوابة (الكشافة)', nutrition: 'لجنة التغذية', announce: 'الإعلامية والنتائج', reports: 'التقارير', reception: 'الوصول المباشر', addstudent: 'طالب جديد', verify: 'التحقق من النتائج', stages: 'جدول الوصول والمغادرة'
 };
 
-const SCREEN_ICONS = { tenteval: '⛺', actenter: '🏅', actpublish: '🏅', counter: '🛂', lostfound: '🧳', stages: '📋', reception: '🚗', addstudent: '➕', reports: '📑', checkin: '🚌', dashboard: '🔭', stats: '📊', shirts: '👕', print: '🖨️', custody: '📝', gate: '🚪', medical: '⚕️', nutrition: '🍽️', announce: '📣', results: '🏆', verify: '✅', team: '👥' };
+const SCREEN_ICONS = { tenteval: '⛺', actenter: '🏅', counter: '🛂', lostfound: '🧳', stages: '📋', reception: '🚗', addstudent: '➕', reports: '📑', checkin: '🚌', dashboard: '🔭', stats: '📊', shirts: '👕', print: '🖨️', custody: '📝', gate: '🚪', medical: '⚕️', nutrition: '🍽️', announce: '📣', results: '🏆', verify: '✅', team: '👥' };
 
 // language (same preference as every other screen): the home page (tiles) has English; user management stays Arabic
 const HL = {
   ar: { hello: 'مرحباً،', tiles: 'شاشاتك', none: 'لا توجد شاشات مفعّلة لحسابك بعد. تواصل مع السكرتارية.', bull: '📢 إعلانات', logout: 'خروج', open: 'فتح', soon: 'قريباً', tv: 'شاشة العرض', tvS: 'فتح على التلفاز', manage: 'إدارة المستخدمين', support: 'الدعم الفني', manageS: 'المستخدمون والصلاحيات', dark: '🌙 داكن', light: '☀ فاتح', lang: 'English', back: '→ رجوع إلى الشاشات' },
   en: { hello: 'Welcome,', tiles: 'Your screens', none: 'No screens are enabled for your account yet. Contact the secretariat.', bull: '📢 Announcements', logout: 'Log out', open: 'Open', soon: 'Soon', tv: 'Display screen', tvS: 'Open on the TV', manage: 'User management', support: 'Technical support', manageS: 'Users and permissions', dark: '🌙 Dark', light: '☀ Light', lang: 'العربية', back: '← Back to screens' }
 };
-const SCREEN_NAMES_EN = { tenteval: 'Tent evaluation', actenter: 'Activities supervisor', actpublish: 'Activities head', lostfound: 'Lost and found', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Dashboard', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
+const SCREEN_NAMES_EN = { tenteval: 'Tent evaluation', actenter: 'Activities supervisor', lostfound: 'Lost and found', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Dashboard', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
 const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', camp_leader: 'Camp leader', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', activity_supervisor: 'Activities supervisor', activity_head: 'Activities head', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
 let hlang = 'ar'; try { hlang = localStorage.getItem('mk_pref_lang') === 'en' ? 'en' : 'ar'; } catch (e) {}
 const H = () => HL[hlang];
@@ -401,7 +400,7 @@ function renderTiles() {
   // Fixed order: daily work first, committees next, secretariat tools, then the display screen; user management is always last.
   const ORDER = ['checkin', 'counter', 'dashboard', 'stats', 'medical', 'nutrition', 'custody', 'gate', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts', 'results', 'announce', 'verify', 'print', 'reports'];
   const rank = k => { const i = ORDER.indexOf(k); return i === -1 ? 99 : i; };
-  const keys = Object.keys(SCREEN_NAMES).filter(k => k !== 'users' && HIDDEN_PERMS.indexOf(k) === -1 && can(k)).sort((a, b) => rank(a) - rank(b));
+  const keys = Object.keys(SCREEN_NAMES).filter(k => k !== 'users' && HIDDEN_PERMS.indexOf(k) === -1 && (can(k) || (k === 'actenter' && can('actpublish')))).sort((a, b) => rank(a) - rank(b));
   const seen = {};
   keys.forEach(k => {
     if (SCREEN_LINKS[k]) { if (seen[SCREEN_LINKS[k]]) return; seen[SCREEN_LINKS[k]] = true; }
@@ -515,8 +514,7 @@ const PERM_META = {
   reception: ['arrive', 'الوصول المباشر', 'طلاب وصلوا مع ولي أمرهم أو متأخرين بدون الباص'],
   addstudent: ['arrive', 'طالب جديد', 'إضافة طالب غير موجود في الكشف', 1],
   stages: ['arrive', 'جدول الوصول والمغادرة', 'بدء وإنهاء مراحل الوصول والرحلة والمغادرة'],
-  actenter: ['act', 'مشرف الأنشطة', 'إدخال نتائج الأنشطة وإرسالها للرئيس'],
-  actpublish: ['act', 'رئيس الأنشطة', 'مراجعة النتائج واعتمادها ونشرها على شاشة العرض'],
+  actenter: ['act', 'مشرف الأنشطة', 'إدخال نتائج الأنشطة، وتظهر في شاشة العرض مباشرة'],
   tenteval: ['act', 'تقييم الخيم (الكشفية)', 'يقيّم نظافة وترتيب خيمة كل فريق، وتُضاف الدرجة لمجموعه مباشرة'],
   market: ['act', 'سوق المخيم', 'يضيف الأدوات والكميات والأسعار ويبيع للفرق، بلا إدخال نقاط'],
   display: ['media', 'شاشة العرض التفاعلية', 'تظهر له الشاشة الكبيرة فقط، بلا نشر'],
@@ -540,10 +538,10 @@ const PERM_META = {
 };
 const PERM_SECS = [['bus', 'الباصات'], ['arrive', 'الاستقبال والوصول'], ['act', 'الأنشطة'], ['media', 'الإعلام وشاشة العرض'], ['health', 'الطبي والتغذية'], ['exit', 'الخروج والبوابة'], ['serv', 'الخدمات'], ['follow', 'المتابعة والتقارير'], ['admin', 'الإدارة (حساسة)'], ['other', 'أخرى'], ['old', 'صلاحيات قديمة']];
 // No screen and no server check any more: never shown, never counted.
-const PERM_DEAD = ['committee', 'finance', 'approve', 'budget', 'team', 'users'];
+const PERM_DEAD = ['actpublish', 'committee', 'finance', 'approve', 'budget', 'team', 'users'];
 function permName(k) { return PERM_META[k] ? PERM_META[k][1] : (SCREEN_NAMES[k] || ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k).split(':')[0].split('(')[0].trim()); }
 // Ready roles shown as buttons inside the editor (the account type list stays for new accounts).
-const PE_ROLES = ['supervisor', 'general_supervisor', 'camp_leader', 'activity_supervisor', 'activity_head', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
+const PE_ROLES = ['supervisor', 'general_supervisor', 'camp_leader', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
 
 // The editor. o = { selected, committees, bus, ids: {bus, busBox, comm, commBox}, onChange(text) }.
 // Returns { el, perms(), committees(), bus(), setPerms(list, text) }. Every row is a real checkbox (role=switch), so keyboard and screen readers work.
@@ -684,7 +682,7 @@ const BUS_ROLES = ['supervisor', 'general_supervisor'];            // only these
 const ACT_ROLES = ['activity_supervisor', 'activity_head'];       // activity staff: choose their committee
 const ACT_COMMS = ['C07', 'C08', 'C09', 'C10'];                   // religious/cultural 7-9, sports 7-9, 10-11, general religious
 const actCommItems = () => catalog.committees.filter(c => ACT_COMMS.indexOf(c.id) !== -1).map(c => ({ key: c.id, label: c.name }));
-const HIDDEN_PERMS = ['committee', 'finance', 'approve', 'budget', 'team'];
+const HIDDEN_PERMS = ['actpublish', 'committee', 'finance', 'approve', 'budget', 'team'];
 function committeeItems() { return catalog.committees.map(c => ({ key: c.id, label: c.name })); }
 
 // ---------------- create user ----------------

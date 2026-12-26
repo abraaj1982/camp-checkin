@@ -140,7 +140,7 @@ function actStandings_(act, cat, grp, entries) {
 function actTotals_(cat, pub) {
   const groups = actTeams_()[cat] || {}, w = actWeight_(cat), out = [];
   Object.keys(groups).forEach(function(grp) {
-    const shown = actList_().filter(function(a) { return a.cats.indexOf(cat) !== -1; }).map(function(a) { const p = pub[actKey_(a.id, cat, grp)]; return p && p.snapshot && p.publishedAt ? { snap: p.snapshot, name: a.name, bonus: !!a.bonus } : null; }).filter(Boolean),
+    const shown = actList_().filter(function(a) { return a.cats.indexOf(cat) !== -1; }).map(function(a) { const p = pub[actKey_(a.id, cat, grp)]; return p && p.snapshot && p.publishedAt && p.snapshot.rows.some(function(x) { return x.place; }) ? { snap: p.snapshot, name: a.name, bonus: !!a.bonus } : null; }).filter(Boolean),
       done = shown.filter(function(d) { return !d.bonus; }), extra = shown.filter(function(d) { return d.bonus; });
     groups[grp].forEach(function(t) {
       const of = function(d) { const r = d.snap.rows.filter(function(x) { return x.team === t; })[0]; return r ? r.points : 0; };
@@ -192,7 +192,7 @@ function handleActState_(data) {
   });
 }
 
-// One result. Validated against the group's teams; a published group is closed to supervisors (the head reopens it).
+// One result. Validated against the group's teams; it counts at once (no approval step).
 function handleActAdd_(data) {
   return withAuth_(data, actAnyPerm_, function(user) {
     const a = actById_(String(data.activity || '')), cat = String(data.cat || ''), grp = String(data.grp || '');
@@ -221,11 +221,9 @@ function handleActAdd_(data) {
     try {
       const all = actReadEntries_();
       if (clientId) { const dup = all.filter(function(e) { return e.clientId === clientId; })[0]; if (dup) return { success: true, repeated: true, id: dup.id }; }
-      const p = actReadPub_()[actKey_(a.id, cat, grp)];
-      if (p && p.status === 'published' && !hasPerm_(user, 'actpublish')) return { success: false, code: 'PUBLISHED', error: 'النتائج منشورة. اطلب من رئيس اللجنة فتحها للتعديل' };
       const id = newId_('A');
       appendSafe_(actEntriesSheet_(), [id, new Date(), a.id, cat, grp, JSON.stringify(clean), user.Username, 'ok', clientId]);
-      if (a.tent) actCountNow_(a, cat, grp, user);
+      actCountNow_(a, cat, grp, user); // there is no approval step: what is saved is on the screen
       return { success: true, id: id };
     } finally { lock.releaseLock(); }
   });
@@ -240,44 +238,16 @@ function handleActVoid_(data) {
       const e = all.filter(function(x) { return (id && x.id === id) || (cref && x.clientId === cref); })[0];
       if (!e) return { success: false, code: 'NOT_FOUND', error: 'غير موجود' };
       if (e.status !== 'ok') return { success: false, code: 'ALREADY_VOID', error: 'أُلغيت مسبقًا' };
-      if (!sameUsername_(e.by, user.Username) && !hasPerm_(user, 'actpublish')) return { success: false, code: 'FORBIDDEN', error: 'يلغيها من أدخلها أو رئيس اللجنة' };
-      const p = actReadPub_()[actKey_(e.activity, e.cat, e.grp)];
-      if (p && p.status === 'published' && !hasPerm_(user, 'actpublish')) return { success: false, code: 'PUBLISHED', error: 'النتائج منشورة. اطلب من رئيس اللجنة فتحها للتعديل' };
+      const ea = actById_(e.activity); // any supervisor of this activity may undo a mistake (the audit log keeps who)
+      if (!sameUsername_(e.by, user.Username) && !(ea && actCanSee_(user, ea))) return { success: false, code: 'FORBIDDEN', error: 'ليس من أنشطة لجنتك' };
       setRowFields_(actEntriesSheet_(), e._row, { Status: 'void' });
       writeAudit_(user.Username, 'ACT_VOID', e.activity + '|' + e.cat + '|' + e.grp, e.id);
-      const ea = actById_(e.activity); if (ea && ea.tent) actCountNow_(ea, e.cat, e.grp, user);
+      if (ea) actCountNow_(ea, e.cat, e.grp, user);
       return { success: true };
     } finally { lock.releaseLock(); }
   });
 }
-// submit (supervisor -> head) · publish (head: freezes the table and shows it on the screen) · return (head -> supervisor, with a note) · reopen (head)
-function handleActDecide_(data) {
-  return withAuth_(data, actAnyPerm_, function(user) {
-    const a = actById_(String(data.activity || '')), cat = String(data.cat || ''), grp = String(data.grp || ''), step = String(data.step || '');
-    if (!a || a.cats.indexOf(cat) === -1 || !((actTeams_()[cat] || {})[grp])) return { success: false, code: 'NOT_FOUND', error: 'النشاط غير موجود' };
-    if (!actCanSee_(user, a)) return { success: false, code: 'FORBIDDEN', error: 'ليس من أنشطة لجنتك' };
-    if (['submit', 'publish', 'return', 'reopen'].indexOf(step) === -1) return { success: false, error: 'Invalid step' };
-    if (step !== 'submit' && !hasPerm_(user, 'actpublish')) return { success: false, code: 'FORBIDDEN', error: 'الاعتماد والنشر لرئيس اللجنة' };
-    const note = String(data.note || '').trim().slice(0, 200);
-    if (step === 'return' && note.length < 2) return { success: false, code: 'NOTE_REQUIRED', error: 'اكتب سبب الإعادة' };
-    const key = actKey_(a.id, cat, grp), lock = LockService.getScriptLock();
-    lock.waitLock(10000);
-    try {
-      const cur = (actReadPub_()[key] || {}).status || 'draft';
-      if (step === 'submit' && cur === 'published') return { success: true, already: true };
-      if (step === 'publish' && cur === 'published' && !data.again) return { success: true, already: true };
-      const st = actStandings_(a, cat, grp, actReadEntries_());
-      if (step === 'publish' && !st.entries) return { success: false, code: 'EMPTY', error: 'لا توجد نتائج لنشرها' };
-      const status = { submit: 'submitted', publish: 'published', 'return': 'returned', reopen: 'returned' }[step];
-      appendSafe_(actPubSheet_(), [new Date(), key, status, user.Username, note, step === 'publish' ? JSON.stringify({ rows: st.rows }) : '']);
-      writeAudit_(user.Username, 'ACT_' + step.toUpperCase(), key, note);
-      if (step === 'submit') notifyPermLater_('actpublish', '🏅 نتائج بانتظار الاعتماد', a.name + ' · ' + ACT_CAT_NAME_[cat] + ' · المجموعة ' + grp, 'activities.html');
-      try { CacheService.getScriptCache().remove('act_feed_v2'); } catch (e) { /* ignore */ }
-      return { success: true, status: status };
-    } finally { lock.releaseLock(); }
-  });
-}
-// A tent evaluation counts as soon as it is saved: the group's table is written as published (called under the lock).
+// Every save counts at once: the group's table is written as published (called under the lock).
 function actCountNow_(a, cat, grp, user) {
   const s = actStandings_(a, cat, grp, actReadEntries_());
   appendSafe_(actPubSheet_(), [new Date(), actKey_(a.id, cat, grp), 'published', user.Username, '', JSON.stringify({ rows: s.rows })]);
@@ -326,7 +296,7 @@ function actFeed_() {
   try {
     const pub = actReadPub_(), teams = actTeams_();
     ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0 || x.bonus; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), w: actWeight_(cat), rows: t.slice(0, 12) }; });
-    out.latest = Object.keys(pub).map(function(k) { return pub[k]; }).filter(function(p) { return p.status === 'published' && p.snapshot && !(actById_(p.key.split('|')[0]) || {}).tent; }) // a tent grade joins the totals quietly
+    out.latest = Object.keys(pub).map(function(k) { return pub[k]; }).filter(function(p) { return p.status === 'published' && p.snapshot && p.snapshot.rows.some(function(x) { return x.place; }) && !(actById_(p.key.split('|')[0]) || {}).tent; }) // a tent grade joins the totals quietly
       .sort(function(x, y) { return x.publishedAt < y.publishedAt ? 1 : -1; }).slice(0, 4).map(function(p) {
         const parts = p.key.split('|'), a = actById_(parts[0]) || { name: parts[0], icon: '🏅' }, multi = Object.keys(teams[parts[1]] || {}).length > 1;
         return { activity: a.name, icon: a.icon, cat: ACT_CAT_NAME_[parts[1]] || parts[1], grp: multi ? parts[2] : '', at: p.publishedAt,

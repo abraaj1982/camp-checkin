@@ -1351,8 +1351,8 @@ const t=post({action:'actTotals',token:tH}).totals['7-9'];assert(t.length===12&&
 book.Settings.rows.push(['ActTeams',JSON.stringify({'7-9':{'أ':['A','B','C','D','E','F'],'ب':['A','B','C','D','E','F']},'10-11':{'أ':['A','B','C','D','E','F','G','H']}})]);for(const k of Object.keys(cache))if(/^settings|^act_/.test(k))delete cache[k]; // the rest uses letter teams
 // the default list = the participants' guide + the extra points
 r=post({action:'actConfig',token:tH});assert(r.activities.filter(a=>!a.bonus&&a.cats[0]==='7-9').length===10&&r.activities.filter(a=>!a.bonus&&a.cats[0]==='10-11').length===5&&r.activities.filter(a=>a.bonus).length===9,'guide: 10 activities for 7-9, 5 for 10-11, 9 kinds of extra points');
-{const V=(act,t,v,note)=>post({action:'actAdd',token:tH,activity:act,cat:'10-11',grp:'أ',data:{team:t,value:v,note}}),pubB=a=>post({action:'actDecide',token:tH,activity:a,cat:'10-11',grp:'أ',step:'publish'}),tot=()=>post({action:'actTotals',token:tH}).totals['10-11'];
-V('bowling','A',30);V('bowling','B',20);pubB('bowling');
+{const V=(act,t,v,note)=>post({action:'actAdd',token:tH,activity:act,cat:'10-11',grp:'أ',data:{team:t,value:v,note}}),tot=()=>post({action:'actTotals',token:tH}).totals['10-11'];
+V('bowling','A',30);V('bowling','B',20);
 post({action:'createUser',token:tA,username:'tent1',password:'te-12345',fullName:'كشفي',role:'supervisor',permissions:['tenteval'],committees:[]});
 const tT=post({action:'login',username:'tent1',password:'te-12345'}).token,E=(team,scores,c,tk)=>post({action:'tentSave',token:tk||tT,activity:'x-tent-thu',cat:'10-11',grp:'أ',team,scores,clientId:c});
 let ts=post({action:'tentState',token:tT});assert(ts.success&&ts.days.length===3&&ts.criteria.length===5&&ts.groups.length===3&&ts.groups[2].teams.length===8,'tents: 3 days, 5 criteria, all the teams');
@@ -1364,7 +1364,7 @@ assert(!post({action:'actConfig',token:tT}).success&&!E('B',[1,1,1,1,1],'e4',tSp
 {const hs=post({action:'actState',token:tH,activity:'x-tent-thu',cat:'10-11',grp:'أ'});assert(hs.success&&hs.entries[0].data.scores.length===5,'the head sees the grades');
 assert(V('x-tent-thu','H',9).success&&tot().find(x=>x.team==='H').bonus===9,'the head corrects a grade: counts at once');}
 let t=tot();assert(t.find(x=>x.team==='A').score===500&&t.find(x=>x.team==='B').score===450&&t.find(x=>x.team==='B').bonus===25,'the extra points are added as they are: 85x5+25');
-assert(!V('x-other','A',5).success,'other points need a reason');V('x-other','A',5,'مساعدة');V('x-other','A',-15,'تأخر');pubB('x-other');
+assert(!V('x-other','A',5).success,'other points need a reason');V('x-other','A',5,'مساعدة');V('x-other','A',-15,'تأخر');
 t=tot();assert(t.find(x=>x.team==='A').bonus===-10&&t.find(x=>x.team==='A').score===490,'other points add up, a deduction too');
 const sc=post({action:'actConfig',token:tSp}).activities;assert(sc.some(a=>a.id==='x-fence')&&!sc.some(a=>a.id==='x-tent-thu')&&sc.some(a=>a.id==='x-line-thu')&&sc.some(a=>a.id==='racket')&&!sc.some(a=>a.id==='bowling'),'sports: his activities and the extra points, not the tents');
 book.ActEntries.rows.length=1;book.ActPublish.rows.length=1;}
@@ -1383,21 +1383,16 @@ r=post({action:'actAdd',token:tCu,activity:'league',cat:'7-9',grp:'أ',data:{a:'
 r=post({action:'actState',token:tSp,activity:'league',cat:'7-9',grp:'أ'});
 const st=r.standings.rows;assert(r.success&&st[0].team==='D'&&st[0].pts===6&&st[0].place===1&&st[0].points===100,'table: D first (2 wins, 5 goals for), 100 points');
 assert(st.find(x=>x.team==='F').place===6&&st.find(x=>x.team==='F').points===40,'F last: 40 points');
-assert(r.entries.length===6&&r.status==='draft','six results, not yet sent');
+assert(r.entries.length===6&&r.status==='published','six results, on the screen at once');
 // a mistake: undo it
 const wrong=post({action:'actAdd',token:tSp,activity:'league',cat:'7-9',grp:'أ',data:{a:'E',b:'F',winner:'F'},clientId:'m7'});
 r=post({action:'actVoid',token:tCu,id:wrong.id});assert(!r.success,'only its author or the head can undo it');
 r=post({action:'actVoid',token:tSp,cref:'m7'});assert(r.success,'the author undoes it (by the phone id too)');
 r=post({action:'actState',token:tSp,activity:'league',cat:'7-9',grp:'أ'});assert(r.entries.length===6,'back to six');
-// submit -> head: return -> publish
-r=post({action:'actDecide',token:tSp,activity:'league',cat:'7-9',grp:'أ',step:'publish'});assert(!r.success&&r.code==='FORBIDDEN','a supervisor cannot publish');
-r=post({action:'actDecide',token:tSp,activity:'league',cat:'7-9',grp:'أ',step:'submit'});assert(r.success&&r.status==='submitted','sent to the head');
-r=post({action:'actDecide',token:tH,activity:'league',cat:'7-9',grp:'أ',step:'return',note:''});assert(!r.success,'a return needs a reason');
-r=post({action:'actDecide',token:tH,activity:'league',cat:'7-9',grp:'أ',step:'return',note:'راجع مباراة C ضد F'});assert(r.success&&r.status==='returned','returned with a reason');
-r=post({action:'actConfig',token:tSp});assert(r.activities.find(a=>a.id==='league').groups.find(g=>g.grp==='أ').note.includes('C ضد F'),'the supervisor sees the reason');
-let fd=post({action:'feed',key:props.FEED_KEY});assert(!(fd.activities.latest||[]).length,'nothing on the screen before publishing');
-r=post({action:'actDecide',token:tH,activity:'league',cat:'7-9',grp:'أ',step:'publish'});assert(r.success&&r.status==='published','the head publishes');
-r=M('A','B','B',0,0,'m8');assert(!r.success&&r.code==='PUBLISHED','after publishing the supervisor cannot change it');
+// no approval step: the screen has it as soon as it is saved
+let fd=post({action:'feed',key:props.FEED_KEY});assert(fd.activities.latest.some(x=>x.activity==='دوري الفتية'&&x.rows[0].team==='D'),'the big screen shows it without any approval');
+assert(!post({action:'actDecide',token:tH,activity:'league',cat:'7-9',grp:'أ',step:'publish'}).success,'there is no approval action any more');
+{const x=M('A','B','B',0,0,'m8');assert(x.success,'the supervisor can still correct after it shows');assert(post({action:'actVoid',token:tSp,cref:'m8'}).success,'and undo');}
 // places: whisper, 3/2/1
 const P=(o,c)=>post({action:'actAdd',token:tSp,activity:'whisper',cat:'7-9',grp:'أ',data:{order:o},clientId:c});
 r=P(['A','A'],'p0');assert(!r.success,'a team once per round');
@@ -1413,14 +1408,13 @@ const br=r.standings.rows;assert(br[0].place===1&&br[1].place===1&&br[0].points=
 assert(br.find(x=>x.team==='D').place===null&&br.find(x=>x.team==='D').points===0,'a team with no result has no place yet');
 assert(r.budget&&r.budget.B===300&&r.budgetName==='الحلقة الأضعف','the bridge screen shows each team budget from the weakest link');
 // totals and the big screen
-post({action:'actDecide',token:tH,activity:'bridge',cat:'10-11',grp:'أ',step:'publish'});
 r=post({action:'actTotals',token:tH});const t79=r.totals['7-9'];
-assert(r.success&&t79[0].label==='أ-D'&&t79[0].score===600&&t79[0].max===600,'grades 7-9: D (100 in its only published activity) = 100 x 6 = 600 of 600');
+{const d=t79.find(x=>x.label==='أ-D');assert(r.success&&d.pts.join()==='50,100'&&d.score===450&&d.max===600,'grades 7-9: D = average of its two activities (100 and 50) x 6 = 450 of 600');}
 assert(r.totals['10-11'][0].score===500,'grades 10-11: weight 5 (up to 500)');
 fd=post({action:'feed',key:props.FEED_KEY});
-assert(fd.activities.latest.length===2&&fd.activities.latest.some(x=>x.activity==='دوري الفتية'&&x.grp==='أ'&&x.rows[0].team==='D')&&fd.activities.totals['7-9'].rows.length===12,'the big screen gets the published results and the totals');
+assert(fd.activities.latest.length>=2&&fd.activities.latest.some(x=>x.activity==='دوري الفتية'&&x.grp==='أ'&&x.rows[0].team==='D')&&fd.activities.totals['7-9'].rows.length===12,'the big screen gets the published results and the totals');
 assert(!JSON.stringify(fd.activities).match(/sport1|acthead|مشرف/),'no staff names on the public screen');
-assert(fd.activities.totals['7-9'].w===6&&fd.activities.totals['7-9'].rows[0].pts.length===1&&fd.activities.totals['7-9'].rows[0].acts[0]==='دوري الفتية','the screen gets each team points per published activity (for the line, rank and heat scenes)');
+assert(fd.activities.totals['7-9'].w===6&&fd.activities.totals['7-9'].rows.some(x=>x.pts.length===2&&x.acts.indexOf('دوري الفتية')!==-1),'the screen gets each team points per published activity (for the line, rank and heat scenes)');
 {const oldK=props.FEED_KEY,k=post({action:'feedKeyCreate',token:tA});assert(k.success&&k.key.length>=60&&k.key!==oldK,'the admin makes a new display code from the app');assert(post({action:'feed',key:k.key}).success,'the new code opens the feed');assert(!post({action:'feed',key:oldK}).success,'the old code stops at once');assert(!post({action:'feedKeyCreate',token:tSp}).success,'only the admin can make the code');assert(!JSON.stringify(post({action:'listAudit',token:tA})||{}).includes(k.key),'the code is never written to the log');}
 }
 // ---- lock-screen alerts: doctor -> secretariat, approved exit -> gate

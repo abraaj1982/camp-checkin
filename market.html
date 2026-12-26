@@ -36,7 +36,7 @@ body.show .hdr,body.show .hero{display:none}body.show .wrap{max-width:none}body.
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
     <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
-  <section class="hero compact"><div class="ic" aria-hidden="true">🏕️</div><div><h1>سوق المخيم</h1><p>نقاط الأنشطة المنشورة تصير عملات، والفريق يشتري بها لخيمته</p></div></section>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🏕️</div><div><h1>سوق المخيم</h1><p>نقاط الأنشطة تصير عملات، والفريق يشتري بها لخيمته</p></div></section>
   <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
 </div>
 <script>
@@ -85,8 +85,8 @@ async function load() {
   render();
 }
 // The same row of tabs as activities.html (two pages, one menu).
-const HEAD = new URLSearchParams(location.search).get('m') === 'head', ACT = 'activities.html' + (HEAD ? '?m=head' : '');
-const tabs = () => !can('actenter') && !can('actpublish') ? '' : `<div class="tabs"><button data-go="${ACT}">${HEAD ? '📨 المراجعة' : '🏅 الأنشطة'}</button>${HEAD ? '' : `<button data-go="${ACT}#extra">⭐ إضافية</button>`}<button data-go="${ACT}#totals">🏆 الترتيب</button><button class="on">🏕️ السوق</button></div>`;
+const ACT = 'activities.html';
+const tabs = () => !can('actenter') && !can('actpublish') ? '' : `<div class="tabs"><button data-go="${ACT}">🏅 الأنشطة</button><button data-go="${ACT}#extra">⭐ إضافية</button><button data-go="${ACT}#totals">🏆 الترتيب</button><button class="on">🏕️ السوق</button></div>`;
 const itemOf = k => S.items.find(i => i.key === k);
 const teamOf = k => { let f = null; S.groups.forEach((g, gi) => g.teams.forEach((t, ti) => { if (t.key === k) f = Object.assign({ color: t.cap ? t.cap[1] : COLORS[ti % 8], group: gi }, t); })); return f; };
 const rankOf = (g, t) => (t.points || t.score ? 1 + g.teams.filter(o => o.score > t.score).length : 0); // the same order as the ranking tab

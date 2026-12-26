@@ -1,6 +1,6 @@
 // Activities in a real browser against the REAL server code (local emulator, fake data, nothing reaches Google):
-// a sports supervisor enters matches, rounds; a cultural supervisor enters numbers; the head returns, then publishes;
-// the big screen shows only what was published. Screenshots go to tests/load/results/.
+// a sports supervisor enters matches, rounds; a cultural supervisor enters numbers; there is no approval step:
+// what is saved shows on the big screen. Screenshots go to tests/load/results/.
 const { startServers } = require('./lib/servers');
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -12,7 +12,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   srv.s.book.Settings.rows.push(['ActTeams', JSON.stringify({ '7-9': { 'أ': ['A','B','C','D','E','F'], 'ب': ['A','B','C','D','E','F'] }, '10-11': { 'أ': ['A','B','C','D','E','F','G','H'] } })]);
   const P = srv.s.post, T = srv.s.tokens.admin;
   const mk = (u, perms, com) => P({ action: 'createUser', token: T, username: u, password: 'load-test-1', fullName: 'مستخدم ' + u, role: 'supervisor', permissions: perms, committees: com });
-  mk('sport', ['actenter'], ['C08']); mk('cult', ['actenter'], ['C07']); mk('head', ['actpublish'], []);
+  mk('sport', ['actenter'], ['C08']); mk('cult', ['actenter'], ['C07']); 
   const tok = u => P({ action: 'login', username: u, password: 'load-test-1' }).token;
   const b = await chromium.launch();
   async function as(u, perms, q) {
@@ -44,8 +44,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   await play('E-F'.replace('E-F', 'A-B'), 'B'); await idle(sp); await sp.waitForTimeout(400);
   await sp.locator('[data-void]').first().click(); await idle(sp); await sp.waitForTimeout(800);
   ok(srv.s.book.ActEntries.rows.filter(r => r[7] === 'void').length === 1, 'the wrong result was undone (kept as void)');
-  await sp.click('[data-dec="submit"]'); await sp.waitForTimeout(800);
-  ok(/بانتظار الاعتماد/.test(await sp.locator('.pl').first().innerText()), 'sent to the head');
+  ok(await sp.locator('[data-dec]').count() === 0 && /يظهر في شاشة العرض مباشرة/.test(await sp.locator('#app').innerText()), 'no approval buttons: it shows at once');
   // places: whisper
   await sp.click('[data-back]'); await sp.waitForTimeout(500); await sp.click('[data-open="whisper|7-9|أ"]'); await sp.waitForSelector('[data-ord]');
   for (const o of [['B', 'A', 'C'], ['E', 'B', 'D']]) { for (const t of o) await sp.click(`[data-ord="${t}"]`); await sp.click('[data-savep]'); }
@@ -63,28 +62,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   for (const [t, v] of [['A', '12'], ['B', '18'], ['C', '18'], ['D', '9']]) await cu.fill(`[data-val="${t}"]`, v);
   await cu.click('[data-saven]'); await cu.waitForTimeout(300);
   await cu.screenshot({ path: OUT + '/act_4_numbers.png', fullPage: true }); await idle(cu);
-  await cu.click('[data-dec="submit"]'); await cu.waitForTimeout(800);
 
-  // 3) head: sees what waits, returns one, publishes
-  const hd = await as('head', ['actpublish'], '?m=head');
-  ok(/2 نتائج بانتظار/.test(await hd.locator('.banner').first().innerText()), 'the head sees 2 waiting');
-  await hd.screenshot({ path: OUT + '/act_5_head_home.png', fullPage: true });
-  await hd.click('[data-open="league|7-9|أ"]'); await hd.waitForSelector('[data-dec="publish"]');
-  await hd.waitForSelector('#pvw .sb'); await hd.waitForTimeout(2500); ok(await hd.locator('#pvw .rb').count() === 6, 'the head sees the big-screen preview of this result');
-  await hd.screenshot({ path: OUT + '/act_5b_head_preview.png', fullPage: true });
-  await hd.click('[data-pv="race"]'); await hd.waitForTimeout(400); ok(await hd.locator('#pvw .sb').count() === 1, 'the preview switches to the ranking');
-  await hd.fill('#retNote', 'راجع مباراة C ضد F'); await hd.click('[data-dec="return"]'); await hd.waitForTimeout(800);
-  ok(/أُعيدت/.test(await hd.locator('.pl').first().innerText()), 'returned with a reason');
-  await hd.click('[data-dec="publish"]'); await hd.waitForTimeout(900);
-  ok(/منشورة/.test(await hd.locator('.pl').first().innerText()), 'published');
-  await hd.screenshot({ path: OUT + '/act_6_head_published.png', fullPage: true });
-  await hd.click('[data-back]'); await hd.waitForTimeout(400); await hd.click('[data-open="bridge|10-11|أ"]'); await hd.waitForSelector('[data-dec="publish"]'); await hd.click('[data-dec="publish"]'); await hd.waitForTimeout(800);
-  await hd.click('[data-back]'); await hd.waitForTimeout(500); await hd.click('[data-tab="totals"]'); await hd.waitForTimeout(900);
-  ok(/600/.test(await hd.locator('.tot').first().innerText()), 'totals: the league winner 100 x 6 = 600');
-  await hd.screenshot({ path: OUT + '/act_7_totals.png', fullPage: true });
-  // the supervisor can no longer change a published group
-  await sp.click('[data-back]'); await sp.waitForTimeout(400); await sp.click('[data-open="league|7-9|أ"]'); await sp.waitForTimeout(900);
-  ok(await sp.locator('[data-fx]').count() === 0 && /منشورة/.test(await sp.locator('.banner').first().innerText()), 'published: locked for the supervisor');
+  // 3) the ranking and the home screen
+  await cu.click('[data-back]'); await cu.waitForTimeout(600);
+  ok(/في الشاشة/.test(await cu.locator('.gchip .pl.published').first().innerText()), 'entered groups are marked as on the screen');
+  await cu.click('[data-tab="totals"]'); await cu.waitForTimeout(900);
+  ok(/من 600/.test(await cu.locator('#app').innerText()) && await cu.locator('.tot').count() > 0, 'the ranking shows the totals out of 600');
+  await cu.screenshot({ path: OUT + '/act_7_totals.png', fullPage: true });
 
   // 4) the big screen
   const c = await b.newContext({ viewport: { width: 1280, height: 720 } });

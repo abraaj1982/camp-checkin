@@ -14,7 +14,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
 <script src="outbox.js"></script>
-<script src="sbscenes.js"></script>
 <script src="calls.js" defer></script>
 <style>
 .act{display:flex;align-items:center;gap:12px}.aic{width:48px;height:48px;border-radius:15px;background:#372A25;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
@@ -39,7 +38,6 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}table.st td,table.st
 .erow.pend{opacity:.65}
 .sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 6px}
 .tot{display:grid;grid-template-columns:42px 1fr 70px;gap:8px;align-items:center;padding:6px 0}.tot .bar{height:12px;border-radius:9px;background:var(--soft);overflow:hidden}.tot .bar i{display:block;height:100%;background:#EBBA4E}
-.pvw{position:relative;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line,#0003);background:#2b201c}.pvw{aspect-ratio:1600/740;background:#372A25}.pvw .sbw{position:absolute;inset:0}.pvb{display:flex;gap:8px;margin-top:10px}.pvb .btn{flex:1}
 </style>
 </head>
 <body>
@@ -48,7 +46,7 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}table.st td,table.st
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
     <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
-  <section class="hero compact"><div class="ic" aria-hidden="true">🏅</div><div><h1 id="hT">مشرف الأنشطة</h1><p id="hS">إدخال نتائج الأنشطة وإرسالها لرئيس الأنشطة</p></div></section>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🏅</div><div><h1 id="hT">مشرف الأنشطة</h1><p id="hS">إدخال نتائج الأنشطة، وتظهر في شاشة العرض مباشرة</p></div></section>
   <div id="mkCalls" data-role="notify"></div>
   <main id="app"></main>
 </div>
@@ -64,9 +62,8 @@ const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_
 const me = () => { try { return sessionStorage.getItem('mukhayyam_fullName') || ''; } catch (e) { return ''; } };
 if (!token) location.href = 'login.html'; else if (!can('actenter') && !can('actpublish')) location.href = 'hub.html';
 
-const ST_NAME = { draft: 'لم تُرسل', submitted: 'بانتظار الاعتماد', returned: 'أُعيدت للتعديل', published: 'منشورة ✓' };
 const TYPE_HINT = { match: 'اضغط على الفريق الفائز', places: 'اضغط على الفرق بترتيب وصولها', number: 'اكتب رقم كل فريق' };
-const st = { theme: pref.get('theme', 'light'), cfg: null, tab: 'enter', cur: null, data: null, msg: null, m: { a: '', b: '', w: '', ga: 0, gb: 0 }, order: [], vals: {}, bo: { team: '', sign: 1, n: '', why: '' }, retNote: '', totals: null };
+const st = { theme: pref.get('theme', 'light'), cfg: null, tab: 'enter', cur: null, data: null, msg: null, m: { a: '', b: '', w: '', ga: 0, gb: 0 }, order: [], vals: {}, bo: { team: '', sign: 1, n: '', why: '' }, totals: null };
 const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
 const tcls = t => 't' + (/^[A-H]$/.test(t) ? t : 'X');
 // A team wears the colour of its caps; dark ink on the light colours.
@@ -83,8 +80,7 @@ async function api(payload) {
   if (r && r.code && AUTH_ERR.test(r.code)) { say('bad', 'انتهت الجلسة. سجّل الدخول مرة أخرى.'); render(); setTimeout(() => { sessionStorage.clear(); location.href = 'login.html'; }, 1500); throw new Error('auth'); }
   return r;
 }
-const HEAD = new URLSearchParams(location.search).get('m') === 'head'; // two screens: supervisor enters, the head reviews and publishes
-async function loadCfg() { try { const r = await api({ action: 'actConfig' }); if (r.success) { st.cfg = r; st.cfg.canPublish = !!(r.canPublish && HEAD); if (HEAD && !r.canPublish) say('bad', 'ليست لديك صلاحية رئيس الأنشطة'); } else say('bad', r.error || 'تعذّر التحميل'); } catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); } }
+async function loadCfg() { try { const r = await api({ action: 'actConfig' }); if (r.success) { st.cfg = r; } else say('bad', r.error || 'تعذّر التحميل'); } catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); } }
 async function loadState() {
   if (!st.cur) return; const c = st.cur;
   try { const r = await api({ action: 'actState', activity: c.act.id, cat: c.cat, grp: c.grp }); if (r.success && st.cur === c) { st.data = r; } } catch (e) {}
@@ -118,17 +114,14 @@ const medal = p => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p ? 
 
 /* ---------- views ---------- */
 function homeView(extra) {
-  const all = HEAD ? st.cfg.activities.map(a => Object.assign({}, a, { groups: a.groups.filter(g => g.status !== 'draft') })).filter(a => a.groups.length) : st.cfg.activities, acts = HEAD ? all : all.filter(a => !!a.bonus === !!extra), l = acts.length;
-  if (HEAD && !l) return `<div class="card muted">لا توجد نتائج مُرسلة للمراجعة بعد.</div>`;
-  if (!l) return `<div class="card muted">${extra ? 'لا توجد نقاط إضافية لحسابك.' : 'لا توجد أنشطة لحسابك. جرّب «إضافية».'}</div>`;
-  const pending = acts.reduce((n, a) => n + a.groups.filter(g => g.status === 'submitted').length, 0);
-  return (st.cfg.canPublish && pending ? `<div class="banner warn">🏅 ${pending} ${pending === 1 ? 'نتيجة بانتظار' : 'نتائج بانتظار'} اعتمادك</div>` : '') + acts.map(a => `<section class="card">
-    <div class="act"><div class="aic">${a.icon}</div><div><b>${esc(a.name)}</b>${a.tentative ? ' <span class="pl draft">مبدئي</span>' : ''}<div class="muted" style="font-size:12.5px">${a.sum ? 'أي نقاط أخرى أو خصم، مع السبب' : a.tent ? 'من اللجنة الكشفية، تُحسب مباشرة' : a.bonus ? 'نقاط إضافية تُجمع كما هي (حتى 100)' : (a.day ? a.day + ' · ' : '') + TYPE_HINT[a.type]}</div></div></div>
-    <div class="gchips">${a.groups.map(g => `<button class="gchip" data-open="${esc(a.id)}|${esc(g.cat)}|${esc(g.grp)}"><b>${esc(st.cfg.cats[g.cat])} · المجموعة ${esc(g.grp)}</b><span class="pl ${g.status}">${ST_NAME[g.status]}</span> <span class="muted">${g.entries ? g.entries + ' نتيجة' : ''}</span></button>`).join('')}</div></section>`).join('');
+  const acts = st.cfg.activities.filter(a => !a.tent && !!a.bonus === !!extra); // tents have their own page (the scouts)
+  if (!acts.length) return `<div class="card muted">${extra ? 'لا توجد نقاط إضافية لحسابك.' : 'لا توجد أنشطة لحسابك. جرّب «إضافية».'}</div>`;
+  return acts.map(a => `<section class="card">
+    <div class="act"><div class="aic">${a.icon}</div><div><b>${esc(a.name)}</b>${a.tentative ? ' <span class="pl draft">مبدئي</span>' : ''}<div class="muted" style="font-size:12.5px">${a.sum ? 'أي نقاط أخرى أو خصم، مع السبب' : a.bonus ? 'نقاط إضافية تُجمع كما هي (حتى 100)' : (a.day ? a.day + ' · ' : '') + TYPE_HINT[a.type]}</div></div></div>
+    <div class="gchips">${a.groups.map(g => `<button class="gchip" data-open="${esc(a.id)}|${esc(g.cat)}|${esc(g.grp)}"><b>${esc(st.cfg.cats[g.cat])} · المجموعة ${esc(g.grp)}</b><span class="pl ${g.entries ? 'published' : 'draft'}">${g.entries ? 'في الشاشة ✓' : 'لم تُدخل'}</span> <span class="muted">${g.entries ? g.entries + ' نتيجة' : ''}</span></button>`).join('')}</div></section>`).join('');
 }
 function entryForm() {
-  const c = st.cur, a = c.act, teams = teamsOf(c.cat, c.grp), locked = st.data && st.data.status === 'published' && !st.cfg.canPublish;
-  if (locked) return `<div class="banner ok">✓ النتائج منشورة. أي تعديل يفتحه رئيس اللجنة.</div>`;
+  const c = st.cur, a = c.act, teams = teamsOf(c.cat, c.grp);
   if (a.type === 'match') {
     const m = st.m, ents = liveEntries(), played = (x, y) => ents.some(e => (e.data.a === x && e.data.b === y) || (e.data.a === y && e.data.b === x));
     const rounds = String(a.fixtures || '').split('|').filter(Boolean).map(r => r.split(',').map(p => p.split('-')));
@@ -163,59 +156,32 @@ function tableView() {
   const head = a.type === 'match' ? '<th>لعب</th><th>فاز</th><th>أهداف</th><th>نقاط</th>' : a.type === 'places' ? '<th>جولات</th><th>نقاط الجولات</th>' : '<th>' + esc(a.unit || 'النتيجة') + '</th>';
   const cells = r => a.type === 'match' ? `<td>${r.played}</td><td>${r.won}</td><td>${r.gf}-${r.ga}</td><td><b>${r.pts}</b></td>` : a.type === 'places' ? `<td>${r.rounds}</td><td><b>${r.pts}</b></td>` : `<td><b>${r.value === null ? '—' : esc(r.value)}</b></td>`;
   return `<section class="card"><h2 class="h2" style="margin-bottom:6px">الترتيب الآن</h2><table class="st"><tr><th>المركز</th><th>الفريق</th>${head}${a.bonus ? '' : '<th>نقاط المركز</th>'}</tr>${rows.map(r => `<tr><td>${medal(r.place)}</td><td style="white-space:nowrap">${sw(teamCap(st.cur.cat, r.team))}<b>${esc(r.team)}</b>${teamCap(st.cur.cat, r.team) ? ' ' + esc(teamCap(st.cur.cat, r.team)[2]) : ''}</td>${cells(r)}${a.bonus ? '' : `<td>${r.place ? r.points : '—'}</td>`}</tr>`).join('')}</table>
-    <div class="muted" style="font-size:12px;margin-top:6px">${a.tent ? 'تُحسب في مجموع الفريق مباشرة' : a.bonus ? 'تدخل في مجموع الفريق بعد أن ينشرها رئيس الأنشطة' : `نقاط المراكز: ${st.cfg.placePts.slice(0, 8).join(' / ')} · تُحسب تلقائيًا`}</div></section>`;
+    <div class="muted" style="font-size:12px;margin-top:6px">${a.tent ? 'تُحسب في مجموع الفريق مباشرة' : a.bonus ? 'تدخل في مجموع الفريق مباشرة' : `نقاط المراكز: ${st.cfg.placePts.slice(0, 8).join(' / ')} · تُحسب تلقائيًا`}</div></section>`;
 }
 function entriesView() {
   const c = st.cur, a = c.act, ents = liveEntries(); if (!ents.length) return '';
   const txt = e => a.type === 'match' ? `${esc(e.data.a)} ضد ${esc(e.data.b)} · الفائز <b>${esc(e.data.winner)}</b>${(e.data.ga || e.data.gb) ? ' (' + e.data.ga + '-' + e.data.gb + ')' : ''}` : a.type === 'places' ? (e.data.order || []).map((t, i) => (i + 1) + '. <b>' + esc(t) + '</b>').join(' · ') : `<b>${esc(e.data.team)}</b>: <span dir="ltr">${esc(e.data.value)}</span> ${esc(a.unit || '')}${e.data.scores && a.crit ? '<div class="muted" style="font-size:12px">' + e.data.scores.map((n, i) => esc(a.crit[i]) + ' ' + n).join(' · ') + '</div>' : ''}${e.data.note ? ' · ' + esc(e.data.note) : ''}`;
-  const locked = st.data && st.data.status === 'published' && !st.cfg.canPublish;
-  return `<section class="card"><h2 class="h2" style="margin-bottom:4px">ما أُدخل (${ents.length})</h2>${ents.map(e => `<div class="erow ${e.pending ? 'pend' : ''}"><span>${txt(e)}</span><span class="muted" style="font-size:12px">${e.pending ? '⏳' : hm(e.time)}${e.by && e.by !== me() ? ' · ' + esc(e.by) : ''}</span>${locked ? '' : `<button class="x" title="إلغاء" data-void="${esc(e.id || '')}|${esc(e.clientId || '')}">✕</button>`}</div>`).join('')}</section>`;
+  return `<section class="card"><h2 class="h2" style="margin-bottom:4px">ما أُدخل (${ents.length})</h2>${ents.map(e => `<div class="erow ${e.pending ? 'pend' : ''}"><span>${txt(e)}</span><span class="muted" style="font-size:12px">${e.pending ? '⏳' : hm(e.time)}${e.by && e.by !== me() ? ' · ' + esc(e.by) : ''}</span><button class="x" title="إلغاء" data-void="${esc(e.id || '')}|${esc(e.clientId || '')}">✕</button></div>`).join('')}</section>`;
 }
-function decisionView() {
-  const c = st.cur, s = (st.data && st.data.status) || 'draft', n = liveEntries().length;
-  if (c.act.tent) return `<section class="card"><b>⛺ من اللجنة الكشفية</b><div class="muted" style="margin-top:4px">تُحسب في مجموع الفريق مباشرة. لتصحيح درجة: اكتب الرقم الجديد للفريق واحفظ، فيحل محل القديم.</div></section>`;
-  let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>الحالة</b><span class="pl ${s}">${ST_NAME[s]}</span></div>`;
-  if (st.data && st.data.note && s === 'returned') h += `<div class="banner warn" style="margin:8px 0 0">↩ ${esc(st.data.note)}</div>`;
-  if (st.cfg.canPublish) {
-    h += s === 'published' ? `<div class="two" style="margin-top:10px"><button class="btn alt" data-dec="reopen">فتح للتعديل</button><button class="btn" data-dec="publish" data-again="1">إعادة النشر</button></div>`
-      : `<button class="btn go full" style="margin-top:10px" data-dec="publish" ${n ? '' : 'disabled'}>✓ اعتماد ونشر على الشاشة</button>
-         <input id="retNote" type="text" maxlength="200" value="${esc(st.retNote)}" placeholder="سبب الإعادة للمشرف (عند الحاجة)" style="margin-top:10px"><button class="btn alt full" style="margin-top:6px" data-dec="return" ${st.retNote.trim().length < 2 ? 'disabled' : ''}>↩ إعادة للمشرف</button>`;
-  } else if (s !== 'published') h += `<button class="btn full" style="margin-top:10px" data-dec="submit" ${n && s !== 'submitted' ? '' : 'disabled'}>📨 ${s === 'submitted' ? 'أُرسلت لرئيس اللجنة' : 'إرسال النتائج لرئيس اللجنة'}</button>`;
-  return `<section class="card">${h}</section>`;
-}
-function previewView() {
-  const c = st.cur, a = c.act, tt = st.totals; if (!tt) return `<section class="card muted">جارٍ تجهيز المعاينة…</section>`;
-  const rows = tt.totals[c.cat] || [], name = st.cfg.cats[c.cat];
-  const g = { activity: a.name, cat: name, grp: '', rows: standings(a, teamsOf(c.cat, c.grp), liveEntries()).filter(r => r.place).slice(0, 8).map(r => ({ team: r.team, cap: teamCap(c.cat, r.team), place: r.place, points: r.points })) };
-  const T = { name, max: rows[0] ? rows[0].max : 100 * (tt.weights[c.cat] || 1), w: tt.weights[c.cat] || 1, rows };
-  const kind = st.pv === 'race' ? 'race' : 'last';
-  const inner = kind === 'race' && !rows.length ? '<div class="empty">لا توجد نتائج منشورة بعد</div>' : SB.one(kind, T, g, 'pv-' + c.cat);
-  return `<section class="card"><h2 class="h2" style="margin-bottom:2px">👁 هكذا ستظهر في شاشة العرض بعد النشر</h2><div class="muted" style="font-size:12.5px;margin-bottom:10px">معاينة حيّة — لا تُنشر حتى تضغط «اعتماد ونشر»</div>
-    <div class="pvw" id="pvw"><div class="sbw" id="pvs">${SB.bare(inner, 'dark')}</div></div>
-    <div class="pvb"><button class="btn ${kind === 'last' ? '' : 'alt'}" data-pv="last">النتيجة</button><button class="btn ${kind === 'race' ? '' : 'alt'}" data-pv="race">الترتيب الحالي</button></div></section>`;
-}
-function fitPreview() { const s = $('pvs'); if (!s) return; SB.fit(s); SB.play(s); }
 function groupView() {
   const c = st.cur;
   return `<button class="chip" data-back="1">→ رجوع</button>
     <section class="card"><div class="act"><div class="aic">${c.act.icon}</div><div><b>${esc(c.act.name)}</b><div class="muted">${esc(st.cfg.cats[c.cat])} · المجموعة ${esc(c.grp)}</div></div></div>
-    ${st.data && (!HEAD || st.cur.act.tent) ? `<div style="margin-top:10px">${entryForm()}</div>` : st.data ? '' : '<div class="muted" style="margin-top:10px">...</div>'}</section>
-    ${st.data ? tableView() + (HEAD && !st.cur.act.tent ? previewView() : '') + decisionView() + entriesView() : ''}`;
+    ${st.data ? `<div class="muted" style="margin-top:8px;font-size:12.5px">📺 ما تحفظه يظهر في شاشة العرض مباشرة</div><div style="margin-top:10px">${entryForm()}</div>` : '<div class="muted" style="margin-top:10px">...</div>'}</section>
+    ${st.data ? tableView() + entriesView() : ''}`;
 }
 function totalsView() {
   if (!st.totals) return `<div class="card muted">...</div>`;
   return Object.keys(st.totals.totals).map(cat => { const rows = st.totals.totals[cat], mx = Math.max(1, ...rows.map(r => Math.max(r.max, r.score)));
-    return `<section class="card"><h2 class="h2">${esc(st.cfg.cats[cat])}</h2><div class="muted" style="font-size:12.5px;margin-bottom:6px">متوسط نقاط المراكز في الأنشطة المنشورة × ${st.totals.weights[cat]} (من ${100 * st.totals.weights[cat]}) + النقاط الإضافية المنشورة</div>
+    return `<section class="card"><h2 class="h2">${esc(st.cfg.cats[cat])}</h2><div class="muted" style="font-size:12.5px;margin-bottom:6px">متوسط نقاط المراكز في الأنشطة المُدخلة × ${st.totals.weights[cat]} (من ${100 * st.totals.weights[cat]}) + النقاط الإضافية</div>
       ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done || r.bonus ? i + 1 : 0)}</b><div>${sw(r.cap)}<b>${r.cap ? esc(r.cap[2]) + ' (' + esc(r.label) + ')' : esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.done} نشاط · متوسط ${r.avg}${r.bonus ? ' · إضافية <span dir="ltr">' + (r.bonus > 0 ? '+' : '') + r.bonus + '</span>' : ''}</span><div class="bar"><i style="width:${Math.max(0, Math.round(r.score / mx * 100))}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
 }
 function render() {
-  if (HEAD) { $('hT').textContent = 'رئيس الأنشطة'; $('hS').textContent = 'مراجعة النتائج المُرسلة واعتمادها ونشرها على شاشة العرض'; document.title = 'رئيس الأنشطة — MUKHAYYAM'; }
   document.documentElement.dataset.theme = st.theme; $('themeBtn').textContent = st.theme === 'light' ? '🌙 داكن' : '☀️ فاتح';
   const ae = document.activeElement, keep = ae && ae.id ? { id: ae.id, pos: ae.selectionStart } : null;
-  const tabs = `<div class="tabs"><button class="${st.tab === 'enter' ? 'on' : ''}" data-tab="enter">${HEAD ? '📨 المراجعة' : '🏅 الأنشطة'}</button>${HEAD ? '' : `<button class="${st.tab === 'extra' ? 'on' : ''}" data-tab="extra">⭐ إضافية</button>`}<button class="${st.tab === 'totals' ? 'on' : ''}" data-tab="totals">🏆 الترتيب</button><button data-go="market.html${HEAD ? '?m=head' : ''}">🏕️ السوق</button></div>`;
+  const tabs = `<div class="tabs"><button class="${st.tab === 'enter' ? 'on' : ''}" data-tab="enter">🏅 الأنشطة</button><button class="${st.tab === 'extra' ? 'on' : ''}" data-tab="extra">⭐ إضافية</button><button class="${st.tab === 'totals' ? 'on' : ''}" data-tab="totals">🏆 الترتيب</button><button data-go="market.html">🏕️ السوق</button></div>`;
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${!st.cfg ? '<div class="card muted">...</div>' : st.cur ? groupView() : tabs + (st.tab === 'totals' ? totalsView() : homeView(st.tab === 'extra'))}`;
   if (keep && $(keep.id) && ['INPUT', 'TEXTAREA'].indexOf($(keep.id).tagName) !== -1) { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
-  if (HEAD && st.cur && st.data) { if (!st.totals && !st.totalsAsk) { st.totalsAsk = 1; api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); } fitPreview(); }
   if (window.mkShowBuild) window.mkShowBuild();
 }
 
@@ -232,27 +198,16 @@ function saveBonus() { const o = st.bo, n = Math.round(+String(o.n).replace(/[٠
 function voidEntry(v) { const p = v.split('|'), id = p[0], cref = p[1];
   if (!confirm('إلغاء هذه النتيجة؟')) return;
   MKOutbox.add({ action: 'actVoid', id: id, cref: cref }, 'إلغاء نتيجة'); if (st.data && st.data.entries) st.data.entries = st.data.entries.filter(e => !((id && e.id === id) || (cref && e.clientId === cref))); say('ok', 'أُلغيت.'); render(); }
-async function decide(step, again) {
-  const c = st.cur; if (step === 'publish' && !confirm('اعتماد النتائج ونشرها على الشاشة؟')) return;
-  if (MKOutbox.pending().length) { say('warn', '⏳ انتظر حتى تُرسل النتائج (ثوانٍ) ثم أعد المحاولة.'); return render(); }
-  say('ok', '⏳ ...'); render();
-  try { const r = await api({ action: 'actDecide', activity: c.act.id, cat: c.cat, grp: c.grp, step: step, note: step === 'return' ? st.retNote : '', again: !!again });
-    if (r.success) { say('ok', { submit: '📨 أُرسلت لرئيس اللجنة', publish: '✓ نُشرت على الشاشة', 'return': '↩ أُعيدت للمشرف', reopen: 'فُتحت للتعديل' }[step]); st.retNote = ''; } else say('bad', r.error || 'تعذّر'); }
-  catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); }
-  await loadState(); loadCfg(); render();
-}
-function openGroup(k) { const p = k.split('|'), a = actOf(p[0]); if (!a) return; st.cur = { act: a, cat: p[1], grp: p[2] }; st.data = null; st.totals = null; st.totalsAsk = 0; st.pv = 'last'; st.m = { a: '', b: '', w: '', ga: 0, gb: 0 }; st.order = []; st.vals = {}; st.bo = { team: '', sign: 1, n: '', why: '' }; st.msg = null; render(); window.scrollTo({ top: 0 }); loadState().then(render); }
+function openGroup(k) { const p = k.split('|'), a = actOf(p[0]); if (!a) return; st.cur = { act: a, cat: p[1], grp: p[2] }; st.data = null; st.m = { a: '', b: '', w: '', ga: 0, gb: 0 }; st.order = []; st.vals = {}; st.bo = { team: '', sign: 1, n: '', why: '' }; st.msg = null; render(); window.scrollTo({ top: 0 }); loadState().then(render); }
 
 document.addEventListener('input', e => { const t = e.target;
   if (t.dataset && t.dataset.val !== undefined) { st.vals[t.dataset.val] = t.value; const b = document.querySelector('[data-saven]'); if (b) { const n = Object.keys(st.vals).filter(k => st.vals[k] !== '').length; b.disabled = !n; } t.classList.add('chg'); }
-  else if (t.id === 'boN') st.bo.n = t.value; else if (t.id === 'boW') st.bo.why = t.value;
-  else if (t.id === 'retNote') { st.retNote = t.value; const b = document.querySelector('[data-dec="return"]'); if (b) b.disabled = st.retNote.trim().length < 2; } });
+  else if (t.id === 'boN') st.bo.n = t.value; else if (t.id === 'boW') st.bo.why = t.value; });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.val !== undefined) { const ins = [...document.querySelectorAll('[data-val]')], i = ins.indexOf(e.target); if (ins[i + 1]) ins[i + 1].focus(); else saveNumbers(); } });
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.go) { location.href = d.go; return; }
   if (d.tab) { st.tab = d.tab; st.msg = null; render(); if (d.tab === 'totals') api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); }
-  else if (d.pv) { st.pv = d.pv; render(); }
   else if (d.open) openGroup(d.open);
   else if (d.back) { st.cur = null; st.data = null; st.msg = null; render(); loadCfg().then(render); }
   else if (d.fx) { const p = d.fx.split('-'); st.m = { a: p[0], b: p[1], w: '', ga: 0, gb: 0, round: d.round }; render(); }
@@ -264,7 +219,6 @@ document.addEventListener('click', e => {
   else if (d.ord) { const i = st.order.indexOf(d.ord); if (i !== -1) st.order.splice(i, 1); else st.order.push(d.ord); render(); }
   else if (d.savep) savePlaces(); else if (d.saven) saveNumbers();
   else if (d.void) voidEntry(d.void);
-  else if (d.dec) decide(d.dec, d.again);
 });
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
 MKOutbox.init({ name: 'activities', api: api, alreadyDone: { actVoid: ['ALREADY_VOID'] },

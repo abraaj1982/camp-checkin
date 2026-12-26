@@ -98,7 +98,6 @@ const ACTIONS_ = {
   actState: function(d) { return handleActState_(d); },
   actAdd: function(d) { return handleActAdd_(d); },
   actVoid: function(d) { return handleActVoid_(d); },
-  actDecide: function(d) { return handleActDecide_(d); },
   actTotals: function(d) { return handleActTotals_(d); },
   tentState: function(d) { return handleTentState_(d); },
   tentSave: function(d) { return handleTentSave_(d); },
