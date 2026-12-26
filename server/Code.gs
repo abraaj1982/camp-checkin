@@ -405,7 +405,7 @@ function scanStates_() {
     else if (act === 'counter_undo') delete ctr[id], delete exc[id];
     else if (act === 'excused') exc[id] = { at: when, reason: iM === -1 ? '' : String(data[r][iM]) }; // asked to step away after reception, before boarding
     else if (act === 'excused_back') delete exc[id];
-    else if (act === 'tempout') outs[id] = { at: when, by: String(data[r][iU]) };
+    else if (act === 'tempout') outs[id] = { at: when, by: String(data[r][iU]), reason: iM === -1 ? '' : String(data[r][iM]) };
     else if (act === 'tempback') delete outs[id];
     else if (act === 'busmove') moved[id] = String(data[r][iN] || ''); // the last change of bus, shown on his card
   }
@@ -447,6 +447,7 @@ function busCounts_(bus, students, states) {
 function counterView_(sc, id) {
   const c = sc.counter && sc.counter[id]; const e = sc.exc && sc.exc[id];
   return c ? { phone: c.phone, at: fmtTime_(c.at), ts: c.at.getTime(), excused: e ? { reason: e.reason, at: fmtTime_(e.at), ts: e.at.getTime() } : null } : null; }
+function outExtra_(o, sc, id) { const x = sc.out && sc.out[id]; if (x) { o.outWhy = x.reason; o.outTs = x.at.getTime(); } }
 function outView_(sc, id) { const o = sc.out && sc.out[id]; return o ? fmtTime_(o.at) : ''; }
 // Boarding the bus TO the camp (an arrival stage, not a trip) needs the reception step first. No Stages tab = the old behaviour (not needed).
 function needsCounter_(stage) { return !!(stage && stage.dir === 'in' && !stage.tripOnly) && counterInUse_(); }
@@ -486,7 +487,7 @@ function buildRoster_(user, data) {
     if (data.mode === 'counter' && hasPerm_(user, 'counter')) {
       const sc0 = scanStates_(), states0 = sc0.states;
       const pids0 = photoIds_();
-      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.moved = sc0.moved[s.id] || ''; o.out = outView_(sc0, s.id); o.hasPhoto = !!pids0[s.id]; return o; });
+      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.moved = sc0.moved[s.id] || ''; o.out = outView_(sc0, s.id); outExtra_(o, sc0, s.id); o.hasPhoto = !!pids0[s.id]; return o; });
       return { success: true, desk: true, students: list0, total: list0.length, boarded: list0.filter(function(x) { return x.state === 'boarded'; }).length, buses: busList(), counterOn: counterInUse_(), photoEpoch: photoEpoch_() };
     }
     if (bus && !students.some(function(s) { return s.bus === bus; })) return { success: true, busMissing: true, bus: bus, students: [], total: 0, boarded: 0, counterOn: counterInUse_() }; // his bus is not in the student sheet: say so instead of an empty list
@@ -499,7 +500,7 @@ function buildRoster_(user, data) {
     const stages = readStages_(), nowMs = Date.now(), open = stages ? openStages_(stages, nowMs) : [];
     const pids = photoIds_();
     const list = students.filter(function(s) { return s.bus === bus; }).map(function(s) {
-      const o = publicStudent_(s, states[s.id], false); o.photo = s.photo; o.bagsExpected = s.bags; o.counter = counterView_(sc, s.id); o.moved = sc.moved[s.id] || ''; o.out = outView_(sc, s.id); o.hasPhoto = !!pids[s.id];
+      const o = publicStudent_(s, states[s.id], false); o.photo = s.photo; o.bagsExpected = s.bags; o.counter = counterView_(sc, s.id); o.moved = sc.moved[s.id] || ''; o.out = outView_(sc, s.id); outExtra_(o, sc, s.id); o.hasPhoto = !!pids[s.id];
       if (stages) { o.inStage = open.some(function(x) { return stageIncludes_(x, s); }); o.stageDone = open.some(function(x) { return !!stageRec_(sc, s.id, x); }); o.stagesOk = stagesOf_(stages, s); o.stagesDone = stages.filter(function(x) { return !!stageRec_(sc, s.id, x); }).map(function(x) { return x.id; }); }
       return o;
     });
@@ -526,7 +527,7 @@ function handleLookup_(data) {
     const students = readStudents_().students;
     const sc = scanStates_(), states = sc.states, stages = readStages_(), pids = photoIds_();
     const res = students.filter(function(s) { return s.id.toLowerCase() === q || s.id.indexOf(q) === 0 || String(s.tid || '').toLowerCase() === q || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); })
-      .slice(0, 8).map(function(s) { const o = publicStudent_(s, states[s.id], true); if (stages) o.stagesOk = stagesOf_(stages, s); o.counter = counterView_(sc, s.id); o.moved = sc.moved[s.id] || ''; o.out = outView_(sc, s.id); o.hasPhoto = !!pids[s.id]; return o; });
+      .slice(0, 8).map(function(s) { const o = publicStudent_(s, states[s.id], true); if (stages) o.stagesOk = stagesOf_(stages, s); o.counter = counterView_(sc, s.id); o.moved = sc.moved[s.id] || ''; o.out = outView_(sc, s.id); outExtra_(o, sc, s.id); o.hasPhoto = !!pids[s.id]; return o; });
     return { success: true, results: res };
   });
 }
@@ -1194,7 +1195,7 @@ function handleTempExit_(data) {
         if (sc.out[student.id]) return { success: true, already: true, out: outView_(sc, student.id) };
       } else if (!sc.out[student.id]) return { success: true, already: true, out: '' };
       const now = new Date();
-      appendSafe_(sheet, [now, student.id, op === 'out' ? 'tempout' : 'tempback', student.bus, user.Username, 'temp', clientId, '']);
+      appendSafe_(sheet, [now, student.id, op === 'out' ? 'tempout' : 'tempback', student.bus, user.Username, op === 'out' && ['toilet', 'guardian', 'other'].indexOf(String(data.reason)) !== -1 ? String(data.reason) : 'temp', clientId, '']);
       return { success: true, out: op === 'out' ? fmtTime_(now) : '' };
     } finally {
       lock.releaseLock();

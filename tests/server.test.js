@@ -1559,5 +1559,8 @@ assert(view().counter.excused.reason==='toilet','the permission shows on his car
 assert(X({op:'back'}).success&&!view().counter.excused,'back again');
 X({op:'go',reason:'guardian'});assert(view().counter.excused.reason==='guardian','excused again');
 assert(post({action:'counter',token:tk,op:'undo',studentId:'9801'}).success&&!view().counter,'reception undone clears it');
+post({action:'counter',token:tk,op:'arrive',studentId:'9801',phone:'yes',passport:true});
+assert(post({action:'scan',token:tk,op:'board',studentId:'9801'}).success,'boards');
+assert(post({action:'tempExit',token:tk,op:'out',studentId:'9801',reason:'toilet'}).success&&view().outWhy==='toilet'&&view().outTs>0,'off the bus: the reason and since when');
 }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
