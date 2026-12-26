@@ -680,7 +680,7 @@ function credsCard(title, username, password) {
 }
 const BUS_ROLES = ['supervisor', 'general_supervisor'];            // only these work on buses
 const ACT_ROLES = ['activity_supervisor', 'activity_head'];       // activity staff: choose their committee
-const ACT_COMMS = ['C07', 'C08', 'C09', 'C10', 'C11'];            // religious/cultural 7-9, sports 7-9, 10-11, general religious, scouts (extra points)
+const ACT_COMMS = ['C07', 'C08', 'C09', 'C10'];                   // religious/cultural 7-9, sports 7-9, 10-11, general religious
 const actCommItems = () => catalog.committees.filter(c => ACT_COMMS.indexOf(c.id) !== -1).map(c => ({ key: c.id, label: c.name }));
 const HIDDEN_PERMS = ['committee', 'finance', 'approve', 'budget', 'team'];
 function committeeItems() { return catalog.committees.map(c => ({ key: c.id, label: c.name })); }

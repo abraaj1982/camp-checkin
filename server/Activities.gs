@@ -36,13 +36,13 @@ const ACT_DEFAULTS_ = [
   ACT_N_('hands', 'يدًا بيد', '🤝', 'sports', '7-9', { day: 'الجمعة' }),
   ACT_N_('factory', 'المصنع', '🏭', 'cultural', '7-9', { day: 'السبت' }),
   ACT_N_('flyball', 'الكرة الطائشة', '🏐', 'sports', '7-9', { day: 'السبت' }),
-  ACT_N_('x-tent-thu', 'نظافة الخيمة · الخميس', '⛺', 'scout', '', { bonus: true }),
-  ACT_N_('x-tent-fri', 'نظافة الخيمة · الجمعة', '⛺', 'scout', '', { bonus: true }),
-  ACT_N_('x-tent-sat', 'نظافة الخيمة · السبت', '⛺', 'scout', '', { bonus: true }),
-  ACT_N_('x-line-wed', 'حضور الطابور · الأربعاء', '⏰', 'scout', '', { bonus: true }),
-  ACT_N_('x-line-thu', 'حضور الطابور · الخميس', '⏰', 'scout', '', { bonus: true }),
-  ACT_N_('x-line-fri', 'حضور الطابور · الجمعة', '⏰', 'scout', '', { bonus: true }),
-  ACT_N_('x-line-sat', 'حضور الطابور · السبت', '⏰', 'scout', '', { bonus: true }),
+  ACT_N_('x-tent-thu', 'نظافة الخيمة · الخميس', '⛺', 'all', '', { bonus: true }),
+  ACT_N_('x-tent-fri', 'نظافة الخيمة · الجمعة', '⛺', 'all', '', { bonus: true }),
+  ACT_N_('x-tent-sat', 'نظافة الخيمة · السبت', '⛺', 'all', '', { bonus: true }),
+  ACT_N_('x-line-wed', 'حضور الطابور · الأربعاء', '⏰', 'all', '', { bonus: true }),
+  ACT_N_('x-line-thu', 'حضور الطابور · الخميس', '⏰', 'all', '', { bonus: true }),
+  ACT_N_('x-line-fri', 'حضور الطابور · الجمعة', '⏰', 'all', '', { bonus: true }),
+  ACT_N_('x-line-sat', 'حضور الطابور · السبت', '⏰', 'all', '', { bonus: true }),
   ACT_N_('x-fence', 'تقييم السور', '🪵', 'all', '', { bonus: true }),
   ACT_N_('x-other', 'نقاط أخرى', '⭐', 'all', '', { bonus: true, sum: true })
 ];
@@ -50,9 +50,9 @@ const ACT_TEAMS_DEFAULT_ = { '7-9': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F'], 'ب'
 const ACT_PLACE_PTS_ = [100, 85, 70, 60, 50, 40, 30, 20, 10];
 const ACT_ROUND_PTS_ = [3, 2, 1];
 const ACT_WEIGHT_DEFAULT_ = { '7-9': 6, '10-11': 5 };
-// Which staff committees see which activities (the others: everything). C07/C10 religious & cultural, C08 sports, C09 grades 10-11, C11 scouts; com 'all': everyone.
+// Which staff committees see which activities (the others: everything). C07/C10 religious & cultural, C08 sports, C09 grades 10-11; com 'all' (the extra points): every activities supervisor. The scouts only tell them, they enter nothing.
 const ACT_BONUS_MAX_ = 100; // one entry of extra points: a typing mistake (1000) is refused
-const ACT_COMMITTEES_ = { sports: ['C08'], cultural: ['C07', 'C10'], teens: ['C09'], scout: ['C11'] };
+const ACT_COMMITTEES_ = { sports: ['C08'], cultural: ['C07', 'C10'], teens: ['C09'] };
 
 function actJsonSetting_(key, def) { try { const v = String(getSetting_(key) || ''); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
 function actList_() { return actJsonSetting_('ActList', ACT_DEFAULTS_); }

@@ -1355,7 +1355,7 @@ assert(tot().find(x=>x.team==='B').score===425,'extra points count only once pub
 let t=tot();assert(t.find(x=>x.team==='A').score===500&&t.find(x=>x.team==='B').score===450&&t.find(x=>x.team==='B').bonus===25,'the extra points are added as they are: 85x5+25');
 assert(!V('x-other','A',5).success,'other points need a reason');V('x-other','A',5,'مساعدة');V('x-other','A',-15,'تأخر');pubB('x-other');
 t=tot();assert(t.find(x=>x.team==='A').bonus===-10&&t.find(x=>x.team==='A').score===490,'other points add up, a deduction too');
-const sc=post({action:'actConfig',token:tSp}).activities;assert(sc.some(a=>a.id==='x-fence')&&!sc.some(a=>a.id==='x-tent-thu')&&sc.some(a=>a.id==='racket'),'sports: his activities and the fence, not the scouts points');
+const sc=post({action:'actConfig',token:tSp}).activities;assert(sc.some(a=>a.id==='x-fence')&&sc.some(a=>a.id==='x-tent-thu')&&sc.some(a=>a.id==='racket')&&!sc.some(a=>a.id==='bowling'),'sports: his activities and all the extra points');
 book.ActEntries.rows.length=1;book.ActPublish.rows.length=1;}
 book.Settings.rows.push(['ActList',JSON.stringify(require('./act_types_list'))]);for(const k of Object.keys(cache))if(/^settings|^act_/.test(k))delete cache[k]; // the rest tests the three entry types
 r=post({action:'actConfig',token:tSp});assert(r.success&&r.activities.every(a=>a.com==='sports')&&r.activities.length===5&&!r.canPublish,'the sports supervisor sees the 5 sports activities only');
