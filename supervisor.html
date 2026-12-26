@@ -204,7 +204,7 @@ async function refreshRoster(silent) {
     const r = await api(body); lastRosterAt = Date.now();
     if (r.success && r.buses) st.buses = r.buses;
     if (r.success && r.needBus) { st.roster = null; st.loadErr = ''; paintHero(); }
-    else if (r.success) { phEpoch(r.photoEpoch); st.roster = withQueue(r); store.set('roster', st.roster); if (r.bus) { if (!canPick) me.bus = r.bus; paintHero(); } if (MODE === 'bus') prefetchPhotos().then(() => { if (faceOn) faceDescs(); }); }
+    else if (r.success) { phEpoch(r.photoEpoch); st.roster = withQueue(r); store.set('roster', st.roster); if (r.bus) { if (!canPick) me.bus = r.bus; paintHero(); } if (MODE === 'counter') counterPhotos(); if (MODE === 'bus') prefetchPhotos().then(() => { if (faceOn) faceDescs(); }); }
     else if (r.code && AUTH_ERR.test(r.code)) { endSession(r.code); }
     else { st.loadErr = r.error || 'تعذّر تحميل القائمة'; render(); }
   } catch (e) { /* offline: keep cached roster */ }
@@ -433,6 +433,11 @@ let prefetching = false;
 async function prefetchPhotos() { // his bus only; those not on the bus yet first
   if (prefetching || !st.roster) return; prefetching = true;
   try { const s = st.roster.students.filter(x => x.hasPhoto && !PH.map[x.id]); await fetchPhotos(s.filter(x => x.state !== 'boarded').concat(s.filter(x => x.state === 'boarded')).map(x => x.id)); } finally { prefetching = false; }
+}
+// The reception list shows faces too: only the latest 40 received (the whole camp would be too heavy for one phone).
+async function counterPhotos() {
+  if (prefetching || !st.roster) return; prefetching = true;
+  try { await fetchPhotos(st.roster.students.filter(x => x.counter).sort((a, b) => (b.counter.ts || 0) - (a.counter.ts || 0)).slice(0, 40).filter(x => x.hasPhoto && !PH.map[x.id]).map(x => x.id)); } finally { prefetching = false; }
 }
 function softRender() { const a = document.activeElement; if (a && a.id === 'q') { const e = $('qres'); if (e) e.innerHTML = resList(); } else render(); } // never steal the search box while he types
 function savePhoto(id, img) {
@@ -972,7 +977,7 @@ function listCard(R, l) {
     const rows = (tab === 'all' ? pool : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? (b.counter.ts || 0) - (a.counter.ts || 0) : a.name.localeCompare(b.name, 'ar'));
     const chips = (R.buses || []).length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px"><button class="chip ${bf ? '' : 'on'}" onclick="setBusFilter('')">${st.lang === 'en' ? 'All buses' : 'كل الباصات'}</button>${R.buses.map(b => `<button class="chip ${String(b.bus) === bf ? 'on' : ''}" onclick="setBusFilter('${esc(b.bus)}')">${esc(l.bus(b.bus))}</button>`).join('')}</div>` : '';
     return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, pool.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>${chips}
-    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`}</span>` : s.state === 'boarded' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${resState(s)}<span class="pill bad">${L().dir === 'rtl' ? 'لم يمر بالنقطة 1' : 'Skipped point 1'}</span></span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
+    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`}</span>` : s.state === 'boarded' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${resState(s)}<span class="pill bad">${L().dir === 'rtl' ? 'لم يمر بالنقطة 1' : 'Skipped point 1'}</span></span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
   }
   const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
   const done = R.students.filter(s => s.state === 'boarded'), outs = outsOf();
