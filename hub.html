@@ -421,7 +421,7 @@ function renderTiles() {
   }
   if (can('*') || sessionStorage.getItem('mukhayyam_role') === 'admin') { // the administrator only
     const a = document.createElement('a'); a.className = 'tile'; a.href = 'busmove.html';
-    a.innerHTML = '<div class="i">🔁</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Change bus / guardian' : 'نقل باص / مع ولي الأمر';
+    a.innerHTML = '<div class="i">🔁</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Change bus / withdrew' : 'نقل باص / انسحاب';
     box.appendChild(a);
   }
   if (can('market') || can('actenter') || can('actpublish')) { // the village market: its own tile, so it can be dropped without touching the activity screens

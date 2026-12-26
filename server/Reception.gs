@@ -15,7 +15,7 @@ function readExtraStudents_() {
     const g = function(n) { return v[r][h.indexOf(n)]; };
     if (!g('Id') || g('Active') === false) continue;
     out.push({ id: String(g('Id')).trim(), name: String(g('Name')).trim(), team: String(g('Team') || '').trim(), bus: String(g('Bus') || '').trim(), cls: String(g('Class') || '').trim(),
-      photo: '', shirt: String(g('Shirt') || '').trim(), bags: Number(g('Bags')) || 0, foodAllergy: realValue_(g('FoodAllergy')), medical: realValue_(g('Medical')), trip: isYes_(g('Trip')), dob: dobText_(g('DOB')), age: ageFromDob_(g('DOB')), manual: true, note: String(g('Note') || ''), addedAt: isoOf_(g('AddedAt')), addedBy: String(g('AddedBy') || ''), clientId: String(g('ClientId') || ''), _row: r + 1 });
+      photo: '', shirt: String(g('Shirt') || '').trim(), bags: Number(g('Bags')) || 0, foodAllergy: realValue_(g('FoodAllergy')), medical: realValue_(g('Medical')), trip: isYes_(g('Trip')), dob: dobText_(g('DOB')), age: ageFromDob_(g('DOB')), manual: true, withdrew: WITHDREW_RE_.test(String(g('Active'))) ? String(g('Active')).trim() : '', note: String(g('Note') || ''), addedAt: isoOf_(g('AddedAt')), addedBy: String(g('AddedBy') || ''), clientId: String(g('ClientId') || ''), _row: r + 1 });
   }
   return out;
 }
@@ -38,7 +38,7 @@ function parseGuardian_(note) { const m = String(note || '').match(/^ولي ال
 function handleReceptionArrive_(data) {
   return withAuth_(data, requirePerm_('reception'), function(user) {
     const student = findStudent_(data.studentId);
-    if (!student) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+    if (!student) return noStudent_(data.studentId);
     const name = cleanNote_(data.guardian, 60);
     if (name.length < 3) return { success: false, code: 'BAD_REQUEST', error: 'اكتب اسم ولي الأمر' };
     const relation = cleanNote_(data.relation, 40); // a free note: father, uncle, maternal uncle...
@@ -177,12 +177,12 @@ function handleStudentAdd_(data) {
       if (clientId) { const dup = extra.filter(function(x) { return x.clientId === clientId; })[0]; if (dup) return { success: true, repeated: true, id: dup.id, name: dup.name }; }
       // Everything below uses a FRESH read made inside the lock (never the shared cache, which may be up to a minute old):
       // the registration sheet AND every hand-added student, so a number is never given twice.
-      const all = readStudents_(true).students;
+      const now = readStudents_(true), all = now.students.concat(now.gone); // a withdrawn student keeps his number and his name
       // The bus must be one of the buses of the registration sheet (the screen offers only those; the server now checks too).
       // An empty bus stays allowed: a student who comes with his guardian may have no bus.
       if (bus && !all.some(function(s) { return !s.manual && s.bus === bus; })) return { success: false, code: 'BAD_REQUEST', error: 'باص غير موجود' };
       const same = nameClash_(all, name); // no override: the student already exists, open him instead of adding him again
-      if (same) return { success: false, code: 'DUPLICATE_NAME', error: 'هذا الطالب مسجّل مسبقًا. لا يمكن إضافته مرة ثانية.', existing: { id: same.id, name: same.name, team: same.team, bus: same.bus, cls: same.cls, manual: !!same.manual } };
+      if (same) return { success: false, code: same.withdrew ? 'WITHDREW' : 'DUPLICATE_NAME', error: same.withdrew ? 'هذا الطالب مسجّل «انسحب». يعيده الأدمن من شاشة «نقل باص / انسحاب».' : 'هذا الطالب مسجّل مسبقًا. لا يمكن إضافته مرة ثانية.', existing: { id: same.id, name: same.name, team: same.team, bus: same.bus, cls: same.cls, manual: !!same.manual } };
       const taken = {}; let n = 0;
       all.concat(extra).forEach(function(s) { taken[s.id] = true; const m = /^X(\d+)$/.exec(s.id); if (m) n = Math.max(n, Number(m[1])); });
       let id = 'X' + (n + 1); while (taken[id]) { n++; id = 'X' + (n + 1); }

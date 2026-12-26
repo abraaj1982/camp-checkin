@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>نقل باص — MUKHAYYAM</title>
+<title>نقل باص / انسحاب — MUKHAYYAM</title>
 <link rel="stylesheet" href="theme.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#372A25">
@@ -43,16 +43,20 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
 const T = {
- ar: { dir: 'rtl', title: 'نقل باص / مع ولي الأمر', sub: 'للأدمن فقط · يُحفظ في شيت الطلاب مباشرة', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
+ ar: { dir: 'rtl', title: 'نقل باص / انسحاب', sub: 'للأدمن فقط · يُحفظ في شيت الطلاب مباشرة', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
   find: 'ابحث بالاسم أو رقم الطالب أو رقم التدريس', none: 'لا نتائج', cls: 'الصف', bus: n => 'باص ' + n, g: 'مع ولي الأمر', noBus: 'بلا باص', go: 'الذهاب', back: 'الرجوع', both: 'الذهاب والرجوع', leg: 'التغيير في', to: 'إلى', why: 'السبب (اختياري)',
   save: 'احفظ التغيير', cancel: 'إلغاء', done: 'تم الحفظ', list: 'يأتون أو يرجعون مع ولي الأمر', empty: 'لا أحد', counts: 'عدد الطلاب في كل باص', noBack: 'لا يوجد عمود Return Bus في الشيت: باص واحد للذهاب والرجوع.',
-  error: 'تعذّر الاتصال. لم يُحفظ شيء مؤكد، تحقق ثم أعد المحاولة.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.', tid: 'رقم التدريس' },
- en: { dir: 'ltr', title: 'Change bus / with guardian', sub: 'Administrator only · saved in the student sheet', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
+  error: 'تعذّر الاتصال. لم يُحفظ شيء مؤكد، تحقق ثم أعد المحاولة.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.', tid: 'رقم التدريس',
+  outT: 'الطالب لن يحضر المخيم؟', outB: '⛔ سجّل انسحابه', outAsk: 'يُحذف من الأعداد وقوائم الوصول والباصات والتقارير، ويبقى اسمه في الشيت. تقدر تعيده في أي وقت.', outYes: 'نعم، انسحب', outDone: 'سُجّل الانسحاب', outCounter: t => 'مرّ على نقطة الاستلام الساعة ' + t + '. تأكد أنه غادر مع ولي أمره.', arrived: 'مسجَّل صعوده أو وصوله، فلا يُسجَّل منسحبًا. إن نزل قبل التحرك: يتراجع المشرف عن صعوده أولًا. وإن كان في المخيم: من شاشة الاستئذان.',
+  gone: 'المنسحبون', goneNo: 'لا يوجد منسحبون', backB: '↩ أعده', backAsk: 'اضغط مرة ثانية للتأكيد', backDone: 'عاد إلى القوائم', total: n => 'القادمون: ' + n },
+ en: { dir: 'ltr', title: 'Change bus / withdrew', sub: 'Administrator only · saved in the student sheet', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
   find: 'Search by name, student number or teaching number', none: 'No results', cls: 'Class', bus: n => 'Bus ' + n, g: 'With guardian', noBus: 'No bus', go: 'Arrival', back: 'Return', both: 'Both ways', leg: 'Change the', to: 'To', why: 'Reason (optional)',
   save: 'Save the change', cancel: 'Cancel', done: 'Saved', list: 'Coming or leaving with a guardian', empty: 'Nobody', counts: 'Students on each bus', noBack: 'No Return Bus column in the sheet: one bus both ways.',
-  error: 'Connection problem. Check, then try again.', sessionEnd: 'Session expired. Please log in again.', tid: 'Teaching no.' }
+  error: 'Connection problem. Check, then try again.', sessionEnd: 'Session expired. Please log in again.', tid: 'Teaching no.',
+  outT: 'Not coming to the camp?', outB: '⛔ Mark as withdrawn', outAsk: 'He leaves the counts, arrival lists, buses and reports; his name stays in the sheet. You can bring him back at any time.', outYes: 'Yes, he withdrew', outDone: 'Marked as withdrawn', outCounter: t => 'He passed the reception point at ' + t + '. Make sure he left with his guardian.', arrived: 'Recorded as boarded or arrived, so he cannot be marked withdrawn. If he got off before leaving: the supervisor undoes his boarding first. If he is in the camp: use the exit screen.',
+  gone: 'Withdrawn', goneNo: 'Nobody withdrew', backB: '↩ Bring back', backAsk: 'Tap again to confirm', backDone: 'Back on the lists', total: n => 'Coming: ' + n }
 };
-const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), q: '', d: null, cur: null, leg: '', to: '', why: '', msg: null, busy: false, opId: '' };
+const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), q: '', d: null, cur: null, leg: '', to: '', why: '', msg: null, busy: false, opId: '', ask: '' };
 const L = () => T[st.lang];
 async function api(action, extra) {
   const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) })).json();
@@ -66,7 +70,7 @@ async function load() {
   try { const r = await api('busMoveFind', { q: q }); if (q !== st.q.trim()) return; if (r.success) st.d = r; else st.msg = { cls: 'bad', t: r.error || L().error }; } catch (e) { if (e.message !== 'auth') st.msg = { cls: 'bad', t: L().error }; }
   render();
 }
-function pickStu(id) { const all = st.d.results.concat(st.d.withGuardian); st.cur = all.find(x => x.id === id) || null; st.leg = st.cur && (st.cur.manual || !st.d.hasBack) ? 'both' : ''; st.to = ''; st.why = ''; st.msg = null; st.opId = uid(); render(); window.scrollTo({ top: 0 }); }
+function pickStu(id) { const all = st.d.results.concat(st.d.withGuardian); st.cur = all.find(x => x.id === id) || null; st.leg = st.cur && (st.cur.manual || !st.d.hasBack) ? 'both' : ''; st.to = ''; st.why = ''; st.ask = ''; st.msg = null; st.opId = uid(); render(); window.scrollTo({ top: 0 }); }
 async function save() {
   if (st.busy || !st.cur || !st.leg || !st.to) return; st.busy = true; st.msg = null; render();
   try {
@@ -75,6 +79,16 @@ async function save() {
     st.msg = { cls: 'bad', t: r.error || L().error };
   } catch (e) { if (e.message !== 'auth') st.msg = { cls: 'bad', t: L().error }; }
   st.busy = false; render();
+}
+// withdrew / came back: always two taps
+async function setStatus(s, op) {
+  if (st.busy || !s) return; st.busy = true; st.msg = null; render();
+  try {
+    const r = await api('studentStatus', { studentId: s.id, op: op, reason: op === 'out' ? st.why : '' });
+    if (r.success) { st.msg = { cls: 'ok', t: '✓ ' + (op === 'out' ? L().outDone : L().backDone) + ': ' + s.name }; st.cur = null; st.ask = ''; st.q = ''; st.busy = false; await load(); return; }
+    st.msg = { cls: 'bad', t: r.error || L().error };
+  } catch (e) { if (e.message !== 'auth') st.msg = { cls: 'bad', t: L().error }; }
+  st.busy = false; st.ask = ''; render(); window.scrollTo({ top: 0 });
 }
 const chip = (k, v, t) => `<button class="chip ${st[k] === v ? 'on' : ''}" data-set="${k}" data-v="${esc(v)}">${esc(t)}</button>`;
 const row = s => `<button class="res" data-stu="${esc(s.id)}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="muted" style="font-size:13px">${esc(L().cls + ' ' + s.cls)} · ${esc(L().go + ': ' + say(s.go))} · ${esc(L().back + ': ' + say(s.back))}</span></span></button>`;
@@ -86,9 +100,12 @@ function view() {
     ${d.hasBack ? `<div class="lbl">${l.leg}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${(c.manual ? ['both'] : ['go', 'back', 'both']).map(k => chip('leg', k, l[k])).join('')}</div>` : `<div class="banner warn">${l.noBack}</div>`}
     <div class="lbl" style="margin-top:12px">${l.to}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${d.buses.map(b => chip('to', b, l.bus(b))).join('')}${chip('to', 'guardian', '🚗 ' + l.g)}</div>
     <label class="lbl" for="why" style="margin-top:12px">${l.why}</label><input id="why" type="text" maxlength="80" value="${esc(st.why)}" autocomplete="off">
-    <button class="btn full" style="margin-top:14px" data-save="1" ${st.leg && st.to && !st.busy ? '' : 'disabled'}>${st.busy ? '…' : l.save}</button><button class="btn alt full" style="margin-top:8px" data-cancel="1">${l.cancel}</button></section>`;
+    <button class="btn full" style="margin-top:14px" data-save="1" ${st.leg && st.to && !st.busy ? '' : 'disabled'}>${st.busy ? '…' : l.save}</button><button class="btn alt full" style="margin-top:8px" data-cancel="1">${l.cancel}</button></section>
+    <section class="card"><h2 class="h2">${l.outT}</h2>${c.state ? `<div class="muted">${l.arrived}</div>` : `${c.counter ? `<div class="banner warn">${l.outCounter(esc(c.counter))}</div>` : ''}<div class="muted" style="margin-bottom:10px">${l.outAsk}</div>
+    ${st.ask === c.id ? `<button class="btn full" style="background:#8A1C2B;color:#fff" data-out="1" ${st.busy ? 'disabled' : ''}>${st.busy ? '…' : l.outYes + ' · ' + esc(c.name)}</button>` : `<button class="btn alt full" data-ask="${esc(c.id)}">${l.outB}</button>`}`}</section>`;
   const cnt = (leg, g) => d.buses.map(b => [b, d.count[leg + '|' + g + '|' + b] || 0]).filter(x => x[1]).map(x => `<span class="pill">${esc(l.bus(x[0]))} <b>(${x[1]})</b></span>`).join(' ');
   return `${msg}<section class="card"><label class="lbl" for="q">${l.find}</label><input id="q" type="text" value="${esc(st.q)}" autocomplete="off">${st.q.trim() ? (d.results.map(row).join('') || `<div class="muted" style="margin-top:8px">${l.none}</div>`) : ''}</section>
+  <section class="card"><h2 class="h2">⛔ ${l.gone} (${(d.gone || []).length})</h2>${(d.gone || []).map(s => `<div class="arow"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="g">${esc(l.cls + ' ' + s.cls)} · ${esc(s.withdrew)}</span></span><button class="chip ${st.ask === s.id ? 'on' : ''}" data-${st.ask === s.id ? 'back' : 'ask'}="${esc(s.id)}" ${st.busy ? 'disabled' : ''}>${st.ask === s.id ? l.backAsk : l.backB}</button></div>`).join('') || `<div class="muted">${l.goneNo}</div>`}${d.total ? `<div class="muted" style="margin-top:8px">${l.total(d.total)}</div>` : ''}</section>
   <section class="card"><h2 class="h2">${l.list} (${d.withGuardian.length})</h2>${d.withGuardian.map(row).join('') || `<div class="muted">${l.empty}</div>`}</section>
   <section class="card"><h2 class="h2">${l.counts}</h2>${[['go', '7-11'], ['go', '4-6'], ['back', '4-6'], ['back', '7-11']].map(x => `<div style="margin-top:10px"><div class="lbl">${l[x[0]]} · <bdi>${x[1]}</bdi></div><div style="display:flex;gap:6px;flex-wrap:wrap">${cnt(x[0], x[1])}</div></div>`).join('')}</section>`;
 }
@@ -102,7 +119,7 @@ function render() {
 let tm = null;
 document.addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; else if (e.target.id === 'q') { st.q = e.target.value; clearTimeout(tm); tm = setTimeout(load, 350); } });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return;
-  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
+  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.ask) { st.ask = b.dataset.ask; render(); } else if (b.dataset.out) setStatus(st.cur, 'out'); else if (b.dataset.back) setStatus(st.d.gone.find(x => x.id === b.dataset.back), 'back'); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
 render(); load();

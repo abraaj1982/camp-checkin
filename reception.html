@@ -101,7 +101,7 @@ function stageBox() {
 }
 function pendingView() {
   const l = L(); if (!st.count) return '';
-  return `<section class="card"><button class="chip" data-pend-toggle="1" style="width:100%;justify-content:space-between;display:flex"><b>${l.pendTitle} (${st.count.pending})</b><span>${st.showPend ? '▲' : '▼'}</span></button>${st.showPend ? `<div class="muted" style="font-size:13px;margin:8px 0">${l.pendHint}</div>${st.pending.length ? st.pending.map(p => `<button class="res" data-pend="${esc(p.id)}"><span><b>${esc(p.name)}</b> <span class="muted">· ${esc(p.id)} · ${p.bus ? l.bus(esc(p.bus)) : l.noBus}</span></span></button>`).join('') : `<div class="muted">${l.pendNone}</div>`}${st.count.pending > st.pending.length ? `<div class="muted" style="font-size:12px">${l.pendMore}</div>` : ''}` : ''}</section>`;
+  return `<section class="card"><button class="chip" data-pend-toggle="1" style="width:100%;justify-content:space-between;align-items:center;display:flex"><b>${l.pendTitle} (${st.count.pending})</b><span>${st.showPend ? '▲' : '▼'}</span></button>${st.showPend ? `<div class="muted" style="font-size:13px;margin:8px 0">${l.pendHint}</div>${st.pending.length ? st.pending.map(p => `<button class="res" data-pend="${esc(p.id)}"><span><b>${esc(p.name)}</b> <span class="muted">· ${esc(p.id)} · ${p.bus ? l.bus(esc(p.bus)) : l.noBus}</span></span></button>`).join('') : `<div class="muted">${l.pendNone}</div>`}${st.count.pending > st.pending.length ? `<div class="muted" style="font-size:12px">${l.pendMore}</div>` : ''}` : ''}</section>`;
 }
 function arriveView() {
   const l = L();

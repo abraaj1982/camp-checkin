@@ -297,7 +297,7 @@ function handleResSaveBatch_(data) {
     const competition = String(data.competition || '').trim().slice(0, 60);
     if (competition.length < 2) return { success: false, error: 'اكتب اسم المسابقة' };
     const rows = [], seen = {};
-    (Array.isArray(data.rows) ? data.rows : []).slice(0, 30).forEach(function(x) {
+    (Array.isArray(data.rows) ? data.rows : []).slice(0, TEAMS_MAX_).forEach(function(x) {
       const team = String(x && x.team || '').trim().slice(0, 40);
       if (!team || x.points === '' || x.points === null || x.points === undefined) return;
       const pts = Number(x.points);
@@ -331,12 +331,13 @@ function handleResSaveBatch_(data) {
 }
 
 // ---------------- Teams (typed once by the media committee from the media page; used by the results entry) ----------------
-function teamsList_() { return String(getSetting_('Teams') || '').split('|').map(function(x) { return x.trim(); }).filter(Boolean).slice(0, 30); }
+const TEAMS_MAX_ = 40; // the camp has 33 teams
+function teamsList_() { return String(getSetting_('Teams') || '').split('|').map(function(x) { return x.trim(); }).filter(Boolean).slice(0, TEAMS_MAX_); }
 function handleTeamsSave_(data) {
   return withAuth_(data, requirePerm_('announce'), function(user) {
     const list = [];
     (Array.isArray(data.teams) ? data.teams : []).forEach(function(x) { const t = String(x || '').replace(/[|]/g, ' ').trim().slice(0, 40); if (t && list.indexOf(t) === -1) list.push(t); });
-    if (list.length > 30) return { success: false, error: 'الحد الأقصى 30 فريقًا' };
+    if (list.length > TEAMS_MAX_) return { success: false, error: 'الحد الأقصى ' + TEAMS_MAX_ + ' فريقًا' };
     setSetting_('Teams', list.join('|'));
     writeAudit_(user.Username, 'TEAMS_SAVED', '', 'n=' + list.length);
     return { success: true, teams: list };

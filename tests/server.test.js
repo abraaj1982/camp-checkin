@@ -1546,6 +1546,7 @@ assert(post({action:'busMove',token:TA,studentId:'9701',leg:'go',to:'2'}).code==
 m=post({action:'busMove',token:TA,studentId:'9703',leg:'back',to:'guardian'});assert(m.success&&R('9703')[n0]==='ولي الأمر'&&String(R('9703')[cBus])==='1','only the return is changed to «with his guardian»');
 const f=post({action:'busMoveFind',token:TA,q:''});assert(f.hasBack&&f.withGuardian.some(s=>s.id==='9703')&&f.withGuardian.some(s=>s.id==='9702')&&!JSON.stringify(f).includes('9999'),'the list of those with a guardian, without phones');
 assert(post({action:'checkStudentSheet',token:TA}).report.notes.some(n=>n.includes('باص الرجوع')),'the sheet check reports the return buses');
+for(const x of ['receptionFind','custodyFind','medFind','shirtFind','gateCheck'])assert((post({action:x,token:TA,q:'S1234'}).results||[]).some(s=>s.id==='9701'),x+': found by the teaching number of the passport');
 const pl=post({action:'printList',token:TA}).students.find(s=>s.id==='9701');assert(pl.busGo==='2'&&pl.busBack==='2'&&pl.tid==='s1234','the print list carries both buses');
 book.Bus.rows.length=0;saved.forEach(r=>book.Bus.rows.push(r));leg('');
 }
@@ -1669,6 +1670,36 @@ assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, 
  q=post({action:'reportData',token:T3,report:'boardingSummary',filters:{groupBy:'bus',grp:'4-6'}});assert(q.rows.length===1&&q.rows[0].key==='1'&&q.rows[0].total===3,'reports: one group only');
  q=post({action:'reportData',token:T3,report:'studentSheet',filters:{grp:'7-11'}});assert(q.rows.length===5&&q.rows.every(x=>Number(x.cls)>=7),'reports: the unified sheet for one group');
  q=post({action:'reportData',token:T3,report:'campSummary'}).sections[0].kpis;assert(q.reduce((n,x,i)=>i?n+x.value:n,0)===q[0].value,'reports: the camp summary adds up with «غادروا»');}
+{ // a last-minute withdrawal: out of every count and list, still in the sheet, and back with one press
+ wins([-H3,H3],[40*H3,44*H3],[70*H3,72*H3],[74*H3,76*H3]);const set0=book.Settings.rows.pop();clr();
+ const NB=book.Bus.rows,h=NB[0],cS=h.length;const st=(id,op,x)=>post(Object.assign({action:'studentStatus',token:T3,studentId:id,op},x||{}));
+ assert(st('8102','out').code==='NO_COLUMN','withdrew: no Status column -> said clearly, nothing changed');
+ h.push('Status');NB.slice(1).forEach(x=>{while(x.length<cS+1)x.push('');});clr();
+ const row=id=>NB.find(x=>x[0]===id),bus1=()=>post({action:'leaderSummary',token:T3}).perBus.find(p=>p.bus==='1'),tot0=post({action:'leaderSummary',token:T3}).total,b0=bus1().total;
+ post({action:'createUser',token:T3,username:'wdSup',password:'wd-12345',fullName:'مشرف',role:'supervisor',permissions:['checkin'],assignedBus:'1'});const ts=post({action:'login',username:'wdSup',password:'wd-12345'}).token;
+ assert(!post({action:'studentStatus',token:ts,studentId:'8102',op:'out'}).success&&row('8102')[cS]==='','withdrew: a bus supervisor cannot');
+ assert(st('8101','out').code==='ARRIVED'&&row('8101')[cS]==='','withdrew: refused for a student already recorded on the bus or in the camp');
+ assert(st('8102','out',{reason:'ظرف عائلي'}).success&&/^انسحب · .+ · ظرف عائلي$/.test(row('8102')[cS])&&row('8102')[1]==='ط8102','withdrew: written in the Status cell with time and reason, the name stays');
+ assert(st('8102','out').repeated,'withdrew: a second press changes nothing');
+ assert(bus1().total===b0-1&&post({action:'leaderSummary',token:T3}).total===tot0-1,'withdrew: out of the bus count and of the total at once');
+ assert(!post({action:'roster',token:T3,bus:'1'}).students.some(s=>s.id==='8102'),'withdrew: not on the arrival list');
+ for(const id of ['busAttendance','studentSheet'])assert(!post({action:'reportData',token:T3,report:id,filters:{}}).rows.some(x=>x.id==='8102'),'withdrew: not in the report '+id);
+ assert(!post({action:'printList',token:T3}).students.some(s=>s.id==='8102')&&!post({action:'shirtList',token:T3}).students?.some(s=>s.id==='8102'),'withdrew: not on the printed lists');
+ let q=post({action:'scan',token:ts,studentId:'8102',op:'board',method:'num'});assert(!q.success&&q.withdrew&&/انسحب/.test(q.error),'withdrew: if he is scanned at the bus the supervisor is told why');
+ q=post({action:'lookup',token:ts,q:'8102'});assert(q.results.length===0&&q.withdrew===true&&post({action:'lookup',token:ts,q:'9999'}).withdrew===false,'withdrew: the search says it too');
+ q=post({action:'busMoveFind',token:T3,q:''});assert(q.gone.length===1&&q.gone[0].id==='8102'&&/ظرف/.test(q.gone[0].withdrew)&&q.total===tot0-1&&!JSON.stringify(q).includes('9999'),'withdrew: the administrator sees the list, without phones');
+ assert(post({action:'checkStudentSheet',token:T3}).report.notes.some(n=>/انسحبوا.*: 1$/.test(n)),'withdrew: the sheet check tells how many');
+ q=post({action:'studentAdd',token:T3,name:'ط8102',cls:'8',bus:'1'});assert(q.code==='WITHDREW','withdrew: he is not added a second time ('+q.code+')');
+ assert(st('8102','back').success&&row('8102')[cS]===''&&bus1().total===b0&&post({action:'scan',token:ts,studentId:'8102',op:'board',method:'num'}).success,'came after all: back in the counts and can board');
+ row('8103')[cS]='انسحب';clr();assert(!post({action:'roster',token:T3,bus:'2'}).students.some(s=>s.id==='8103'),'withdrew: typed by hand in the sheet works the same');row('8103')[cS]='';
+ book.ExtraStudents.rows.push(['X1','ط يدوي','7','الإحسان','1','M','',new Date(),'Admin',true,'','','','','','']);clr();
+ assert(st('X1','out').success&&!post({action:'roster',token:T3,bus:'1'}).students.some(s=>s.id==='X1')&&st('X1','back').success&&post({action:'roster',token:T3,bus:'1'}).students.some(s=>s.id==='X1'),'withdrew: a student added by hand, both ways');
+ book.ExtraStudents.rows.pop();
+ // the 33 teams of the camp fit in the results screen
+ const T33=Array.from({length:33},(_,i)=>'فريق'+(i+1));q=post({action:'teamsSave',token:T3,teams:T33});assert(q.success&&q.teams.length===33&&post({action:'mediaList',token:T3}).teams.length===33,'33 teams are kept and shown');
+ q=post({action:'resSaveBatch',token:T3,competition:'كل الفرق',rows:T33.map((t,i)=>({team:t,points:i}))});assert(q.success&&q.saved===33,'33 results are saved at once');
+ book.Results.rows=book.Results.rows.filter(x=>x[2]!=='كل الفرق');
+ NB.forEach(x=>x.length=cS);book.Scans.rows=book.Scans.rows.filter(x=>x[1]!=='8102');book.Settings.rows.push(set0);clr();}
 book.Settings.rows.pop();delete book.Stages;clr();
 assert(/^1:\d\/5 2:\d\/2 4:\d\/1$/.test(tot()),'no Stages tab: counted by the number alone, as before ('+tot()+')');
 }

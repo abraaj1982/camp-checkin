@@ -70,7 +70,7 @@ const I = {
   m_qr: 'QR Code', m_name: 'بحث بالاسم', m_num: 'بحث برقم الطالب', soon: 'قريباً', scanQr: 'وجّه الكاميرا إلى رمز QR الخاص بالطالب', startCam: 'تشغيل الكاميرا', stopCam: 'إيقاف الكاميرا', noCam: 'تعذّر تشغيل الكاميرا. استخدم الاسم أو الرقم.', camDenied: 'لم يُسمح بالكاميرا. من إعدادات المتصفح للموقع اسمح بالكاميرا ثم أعد تحميل الصفحة.',
   nameLbl: 'اكتب اسم الطالب', numLbl: 'اكتب رقم الطالب', none: 'لا توجد نتيجة', student: 'طالب', team: 'الفريق', cls: 'الصف',
   rc: 'جولة التحقق', rcStart: 'بدء جولة التحقق', rcSub: 'نادِ على الأسماء وتأكد أن كل مسجَّل موجود فعلًا في الباص.', rcDepart: 'عند الانطلاق', rcArrive: 'عند الوصول', rcLast: (ph, t, c, tot, ab) => 'آخر جولة (' + (ph === 'arrive' ? 'وصول' : 'انطلاق') + ') ' + t + ': ' + c + ' / ' + tot + (ab ? ' — ' + ab + ' غير موجود' : ' ✓'), rcNever: 'لم تُجرَ جولة بعد', rcHere: 'موجود ✓', rcGone: 'غير موجود ✗', rcBack: 'رجوع', rcOf: (a, b) => 'تم التحقق ' + a + ' من ' + b, rcExit: 'خروج', rcDone: 'انتهت الجولة', rcOk: n => 'كل الطلاب (' + n + ') موجودون ✓', rcGap: n => n + ' مسجَّلون غير موجودين في الباص', rcSend: 'اعتماد وإرسال', rcFix: 'بعد الإرسال سجّل الطالب غير المسجَّل بالاسم، أو تراجع عن تسجيل من ليس موجودًا.', rcSent: 'أُرسلت نتيجة الجولة للقائد', rcNone: 'لا يوجد من سُجّل صعوده بعد.', rcPending: 'تغيير', retrying: names => 'لم يُرسَل بعد، ويُعاد إرساله تلقائياً (لا تُعِد تسجيله): ' + names, board: 'تسجيل الصعود', undo: 'تراجع عن آخر تسجيل', next: 'الطالب التالي', done: 'سُجّل الصعود', undone: 'تم التراجع', undoLocked: 'لا يمكنك التراجع الآن (آخر تسجيل لك وخلال دقيقتين فقط). اطلب من المشرف العام.', undoRow: 'تراجع', confirmUndo: 'التراجع عن صعود هذا الطالب؟',
-  dup: t => 'مسجَّل صعوده مسبقاً' + (t ? ' الساعة ' + t : '') + '. لا يُسجَّل مرتين.', other: (b, s) => 'ليس من باصك. هو في باص ' + b + (s ? ' (المشرف: ' + s + ')' : '') + '. يمكنك الاطلاع فقط.', withdrawn: 'الطالب خرج بإذن.', notFound: 'الطالب غير موجود.',
+  dup: t => 'مسجَّل صعوده مسبقاً' + (t ? ' الساعة ' + t : '') + '. لا يُسجَّل مرتين.', other: (b, s) => 'ليس من باصك. هو في باص ' + b + (s ? ' (المشرف: ' + s + ')' : '') + '. يمكنك الاطلاع فقط.', withdrawn: 'الطالب خرج بإذن.', notFound: 'الطالب غير موجود.', withdrew: '⛔ مسجّل «انسحب» وليس ضمن القادمين. إن كان حاضرًا فأبلغ الإدارة لإعادته، ثم سجّله.',
   otherOffline: 'هذا الطالب ليس في باصك، والبحث في بقية الباصات يحتاج اتصالاً.', bags: 'الأغراض', load: 'تحميل', unload: 'تنزيل', bagCount: 'عدد الحقائب', expected: n => 'المتوقع: ' + n, saveBags: 'تسجيل الأغراض', bagsSaved: 'سُجّلت الأغراض', bagShort: n => 'ينقص ' + n + ' من الحقائب المتوقعة.',
   missing: 'لم يصعدوا بعد', boardedList: 'صعدوا (الأحدث أولاً)', allList: 'الكل', remainShort: 'المتبقي', boardedShort: 'صعدوا', notYet: 'لم يصعد', withdrawnShort: 'خرج', noneBoarded: 'لم يصعد أحد بعد', allIn: 'اكتمل الباص', trip: 'حالة الرحلة', st_boarding: 'الصعود', st_departed: 'انطلق', st_onway: 'في الطريق', st_arrived: 'وصل', shareLoc: 'مشاركة الموقع مع القائد', locOn: 'الموقع يُرسَل', locOff: 'الموقع متوقف', lastSent: t => 'آخر إرسال ' + t,
   pingTitle: '📍 القائد يطلب تشغيل تتبع الباص', pingBtn: 'تشغيل التتبع الآن', pingFrom: n => 'من ' + n,
@@ -80,7 +80,7 @@ const I = {
   m_qr: 'QR Code', m_name: 'Search by name', m_num: 'Search by student number', soon: 'Soon', scanQr: 'Point the camera at the student\'s QR code', startCam: 'Start camera', stopCam: 'Stop camera', noCam: 'Camera unavailable. Use name or number.', camDenied: 'Camera access was blocked. Allow the camera for this site in the browser settings, then reload.',
   nameLbl: "Type the student's name", numLbl: "Type the student's number", none: 'No result', student: 'Student', team: 'Team', cls: 'Grade',
   rc: 'Round check', rcStart: 'Start round check', rcSub: 'Call the names and confirm everyone recorded is really on the bus.', rcDepart: 'At departure', rcArrive: 'At arrival', rcLast: (ph, t, c, tot, ab) => 'Last round (' + (ph === 'arrive' ? 'arrival' : 'departure') + ') ' + t + ': ' + c + ' / ' + tot + (ab ? ' — ' + ab + ' missing' : ' ✓'), rcNever: 'No round yet', rcHere: 'Here ✓', rcGone: 'Not here ✗', rcBack: 'Back', rcOf: (a, b) => 'Checked ' + a + ' of ' + b, rcExit: 'Exit', rcDone: 'Round finished', rcOk: n => 'All students (' + n + ') are here ✓', rcGap: n => n + ' recorded but not on the bus', rcSend: 'Confirm and send', rcFix: 'After sending, record the unregistered student by name, or undo the one who is not here.', rcSent: 'The round result was sent to the leader', rcNone: 'Nobody has boarded yet.', rcPending: 'Change', retrying: names => 'Not sent yet, retrying automatically (do not record again): ' + names, board: 'Mark as boarded', undo: 'Undo last record', next: 'Next student', done: 'Boarding recorded', undone: 'Undone', undoLocked: 'You can no longer undo (only your last record, within 2 minutes). Ask the general supervisor.', undoRow: 'Undo', confirmUndo: 'Undo this student’s boarding?',
-  dup: t => 'Already boarded' + (t ? ' at ' + t : '') + '. Cannot be recorded twice.', other: (b, s) => 'Not on your bus. Student is on bus ' + b + (s ? ' (supervisor: ' + s + ')' : '') + '. View only.', withdrawn: 'Student has withdrawn.', notFound: 'Student not found.',
+  dup: t => 'Already boarded' + (t ? ' at ' + t : '') + '. Cannot be recorded twice.', other: (b, s) => 'Not on your bus. Student is on bus ' + b + (s ? ' (supervisor: ' + s + ')' : '') + '. View only.', withdrawn: 'Student has withdrawn.', notFound: 'Student not found.', withdrew: '⛔ Marked as withdrawn. If he is here, tell the administration to bring him back, then record him.',
   otherOffline: 'This student is not on your bus, and searching other buses needs a connection.', bags: 'Belongings', load: 'Loading', unload: 'Unloading', bagCount: 'Number of bags', expected: n => 'Expected: ' + n, saveBags: 'Save belongings', bagsSaved: 'Belongings saved', bagShort: n => n + ' of the expected bags missing.',
   missing: 'Not boarded yet', boardedList: 'Boarded (latest first)', allList: 'All', remainShort: 'Remaining', boardedShort: 'Boarded', notYet: 'Not yet', withdrawnShort: 'Withdrawn', noneBoarded: 'No one has boarded yet', allIn: 'Bus full', trip: 'Trip status', st_boarding: 'Boarding', st_departed: 'Departed', st_onway: 'On the way', st_arrived: 'Arrived', shareLoc: 'Share location with the leader', locOn: 'Location is being sent', locOff: 'Location sharing off', lastSent: t => 'Last sent ' + t,
   pingTitle: '📍 The leader asks you to switch on bus tracking', pingBtn: 'Switch tracking on now', pingFrom: n => 'from ' + n,
@@ -152,6 +152,7 @@ function applyServerResult(op, r) {
   if (op.kind === 'photo' && !r.success) { st.banner = { cls: 'bad', msg: LK().photoFail + (r.error ? ' (' + r.error + ')' : '') }; return; }
   if (op.kind === 'scan' && op.body.op === 'board') {
     const who = rosterFind(op.body.studentId), nm = who ? who.name : op.body.studentId;
+    if (!r.success && r.code !== 'DUPLICATE' && st.last && st.last.id === String(op.body.studentId)) st.last = null; // refused: the green «recorded» card must not stay on the screen
     if (!r.success && ['NOT_IN_STAGE', 'NO_STAGE', 'STAGE_ENDED'].indexOf(r.code) !== -1) { // refused by the stage rules: undo what the screen showed, and say why
       if (who) { who.state = 'none'; who.at = ''; who.pending = false; }
       st.banner = { cls: 'bad', msg: nm + ': ' + (r.error || '') }; feedback('bad'); showConfirm({ ok: false, name: nm, reason: r.error || '', mode: 'banner' }); return;
@@ -159,6 +160,10 @@ function applyServerResult(op, r) {
     if (!r.success && r.code === 'NO_COUNTER') { // the bus door refused: he did not pass reception (the phone showed him as boarded while offline)
       if (who) { who.state = 'none'; who.at = ''; who.pending = false; }
       st.banner = { cls: 'bad', msg: LK().noCounterName(nm) }; feedback('bad'); showConfirm({ ok: false, name: nm, reason: LK().noCounter, mode: 'banner' }); return;
+    }
+    if (r.withdrew) { // marked «withdrew», but he is standing there: nobody may miss it
+      if (who) { who.state = 'none'; who.at = ''; who.pending = false; }
+      st.banner = { cls: 'bad', msg: nm + ': ' + L().withdrew }; feedback('bad'); showConfirm({ ok: false, name: nm, reason: L().withdrew, mode: 'banner' }); return;
     }
     if (r.success && r.warn) st.banner = { cls: 'warn', msg: nm + ': ' + (r.warn === 'NO_ARRIVAL' ? L().warnNoArrival : L().warnAlreadyIn) };
   }
@@ -239,7 +244,7 @@ async function identify(idOrObj) {
       // The server says which bus the student is on. If it is MY bus but my saved list does not have him (an older list), the list is the one that is wrong:
       // reload it and treat him as mine (the server checks again when the record is sent).
       if (hit && isMyBus(hit.bus)) { await refreshRoster(true); const m2 = rosterFind(id); st.cur = Object.assign({ mine: true }, m2 || hit); st.bagN = (m2 && m2.bagsExpected) || 0; }
-      else st.cur = hit ? Object.assign({ mine: false }, hit) : { notFound: true, id: id };
+      else st.cur = hit ? Object.assign({ mine: false }, hit) : { notFound: true, id: id, withdrew: !!r.withdrew };
     }
     catch (e) { st.cur = blindTrip(id); }
   } else st.cur = blindTrip(id);
@@ -277,7 +282,7 @@ function board(auto, ovr) {
 let cfmTimer = null;
 function hideConfirm() { clearTimeout(cfmTimer); const e = document.getElementById('cfm'); if (e) e.innerHTML = ''; }
 function refusalText(c) { // why the card would refuse this student (same rules as curCard)
-  const l = L(); if (!c) return ''; if (c.notFound) return l.notFound; if (c.offlineOther) return l.otherOffline;
+  const l = L(); if (!c) return ''; if (c.notFound) return c.withdrew ? l.withdrew : l.notFound; if (c.offlineOther) return l.otherOffline;
   const chk = stageCheck(c), stg = chk.stage || null, anyBusOk = !c.mine && !!(stg && stg.anyBus);
   if (!c.mine && !anyBusOk) return c.guardian && !c.bus ? LK().withG : l.other(c.bus, c.supervisor); if (c.state === 'withdrawn') return l.withdrawn; if (isDup(c, stg)) return l.dup(c.at); if (!chk.ok) return chk.msg; if (c.mine && needCounter(stg) && !c.counter) return LK().noCounter; return '';
 }
@@ -919,7 +924,7 @@ const busNotes = c => { const k = LK(); return (c.guardian ? `<span class="pill 
 const goText = c => (c.bus ? LK().goBus(c.bus) : LK().withG);
 function counterCard(c) {
   const l = L(), k = LK();
-  if (c.notFound) return `<div class="card"><div class="banner bad">${l.notFound} (${esc(c.id)})</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
+  if (c.notFound) return `<div class="card"><div class="banner bad">${c.withdrew ? l.withdrew : l.notFound} (${esc(c.id)})</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
   if (c.offlineOther) return `<div class="card"><div class="banner warn">${l.otherOffline}</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
   const pick = v => st.cPhone === v ? 'background:#A8D285;color:#2B3A1C;border:2px solid #7FA85E' : '';
   let act;
@@ -1110,7 +1115,7 @@ function pickRes(id, mine) { if (mine) identify(id); else pickRemote(st.remote.f
 function curCard() {
   const l = L(), c = st.cur;
   if (MODE === 'counter') return counterCard(c);
-  if (c.notFound) return `<div class="card"><div class="banner bad">${l.notFound} (${esc(c.id)})</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
+  if (c.notFound) return `<div class="card"><div class="banner bad">${c.withdrew ? l.withdrew : l.notFound} (${esc(c.id)})</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
   if (c.offlineOther) return `<div class="card"><div class="banner warn">${l.otherOffline}</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
   const chk = stageCheck(c), stg = chk.stage || null, anyBusOk = !c.mine && !!(stg && stg.anyBus);
   const dup = isDup(c, stg), wd = c.state === 'withdrawn', k = LK(), needC = needCounter(stg);

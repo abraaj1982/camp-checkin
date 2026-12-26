@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-26.3';
+const BUILD = '2026-12-27.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -72,6 +72,7 @@ const ACTIONS_ = {
   tempExit: function(d) { return handleTempExit_(d); },
   busMoveFind: function(d) { return handleBusMoveFind_(d); },
   busMove: function(d) { return handleBusMove_(d); },
+  studentStatus: function(d) { return handleStudentStatus_(d); },
   busState: function(d) { return handleBusState_(d); },
   busStatus: function(d) { return handleBusStatus_(d); },
   markArrived: function(d) { return handleMarkArrived_(d); },
@@ -90,7 +91,7 @@ const ACTIONS_ = {
   updateCase: function(d) { return handleUpdateCase_(d); },
   myCases: function(d) { return handleMyCases_(d); },
   history: function(d) { return handleHistory_(d); },
-  custodyFind: function(d) { return handleCustodyFind_(d); },
+  custodyFind: function(d) { return handleCustodyFind_(tidQ_(d)); },
   custodyRecord: function(d) { return handleCustodyRecord_(d); },
   custodySummary: function(d) { return handleCustodySummary_(d); },
   withdrawStart: function(d) { return handleWithdrawStart_(d); },
@@ -116,7 +117,7 @@ const ACTIONS_ = {
   gateCheck: function(d) { return handleGateCheck_(tidQ_(d)); },
   gateConfirm: function(d) { return handleGateConfirm_(d); },
   withdrawList: function(d) { return handleWithdrawList_(d); },
-  medFind: function(d) { return handleMedFind_(d); },
+  medFind: function(d) { return handleMedFind_(tidQ_(d)); },
   medInfo: function(d) { return handleMedInfo_(d); },
   medRoster: function(d) { return handleMedRoster_(d); },
   medOpen: function(d) { return handleMedOpen_(d); },
@@ -134,7 +135,7 @@ const ACTIONS_ = {
   programReview: function(d) { return handleProgramReview_(d); },
   teamsSave: function(d) { return handleTeamsSave_(d); },
   roundSave: function(d) { return handleRoundSave_(d); },
-  receptionFind: function(d) { return handleReceptionFind_(d); },
+  receptionFind: function(d) { return handleReceptionFind_(tidQ_(d)); },
   receptionArrive: function(d) { return handleReceptionArrive_(d); },
   receptionUndo: function(d) { return handleReceptionUndo_(d); },
   receptionList: function(d) { return handleReceptionList_(d); },
@@ -220,7 +221,8 @@ const STUDENT_HEADERS_ = {
   medical: ['medical notes', 'medical', 'health', 'chronic', 'ملاحظات طبية', 'الحالة الصحية'],
   age: ['age', 'العمر', 'age (years)'],
   dob: ['date of birth', 'dob', 'birth date', 'birthdate', 'birthday', 'تاريخ الميلاد', 'تاريخ الولادة'],
-  trip: ['trip', 'external trip', 'رحلة', 'الرحلة', 'رحلة خارجية', 'الرحلة الخارجية']
+  trip: ['trip', 'external trip', 'رحلة', 'الرحلة', 'رحلة خارجية', 'الرحلة الخارجية'],
+  status: ['status', 'الحالة'] // «انسحب» = he withdrew before the camp: kept in the sheet, counted nowhere
 };
 const STUDENT_REQUIRED_ = ['id', 'name', 'bus'];
 
@@ -277,10 +279,22 @@ function busLeg_() {
   const first = Math.min.apply(null, out), day = Math.floor((first + MUSCAT_MS_) / 86400000) * 86400000 - MUSCAT_MS_; // from midnight (Muscat) of that day
   return Date.now() >= day ? 'back' : 'go';
 }
+// Withdrew before the camp (the Status column says «انسحب», written by the administrator's screen or by hand in the sheet):
+// r.students = who is really coming, so every count, list and report leaves him out; r.gone = the withdrawn, for the administrator's screen.
+const WITHDREW_ = 'انسحب', WITHDREW_RE_ = /^\s*(انسح|منسحب|withdr)/i;
+function goneStudent_(id) {
+  const key = String(id === undefined || id === null ? '' : id).trim().toLowerCase(); if (!key) return null;
+  return readStudents_().gone.filter(function(s) { return s.id.toLowerCase() === key || (s.tid && s.tid.toLowerCase() === key); })[0] || null;
+}
+// The answer when a scanned number is not on the list: unknown, or a withdrawn student who is standing there after all.
+function noStudent_(id) {
+  return goneStudent_(id) ? { success: false, code: 'NOT_FOUND', withdrew: true, error: 'مسجّل «انسحب». إن كان حاضرًا فأبلغ الإدارة لإعادته' } : { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+}
 function readStudents_(fresh) {
   const r = readStudentRows_(fresh), leg = busLeg_();
   r.leg = leg;
-  r.students.forEach(function(s) {
+  r.gone = r.students.filter(function(s) { return s.withdrew; }); r.students = r.students.filter(function(s) { return !s.withdrew; });
+  r.students.concat(r.gone).forEach(function(s) {
     s.busGo = s.bus; if (s.busBack === undefined) s.busBack = s.bus;
     const cell = leg === 'back' ? s.busBack : s.busGo;
     s.byGuardian = cell === GUARDIAN_CELL_; s.bus = s.byGuardian ? '' : cell;
@@ -319,6 +333,7 @@ function readStudentRows_(fresh) {
       dob: cols.dob !== -1 ? dobText_(cell(data[i], 'dob')) : '', // only the doctor's screen (medInfo) ever sends this
       age: cols.dob !== -1 && cell(data[i], 'dob') !== '' ? ageFromDob_(cell(data[i], 'dob')) : String(cell(data[i], 'age') === undefined || cell(data[i], 'age') === null ? '' : cell(data[i], 'age')).trim().slice(0, 4), // the birth date itself is never sent anywhere, only the age
       trip: isYes_(cell(data[i], 'trip')),
+      withdrew: WITHDREW_RE_.test(String(cell(data[i], 'status') || '')) ? String(cell(data[i], 'status')).trim() : '',
       _row: i + 1
     });
   }
@@ -564,7 +579,7 @@ function handleLookup_(data) {
     const sc = scanStates_(), states = sc.states, stages = readStages_(), pids = photoIds_();
     const res = students.filter(function(s) { return s.id.toLowerCase() === q || s.id.indexOf(q) === 0 || String(s.tid || '').toLowerCase() === q || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); })
       .slice(0, 8).map(function(s) { const o = publicStudent_(s, states[s.id], true); if (stages) o.stagesOk = stagesOf_(stages, s); o.counter = counterView_(sc, s.id); o.moved = sc.moved[s.id] || ''; o.out = outView_(sc, s.id); outExtra_(o, sc, s.id); o.hasPhoto = !!pids[s.id]; return o; });
-    return { success: true, results: res };
+    return { success: true, results: res, withdrew: !res.length && !!goneStudent_(q) };
   });
 }
 
@@ -583,7 +598,7 @@ function handleScan_(data) {
       return { success: false, code: 'BAD_METHOD', error: 'طريقة تسجيل غير مقبولة' };
     }
     const student = findStudent_(data.studentId);
-    if (!student) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+    if (!student) return noStudent_(data.studentId);
     // Stages: once the Stages tab exists, a scan records the movement of the stage that is open NOW for this student (by date + time).
     const stages = readStages_(), atMs = scanTime_(data), want = String(data.stageId || '').trim();
     let stage = null, late = false;
@@ -1192,7 +1207,7 @@ function handleCounter_(data) {
     const op = String(data.op);
     if (['arrive', 'undo'].indexOf(op) === -1) return { success: false, code: 'BAD_REQUEST', error: 'Invalid request' };
     const student = findStudent_(data.studentId);
-    if (!student) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+    if (!student) return noStudent_(data.studentId);
     const clientId = String(data.clientId || '').slice(0, 60);
     const sheet = scansSheet_();
     const lock = LockService.getScriptLock();
@@ -1689,9 +1704,9 @@ function handleBusMoveFind_(data) {
   return withAuth_(data, isAdmin_, function() {
     const q = String(data.q || '').trim().toLowerCase(), r = readStudents_(), t = {};
     r.students.forEach(function(s) { [s.busGo, s.busBack].forEach(function(b) { if (b && b !== GUARDIAN_CELL_) t[b] = 1; }); });
-    const moved = scanStates_().moved, view = function(s) { return { id: s.id, name: s.name, cls: s.cls, team: s.team, tid: s.tid || '', go: s.busGo, back: s.busBack, manual: !!s.manual, moved: moved[s.id] || '' }; };
+    const sc = scanStates_(), moved = sc.moved, view = function(s) { return { withdrew: s.withdrew || '', state: sc.states[s.id] ? sc.states[s.id].state : '', counter: sc.counter[s.id] ? fmtTime_(sc.counter[s.id].at) : '', id: s.id, name: s.name, cls: s.cls, team: s.team, tid: s.tid || '', go: s.busGo, back: s.busBack, manual: !!s.manual, moved: moved[s.id] || '' }; };
     const count = {}; r.students.forEach(function(s) { const g = gradeOf_(s.cls), k = g !== null && g <= 6 ? '4-6' : '7-11'; [['go', s.busGo], ['back', s.busBack]].forEach(function(x) { const key = x[0] + '|' + k + '|' + x[1]; count[key] = (count[key] || 0) + 1; }); });
-    return { success: true, leg: r.leg, hasBack: r.cols.back !== -1, buses: Object.keys(t).sort(function(a, b) { return Number(a) - Number(b); }), count: count,
+    return { success: true, gone: r.gone.map(view), total: r.students.length, leg: r.leg, hasBack: r.cols.back !== -1, buses: Object.keys(t).sort(function(a, b) { return Number(a) - Number(b); }), count: count,
       withGuardian: r.students.filter(function(s) { return s.busGo === GUARDIAN_CELL_ || s.busBack === GUARDIAN_CELL_; }).map(view),
       results: q ? r.students.filter(function(s) { return s.id.toLowerCase().indexOf(q) === 0 || String(s.tid || '').toLowerCase() === q || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); }).slice(0, 12).map(view) : [] };
   });
@@ -1726,6 +1741,37 @@ function handleBusMove_(data) {
       appendSafe_(scansSheet_(), [new Date(), s.id, 'busmove', to === GUARDIAN_CELL_ ? '' : to, user.Username, 'admin', clientId, note]);
       writeAudit_(user.Username, 'BUS_MOVE', s.id, note);
       return { success: true, note: note };
+    } finally { lock.releaseLock(); }
+  });
+}
+
+// A student who will not come (a last-minute withdrawal), or who comes after all. Administrator only; written in the sheet's Status column.
+// Only for somebody who is NOT recorded as arrived: whoever is on the bus or in the camp leaves through the exit screen, with his guardian.
+function handleStudentStatus_(data) {
+  return withAuth_(data, isAdmin_, function(user) {
+    const out = data.op === 'out', id = String(data.studentId || '').trim(), why = String(data.reason || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!out && data.op !== 'back') return { success: false, code: 'BAD_REQUEST', error: 'Invalid request' };
+    const lock = LockService.getScriptLock(); lock.waitLock(10000);
+    try {
+      const r = readStudents_(true), find = function(l) { return l.filter(function(x) { return x.id === id; })[0]; }, s = find(r.students) || find(r.gone);
+      if (!s) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+      if (!!s.withdrew === out) return { success: true, repeated: true };
+      if (out && scanStates_().states[id]) return { success: false, code: 'ARRIVED', error: 'مسجَّل صعوده أو وصوله. إن نزل من الباص قبل التحرك فليتراجع المشرف عن صعوده أولًا، وإن كان في المخيم فخروجه من شاشة الاستئذان' };
+      const text = out ? WITHDREW_ + ' · ' + Utilities.formatDate(new Date(), 'Asia/Muscat', 'yyyy-MM-dd HH:mm') + (why ? ' · ' + why : '') : '';
+      if (s.manual) {
+        const h = extraSheet_().getDataRange().getValues()[0];
+        extraSheet_().getRange(s._row, h.indexOf('Active') + 1).setValue(out ? text : true);
+      } else {
+        if (r.cols.status === -1) return { success: false, code: 'NO_COLUMN', error: 'أضف عمود Status في شيت الطلاب أولًا' };
+        const sh = SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(SHEET_NAME);
+        // the row is checked again right before writing: somebody may have sorted the sheet meanwhile
+        if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== s.id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب الشيت. حاول مرة أخرى' };
+        sh.getRange(s._row, r.cols.status + 1).setValue(text);
+      }
+      clearStudentsCache_();
+      try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* they renew themselves in seconds */ }
+      writeAudit_(user.Username, out ? 'STUDENT_WITHDREW' : 'STUDENT_BACK', s.id, why);
+      return { success: true };
     } finally { lock.releaseLock(); }
   });
 }
@@ -1767,6 +1813,7 @@ function checkStudentSheet_() {
   result.students.forEach(function(st) { const k = normNameKey_(st.name).split(' ').sort().join(' '); if (!k) return; if (nameSeen[k]) { const o = nameSeen[k]; sameName.push('«' + o.name + '» (رقم ' + o.id + (o.bus ? '، باص ' + o.bus : '') + ') و«' + st.name + '» (رقم ' + st.id + (st.bus ? '، باص ' + st.bus : '') + ')'); } else nameSeen[k] = st; });
   if (sameName.length) report.notes.push('أسماء متشابهة (غالبًا طالبان مختلفان، تأكد من التسجيل): ' + sameName.slice(0, 15).join('، ') + (sameName.length > 15 ? ' …' : ''));
   if (noBus.length) { report.ok = false; report.problems.push('طلاب بلا باص: ' + noBus.join(', ')); }
+  if (result.gone.length) report.notes.push('انسحبوا (لا يُحسبون في أي عدد أو كشف): ' + result.gone.length);
   const byG = result.students.filter(function(st) { return st.byGuardian; }).length;
   if (byG) report.notes.push((result.leg === 'back' ? 'يرجعون' : 'يأتون') + ' مع ولي الأمر (بلا باص): ' + byG);
   if (result.cols.back !== -1) report.notes.push('باص الرجوع يختلف عن الذهاب: ' + result.students.filter(function(st) { return st.busBack !== st.busGo; }).length + ' (منهم مع ولي الأمر: ' + result.students.filter(function(st) { return st.busBack === GUARDIAN_CELL_; }).length + ') · المعروض الآن: ' + (result.leg === 'back' ? 'الرجوع' : 'الذهاب'));
@@ -2100,7 +2147,7 @@ function handleReadiness_(data) {
 // of operation and the time. «Last seen» comes from LastActivityAt, which is stamped at most every 5 minutes, so «online»
 // means «seen in the last 10 minutes».
 const ACT_LABELS_ = { board: 'سجّل صعود طالب', exit: 'سجّل خروج طالب', undo: 'تراجع عن تسجيل', counter: 'نقطة الاستلام', counter_undo: 'تراجع في الاستلام', temp_exit: 'خروج مؤقت من الباص', temp_return: 'عودة من خروج مؤقت', busmove: 'غيّر باص طالب' };
-const ACT_AUDIT_LABELS_ = { LOGIN_SUCCESS: 'سجّل الدخول', LOGIN_PASSKEY: 'دخل بالوجه', CALL_SENT: 'أرسل نداءً', PUSH_ON: 'فعّل التنبيهات', PASSKEY_ADDED: 'فعّل الدخول بالوجه', ROUND_SAVED: 'سجّل جولة تحقق', CREATE_USER: 'أنشأ حسابًا', USER_PROFILE_UPDATED: 'عدّل حسابًا' };
+const ACT_AUDIT_LABELS_ = { LOGIN_SUCCESS: 'سجّل الدخول', LOGIN_PASSKEY: 'دخل بالوجه', CALL_SENT: 'أرسل نداءً', PUSH_ON: 'فعّل التنبيهات', PASSKEY_ADDED: 'فعّل الدخول بالوجه', ROUND_SAVED: 'سجّل جولة تحقق', CREATE_USER: 'أنشأ حسابًا', USER_PROFILE_UPDATED: 'عدّل حسابًا', STUDENT_WITHDREW: 'سجّل انسحاب طالب', STUDENT_BACK: 'أعاد طالبًا منسحبًا' };
 function handleStaffActivity_(data) {
   return withAuth_(data, requirePerm_('activity'), function() {
     const cache = CacheService.getScriptCache();
