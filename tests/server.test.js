@@ -1542,6 +1542,7 @@ if(book.MarketBuys)book.MarketBuys.rows.length=1;
 let m=post({action:'marketState',token:tS});assert(m.success&&m.groups.length===3&&m.groups[2].teams.length===8&&m.items.length===30&&m.phase==='wed','market: three groups, eight teams for 10-11, thirty items');
 const t0=m.groups[0].teams[0],t1=m.groups[0].teams[1];assert(t0.balance===26+t0.coins&&t0.coins<=25,'balance = 26 + coins');
 assert(!post({action:'marketState',token:post({action:'login',username:'mktbus',password:'mb-12345'}).token}).success,'market: activity staff only');
+assert(post({action:'createUser',token:A,username:'mktsell',password:'ms-12345',fullName:'بائع السوق',role:'supervisor',permissions:['market'],committees:[]}).success,'the market permission can be given');{const tM=post({action:'login',username:'mktsell',password:'ms-12345'}).token,q=post({action:'marketState',token:tM});assert(q.success&&!q.canManage,'seller: opens the market, does not manage it');assert(!post({action:'actConfig',token:tM}).success&&!post({action:'marketSet',token:tM,phase:'open'}).success,'seller: no points, no prices');}
 const B=(team,o,c)=>post(Object.assign({action:'marketBuy',token:tS,team,clientId:c},o));
 let r=B(t0.key,{item:'plant'},'k1');assert(!r.success&&r.code==='CLOSED','later items are closed on Wednesday');
 r=B(t0.key,{kit:true},'k2');assert(r.success&&r.balance===t0.balance-26,'the starting kit costs 26');

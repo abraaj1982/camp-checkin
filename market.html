@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>قرية الخيام — MUKHAYYAM</title>
+<title>سوق المخيم — MUKHAYYAM</title>
 <link rel="stylesheet" href="theme.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#372A25">
@@ -44,7 +44,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9
 const token = sessionStorage.getItem('mukhayyam_token');
 let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
 const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
-if (!token) location.href = 'login.html'; else if (!can('actenter') && !can('actpublish')) location.href = 'hub.html';
+if (!token) location.href = 'login.html'; else if (!can('market') && !can('actenter') && !can('actpublish')) location.href = 'hub.html';
 const $ = id => document.getElementById(id);
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
@@ -86,7 +86,7 @@ async function load() {
 }
 // The same row of tabs as activities.html (two pages, one menu).
 const HEAD = new URLSearchParams(location.search).get('m') === 'head', ACT = 'activities.html' + (HEAD ? '?m=head' : '');
-const tabs = () => `<div class="tabs"><button data-go="${ACT}">${HEAD ? '📨 المراجعة' : '🏅 الأنشطة'}</button>${HEAD ? '' : `<button data-go="${ACT}#extra">⭐ إضافية</button>`}<button data-go="${ACT}#totals">🏆 الترتيب</button><button class="on">🏕️ السوق</button></div>`;
+const tabs = () => !can('actenter') && !can('actpublish') ? '' : `<div class="tabs"><button data-go="${ACT}">${HEAD ? '📨 المراجعة' : '🏅 الأنشطة'}</button>${HEAD ? '' : `<button data-go="${ACT}#extra">⭐ إضافية</button>`}<button data-go="${ACT}#totals">🏆 الترتيب</button><button class="on">🏕️ السوق</button></div>`;
 const itemOf = k => S.items.find(i => i.key === k);
 const teamOf = k => { let f = null; S.groups.forEach((g, gi) => g.teams.forEach((t, ti) => { if (t.key === k) f = Object.assign({ color: COLORS[ti % 8], group: gi }, t); })); return f; };
 const rankOf = (g, t) => (t.points || t.score ? 1 + g.teams.filter(o => o.score > t.score).length : 0); // the same order as the ranking tab

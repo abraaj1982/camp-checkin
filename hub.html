@@ -424,9 +424,9 @@ function renderTiles() {
     a.innerHTML = '<div class="i">🔁</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Change bus / guardian' : 'نقل باص / مع ولي الأمر';
     box.appendChild(a);
   }
-  if (can('actenter') || can('actpublish')) { // the village market: its own tile, so it can be dropped without touching the activity screens
+  if (can('market') || can('actenter') || can('actpublish')) { // the village market: its own tile, so it can be dropped without touching the activity screens
     const a = document.createElement('a'); a.className = 'tile'; a.href = 'market.html';
-    a.innerHTML = '<div class="i">🏕️</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Camp village' : 'قرية الخيام';
+    a.innerHTML = '<div class="i">🏕️</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Camp market' : 'سوق المخيم';
     box.appendChild(a);
   }
   [['activity', '#activity', '👥', 'متابعة الكوادر', 'Staff follow-up'], ['readiness', '#readiness', '✅', 'جاهزية المخيم', 'Camp readiness']].forEach(x => {
@@ -516,6 +516,7 @@ const PERM_META = {
   stages: ['arrive', 'جدول الوصول والمغادرة', 'بدء وإنهاء مراحل الوصول والرحلة والمغادرة'],
   actenter: ['act', 'مشرف الأنشطة', 'إدخال نتائج الأنشطة وإرسالها للرئيس'],
   actpublish: ['act', 'رئيس الأنشطة', 'مراجعة النتائج واعتمادها ونشرها على شاشة العرض'],
+  market: ['act', 'سوق المخيم', 'يبيع الأغراض للفرق بالعملات، بلا إدخال نقاط'],
   display: ['media', 'شاشة العرض التفاعلية', 'تظهر له الشاشة الكبيرة فقط، بلا نشر'],
   announce: ['media', 'اللجنة الإعلامية: الإعلانات والبرنامج', 'نشر الإعلانات وبرنامج اليوم على شاشة العرض'],
   medical: ['health', 'الصفحة الطبية', 'الحالات الطبية والعلاج والحساسية'],

@@ -1,5 +1,5 @@
 // =============================================================
-// Village market (قرية الخيام) — an ADD-ON on its own: it only READS the published activity results.
+// Village market (سوق المخيم) — an ADD-ON on its own: it only READS the published activity results.
 // To cancel it: delete this file, market.html, its tile in hub.html and the four market* lines in Code.gs.
 // =============================================================
 
@@ -52,6 +52,7 @@ function marketTeams_() {
   return out;
 }
 const MARKET_HEADERS_ = ['Id', 'Time', 'Team', 'Items', 'Total', 'By', 'Status', 'ClientId'];
+const marketPerm_ = requireAnyPerm_(['market', 'actenter', 'actpublish']); // «market» alone = a seller who enters no points
 function marketSheet_() { return actSheet_('MarketBuys', MARKET_HEADERS_); }
 function marketCoins_(p) { return MARKET_STEPS_.reduce(function(s, x) { return s + Math.floor(Math.max(0, Math.min(p, x[1]) - x[0]) / x[2]); }, 0); }
 function marketCfg_() { const c = actJsonSetting_('MarketCfg', {}); return { phase: c.phase || 'wed', items: c.items || {} }; }
@@ -87,7 +88,7 @@ function marketState_() {
   return { phase: cfg.phase, start: MARKET_START_, items: items, groups: groups, buys: buys };
 }
 function handleMarketState_(data) {
-  return withAuth_(data, actAnyPerm_, function(user) {
+  return withAuth_(data, marketPerm_, function(user) {
     const s = marketState_();
     s.buys = s.buys.slice(-40).reverse().map(function(b) { return { id: b.id, time: b.time, team: b.team, items: b.items, total: b.total, by: repUserName_(b.by), mine: sameUsername_(b.by, user.Username) }; });
     return Object.assign({ success: true, canManage: hasPerm_(user, 'actpublish') }, s);
@@ -95,7 +96,7 @@ function handleMarketState_(data) {
 }
 // Buy one item (data.item) or the starting kit (data.kit). Balance, stock and the rules are checked here, under the lock.
 function handleMarketBuy_(data) {
-  return withAuth_(data, actAnyPerm_, function(user) {
+  return withAuth_(data, marketPerm_, function(user) {
     const clientId = String(data.clientId || '').slice(0, 60), lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
@@ -126,7 +127,7 @@ function handleMarketBuy_(data) {
 }
 // Undo a purchase (a mistake): whoever sold it, or the head. The row stays as «void».
 function handleMarketVoid_(data) {
-  return withAuth_(data, actAnyPerm_, function(user) {
+  return withAuth_(data, marketPerm_, function(user) {
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {

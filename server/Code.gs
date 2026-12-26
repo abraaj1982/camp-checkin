@@ -1321,7 +1321,7 @@ const RESET_TABS_ = [
   ['Scans', 'الوصول والاستلام والصعود والخروج المؤقت'], ['Photos', 'صور الطلاب'], ['BusLive', 'حالة الباصات ومواقعها'], ['Rounds', 'جولات التحقق'],
   ['Bags', 'الحقائب'], ['Cases', 'البلاغات'], ['MedicalCases', 'الحالات الطبية'], ['MedClearances', 'إذن الطبيب'], ['Withdrawals', 'الانسحابات'],
   ['Custody', 'الأمانات'], ['LostItems', 'المفقودات'], ['Announcements', 'الإعلانات'], ['Results', 'النتائج'], ['ShirtLog', 'سجل توزيع القمصان'], ['Calls', 'النداءات'],
-  ['ActEntries', 'نتائج الأنشطة المُدخلة'], ['ActPublish', 'نتائج الأنشطة المنشورة'], ['MarketBuys', 'مشتريات قرية الخيام'], ['ExtraStudents', 'الطلاب المضافون يدويًا']
+  ['ActEntries', 'نتائج الأنشطة المُدخلة'], ['ActPublish', 'نتائج الأنشطة المنشورة'], ['MarketBuys', 'مشتريات سوق المخيم'], ['ExtraStudents', 'الطلاب المضافون يدويًا']
 ];
 // The reset is protected by its own secret number (6-12 digits), set from the app by the admin. Only a salted hash is stored; it can never be read back.
 // 5 wrong tries lock the reset for 15 minutes.
