@@ -1650,8 +1650,19 @@ r=post({action:'scan',token:T3,studentId:'8201',op:'board',method:'num',clientId
 wins([-90*H3,-86*H3],[-60*H3,-56*H3],[-6*H3,-4*H3],[H3,3*H3]);
 book.Settings.rows.push(['BusLeg','back']);clr();
 assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, the student who leaves with his guardian is on no bus ('+tot()+')');
+{const row=()=>post({action:'leaderSummary',token:T3}).perBus,b1=()=>row().find(p=>p.bus==='1'),b2=()=>row().find(p=>p.bus==='2');
+ const NB=book.Bus.rows;NB.push(['8105','ط8105','جبل شمس','2','99990308','10','2']);clr();
+ // 8101 came to the camp on Wednesday (boarded): on the way home he is NOT on the bus until his exit is recorded
+ assert(b1().boarded===0&&b1().missing===1,'the way home: a student who only came on Wednesday counts as NOT on the bus');
+ let d=post({action:'busStatus',token:T3,bus:'1',status:'departed'});assert(d.success&&d.missing===1&&d.boarded===0,'the way home: the bus leaves with nobody recorded -> 1 missing (it used to say 0)');
+ clr();assert(post({action:'leaderSummary',token:T3}).alerts.some(a=>a.type==='missing'&&a.bus==='1'),'the way home: the leader gets the red alert');
+ d=post({action:'scan',token:T3,studentId:'8101',op:'board',method:'num',stageId:'S6',clientId:'bg3'});assert(d.success&&d.student.state==='departed'&&d.boarded===1&&d.total===1,'the way home: his exit puts him on the bus');
+ clr();assert(b1().boarded===1&&b1().missing===0,'the way home: everybody recorded -> nobody missing (it used to say all missing)');
+ post({action:'scan',token:T3,studentId:'8105',op:'withdraw'});
+ assert(post({action:'roundSave',token:T3,bus:'1',phase:'depart',absent:['8101'],clientId:'bg4'}).total===1,'the way home: the check round has the students of the bus');
+ assert(b2().missing===2,'the way home: the other bus still waits for its students');}
 book.Settings.rows.pop();delete book.Stages;clr();
-assert(/^1:\d\/5 2:\d\/1 4:\d\/1$/.test(tot()),'no Stages tab: counted by the number alone, as before ('+tot()+')');
+assert(/^1:\d\/5 2:\d\/2 4:\d\/1$/.test(tot()),'no Stages tab: counted by the number alone, as before ('+tot()+')');
 }
 // ---- the cap colour is found by the team NAME of the final sheet (and still by the old «7-9 · 01» label)
 {const src=fs.readFileSync(__dirname+'/../ui.js','utf8'),a=src.indexOf('var CAPS_'),b=src.indexOf('function capOf('),e=src.indexOf('\n}',b)+2;

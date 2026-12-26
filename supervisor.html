@@ -217,7 +217,10 @@ function mates() {
   const x = chosenStage(); if (!x || x.tripOnly) return all;
   return all.filter(s => !s.stagesOk || s.stagesOk.indexOf(x.id) !== -1);
 }
-const counts = () => { const s = mates(); const b = s.filter(x => x.state === 'boarded').length; return { b: b, t: s.length }; };
+// The way home: «boarded» only means he came to the camp on another day. He is on the bus when his exit is recorded in this stage.
+const homeward = () => { const x = MODE === 'bus' ? chosenStage() : null; return !!(x && x.dir === 'out' && !x.tripOnly); };
+const aboard = s => s.state === (homeward() ? 'departed' : 'boarded');
+const counts = () => { const s = mates(); const b = s.filter(aboard).length; return { b: b, t: s.length }; };
 
 /* ---------- scan handling ---------- */
 function parseQr(text) { let t = String(text || '').trim(); const m = t.match(/^MKH:(.+)$/i); if (m) t = m[1]; return t; }
@@ -824,7 +827,7 @@ function roundCard() {
   return `<section class="card"><div class="kl">${l.rc}</div><div class="muted" style="font-size:13px;margin:4px 0 8px">${l.rcSub}</div><button class="btn full" onclick="startRound()">🔍 ${l.rcStart}</button>${last}</section>`;
 }
 function startRound() {
-  const l = L(), list = mates().filter(s => s.state === 'boarded' && !s.via).map(s => ({ id: s.id, name: s.name, mark: '' }));
+  const l = L(), list = mates().filter(s => aboard(s) && !s.via).map(s => ({ id: s.id, name: s.name, mark: '' }));
   if (!list.length) { st.banner = { cls: 'warn', msg: l.rcNone }; render(); return; }
   stopCam && st.cam && stopCam(); st.round = { phase: 'depart', list: list, i: 0, done: false, sent: false }; render();
 }
@@ -993,12 +996,14 @@ function listCard(R, l) {
     return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, pool.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>${chips}
     <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : (s.counter.excused ? `<span class="pill" style="background:${WAIT_TONE.ex[0]};color:#fff">${L().dir === 'rtl' ? 'استأذن: ' : 'Excused: '}${excText(s.counter.excused.reason)}</span>` : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`)}</span>` : s.state === 'boarded' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${resState(s)}<span class="pill bad">${L().dir === 'rtl' ? 'لم يمر بالنقطة 1' : 'Skipped point 1'}</span></span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
   }
-  const miss = mates().filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
-  const done = mates().filter(s => s.state === 'boarded'), outs = outsOf();
+  const home = homeward(), isMiss = s => home ? !aboard(s) && s.state !== 'withdrawn' : ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1;
+  const miss = mates().filter(isMiss);
+  const done = mates().filter(aboard), outs = outsOf();
   const tab = st.listTab === 'out' && !outs.length ? 'all' : st.listTab;
-  const pick = s => tab === 'all' || (tab === 'out' ? !!s.out : tab === 'missing' ? (s.state !== 'boarded' && s.state !== 'withdrawn') : s.state === 'boarded');
+  const pick = s => tab === 'all' || (tab === 'out' ? !!s.out : tab === 'missing' ? (!aboard(s) && s.state !== 'withdrawn') : aboard(s));
   const tabs = [['all', l.allList, mates().length], ['missing', l.remainShort, miss.length], ['done', l.boardedShort, done.length]].concat(outs.length ? [['out', k.outTab, outs.length]] : []);
-  const pillOf = s => s.state === 'boarded' ? (s.out ? `<span class="pill bad">${esc(k.outPill(s.out))}${s.pending ? ' ⏳' : ''}</span>` : `<span class="pill ok">${s.via === 'guardian' ? '🚗' : '✓'} ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>`) + (MODE === 'bus' && !s.out && s.via !== 'guardian' ? (st.outFor === s.id ? ['toilet', 'guardian', 'other'].map(r => `<button class="chip" data-outgo="${r}|${esc(s.id)}">${excText(r)}</button>`).join('') : `<button class="chip" data-outask="${esc(s.id)}">${L().dir === 'rtl' ? '⬇️ نزل' : '⬇️ Off'}</button>`) : '') + (canUndoAny() ? `<button class="chip" data-undoid="${esc(s.id)}">${l.undoRow}</button>` : '')
+  const pillOf = s => home && s.state !== 'withdrawn' ? (aboard(s) ? `<span class="pill ok">✓ ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>${canUndoAny() ? `<button class="chip" data-undoid="${esc(s.id)}">${l.undoRow}</button>` : ''}` : `<span class="pill warn">${l.notYet}</span>`)
+    : s.state === 'boarded' ? (s.out ? `<span class="pill bad">${esc(k.outPill(s.out))}${s.pending ? ' ⏳' : ''}</span>` : `<span class="pill ok">${s.via === 'guardian' ? '🚗' : '✓'} ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>`) + (MODE === 'bus' && !s.out && s.via !== 'guardian' ? (st.outFor === s.id ? ['toilet', 'guardian', 'other'].map(r => `<button class="chip" data-outgo="${r}|${esc(s.id)}">${excText(r)}</button>`).join('') : `<button class="chip" data-outask="${esc(s.id)}">${L().dir === 'rtl' ? '⬇️ نزل' : '⬇️ Off'}</button>`) : '') + (canUndoAny() ? `<button class="chip" data-undoid="${esc(s.id)}">${l.undoRow}</button>` : '')
     : s.state === 'on_trip' || s.state === 'departed' ? `<span class="pill">${s.state === 'on_trip' ? l.stTrip : l.stLeft}${s.at ? ' · ' + esc(s.at) : ''}${s.pending ? ' ⏳' : ''}</span>`
     : s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}${s.at ? ' · ' + esc(s.at) : ''}</span>` : `<span class="pill warn">${l.notYet}</span>`;
   const rows = mates().filter(pick).slice().sort((a, b) => tab === 'done' ? String(b.at).localeCompare(String(a.at)) : a.name.localeCompare(b.name, 'ar'));

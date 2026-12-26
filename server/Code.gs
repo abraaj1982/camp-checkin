@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-26.1';
+const BUILD = '2026-12-26.2';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -453,8 +453,11 @@ function busStage_(ms) {
   });
   return cur;
 }
+function stageNow_(stage) { if (stage && stage.grades && !stage.tripOnly) return stage; const c = busStage_(Date.now()); return c && c.stage; }
+// Is he on the bus of this journey? On the way home «boarded» only means he came to the camp on another day: he is on the bus once his EXIT is recorded.
+function aboard_(st, stage) { return !!st && st.state === (stage && stage.dir === 'out' ? 'departed' : 'boarded'); }
 function groupNow_(students, stage) {
-  if (!stage || !stage.grades || stage.tripOnly) { const c = busStage_(Date.now()); stage = c && c.stage; }
+  stage = stageNow_(stage);
   return stage ? students.filter(function(s) { return stageIncludes_(stage, s); }) : students;
 }
 function busMates_(bus, students, stage) { return groupNow_(students.filter(function(s) { return s.bus === String(bus); }), stage); }
@@ -465,11 +468,13 @@ function busTotals_(students) {
   return t;
 }
 function busCounts_(bus, students, states, stage) {
-  const mine = busMates_(bus, students, stage);
+  stage = stageNow_(stage);
+  const mine = busMates_(bus, students, stage), home = !!stage && stage.dir === 'out';
   const missing = [], boarded = [];
   mine.forEach(function(s) {
     const st = states[s.id];
-    if (st && st.state === 'boarded') boarded.push(s); else if (!st) missing.push(s); // left (trip / home / withdrawn) is not "missing"
+    if (aboard_(st, stage)) boarded.push(s);
+    else if (!st || (home && st.state !== 'withdrawn')) missing.push(s); // arrival: left (trip / home / withdrawn) is not "missing". Going home: everyone not on the bus yet, except who left with his guardian
   });
   return { total: mine.length, boarded: boarded.length, missing: missing };
 }
@@ -1512,8 +1517,8 @@ function computeLeaderSummary_() {
     const buses = {};
     groupNow_(students).forEach(function(s) { if (s.bus) buses[s.bus] = true; }); // a student with no bus (came with his guardian) is not a "bus"
     const perBus = Object.keys(buses).sort().map(function(b) {
-      const c = busCounts_(b, students, sc.states), mates = busMates_(b, students);
-      let withGuardian = 0; mates.forEach(function(s) { const x = sc.states[s.id]; if (x && x.state === 'boarded' && x.via === 'guardian') withGuardian++; }); // came with the guardian, not on the bus (already counted in boarded)
+      const c = busCounts_(b, students, sc.states), mates = busMates_(b, students), stg = stageNow_();
+      let withGuardian = 0; mates.forEach(function(s) { const x = sc.states[s.id]; if (aboard_(x, stg) && x.via === 'guardian') withGuardian++; }); // came with the guardian, not on the bus (already counted in boarded)
       let out = 0, counted = 0; mates.forEach(function(s) { if (sc.out[s.id]) out++; if (sc.counter[s.id]) counted++; });
       return { bus: b, total: c.total, boarded: c.boarded, missing: c.missing.length, guardian: withGuardian, out: out, counter: counted };
     });
@@ -1816,7 +1821,7 @@ function handleRoundSave_(data) {
     if (!bus) return { success: false, code: 'BAD_REQUEST', error: 'حسابك غير مرتبط بباص. يُرجى التواصل مع السكرتارية لتعيين باص لك' };
     const clientId = String(data.clientId || '').slice(0, 60);
     const students = readStudents_().students, states = scanStates_().states;
-    const boarded = busMates_(bus, students).filter(function(s) { return states[s.id] && states[s.id].state === 'boarded' && !states[s.id].via; }).map(function(s) { return s.id; });
+    const stg = stageNow_(), boarded = busMates_(bus, students).filter(function(s) { return aboard_(states[s.id], stg) && !states[s.id].via; }).map(function(s) { return s.id; });
     const absent = []; (Array.isArray(data.absent) ? data.absent : []).map(String).forEach(function(id) { if (boarded.indexOf(id) !== -1 && absent.indexOf(id) === -1) absent.push(id); });
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
