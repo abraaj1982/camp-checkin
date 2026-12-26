@@ -833,7 +833,10 @@ function handleSetUserActive_(data) {
 
 // Active permission rows / committee rows straight from the sheet (so adding a row there = adding it here).
 function readActiveCatalog_() {
-  const perms = readSheetAsObjects_('PermissionsCatalog').rows
+  // A permission added by a newer version of the code is offered at once, even before SETUP_createTabs writes it in the sheet.
+  const inSheet = readSheetAsObjects_('PermissionsCatalog').rows, known = inSheet.map(function(r) { return String(r.PermissionKey); });
+  const perms = inSheet.concat(PERMISSIONS_SEED_.filter(function(p) { return known.indexOf(p[0]) === -1; })
+      .map(function(p) { return { PermissionKey: p[0], Label: p[1], Group: p[2], Active: true }; }))
     .filter(function(r) { return r.Active === true && r.PermissionKey; })
     .map(function(r) { return { key: String(r.PermissionKey), label: r.Label, group: r.Group }; });
   const committees = readSheetAsObjects_('Committees').rows
