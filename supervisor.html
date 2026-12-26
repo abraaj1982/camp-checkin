@@ -876,13 +876,14 @@ function photoBox(c, pic) {
 }
 function stuHead(c, pic) {
   const l = L();
-  return `<div style="display:flex;gap:14px;align-items:center">${photoBox(c, pic)}<div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}${c.bus ? `<span class="pill ${c.mine ? 'ok' : 'warn'}">${l.bus(c.bus)}</span>` : ''}</div></div></div>`;
+  return `<div style="display:flex;gap:14px;align-items:center">${photoBox(c, pic)}<div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${capTag(c.team)}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}${c.bus ? `<span class="pill ${c.mine ? 'ok' : 'warn'}">${l.bus(c.bus)}</span>` : ''}</div></div></div>`;
 }
 function marks(c) {
   const k = LK();
   if (c.counter) return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="pill ok">${k.mArr}</span><span class="pill ${c.counter.phone ? 'ok' : ''}">${c.counter.phone ? k.mPhone : k.mNoPhone}</span><span class="pill ok">${k.mPass}</span></div>`;
   return `<div style="margin-top:10px"><span class="pill bad">${k.mNo}</span></div>`;
 }
+const capTag = team => { const c = window.capOf && capOf(team); return c ? `<div style="flex-basis:100%;background:${c.color};color:${c.ink};border:2px solid rgba(0,0,0,.25);border-radius:12px;padding:8px 12px;font-size:19px;font-weight:800;text-align:center">${st.lang === 'en' ? 'Cap ' + c.photo : 'القبعة: ' + c.name}</div>` : ''; };
 function counterCard(c) {
   const l = L(), k = LK();
   if (c.notFound) return `<div class="card"><div class="banner bad">${l.notFound} (${esc(c.id)})</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
@@ -1028,7 +1029,7 @@ function curCard() {
   else act = `<button class="btn full" style="margin-top:14px;position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)" onclick="board()">${l.board}</button>`;
   const exp = c.bagsExpected || 0;
   const bags = ''; // the bag count step is switched off (the bags team works outside the system)
-  return `<div class="card" style="border-color:${c.mine && !dup && !wd ? 'var(--brand)' : 'var(--line)'}"><div style="display:flex;gap:14px;align-items:center">${photoBox(c)}<div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}<span class="pill ${c.mine ? 'ok' : 'bad'}">${l.bus(c.bus)}</span></div></div></div>${c.mine && (needC || c.counter) ? marks(c) : ''}${act}${bags}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
+  return `<div class="card" style="border-color:${c.mine && !dup && !wd ? 'var(--brand)' : 'var(--line)'}"><div style="display:flex;gap:14px;align-items:center">${photoBox(c)}<div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${l.student} ${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${capTag(c.team)}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}<span class="pill ${c.mine ? 'ok' : 'bad'}">${l.bus(c.bus)}</span></div></div></div>${c.mine && (needC || c.counter) ? marks(c) : ''}${act}${bags}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.cancel}</button></div>`;
 }
 // My reports: only what THIS supervisor sent, with the status the leader gave it.
 async function loadMyReports() { if (!navigator.onLine) return; try { const r = await api({ action: 'myCases' }); if (r.success) { st.myRep = r.cases; store.set('myrep', r.cases); render(); } } catch (e) {} }

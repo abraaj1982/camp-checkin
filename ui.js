@@ -128,3 +128,13 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { show(); link(); }); else { show(); link(); }
 })();
+
+// Cap colour of a team «G7-9 Team 01» (from the camp management report): the desk hands the right cap on arrival.
+var CAPS_ = { LG: ['رمادي فاتح', '#D9D9D9', 7], MA: ['خمري', '#800000', 9], RB: ['أزرق ملكي', '#2F5FD0', 15], NB: ['كحلي', '#1F2A5A', 14], LB: ['أزرق فاتح', '#ADD8E6', 5], BO: ['برتقالي فاقع', '#FF5F00', 13], BK: ['أسود', '#000000', 6], KH: ['كاكي', '#C3B091', 12], DG: ['أخضر غامق', '#006400', 3], LY: ['أصفر ليموني', '#FFF566', 4], OR: ['برتقالي', '#FFA500', 2], SB: ['سماوي', '#5DADE2', 8], LN: ['أخضر فاتح', '#90EE90', 11], YE: ['أصفر', '#FFD400', 16], RD: ['أحمر', '#E00000', 17], GR: ['رمادي', '#808080', 10] };
+var TEAM_CAPS_ = { '4-6': 'LG MA RB NB LB BO BK KH DG LY OR SB LN YE', '7-9': 'LG MA RB NB LB BO BK KH DG LY RD GR', '10-11': 'LG MA RB NB OR SB LN YE' };
+function capOf(team) {
+  var m = /(4-6|7-9|10-11)\D+?(\d{1,2})\s*$/.exec(String(team || '')); if (!m) return null;
+  var c = CAPS_[TEAM_CAPS_[m[1]].split(' ')[Number(m[2]) - 1]]; if (!c) return null;
+  var n = parseInt(c[1].slice(1), 16), light = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150;
+  return { name: c[0], color: c[1], ink: light ? '#2B1D14' : '#fff', photo: c[2] };
+}

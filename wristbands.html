@@ -128,7 +128,7 @@ const mm2px = mm => Math.round(mm * 3.78 * 2); // 2x for sharper printing
 
 const auto = {};
 function colorOf(team) {
-  if (colors[team]) return colors[team]; if (auto[team]) return auto[team];
+  if (colors[team]) return colors[team]; if (window.capOf && capOf(team)) return capOf(team).color; if (auto[team]) return auto[team];
   const hit = NAMED.find(c => String(team).indexOf(c[0]) !== -1);
   auto[team] = hit ? hit[1] : PALETTE[Object.keys(auto).filter(t => !NAMED.some(c => String(t).indexOf(c[0]) !== -1)).length % PALETTE.length];
   return auto[team];
