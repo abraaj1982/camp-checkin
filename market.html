@@ -36,7 +36,7 @@ body.show .hdr,body.show .hero{display:none}body.show .wrap{max-width:none}body.
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
     <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
-  <section class="hero compact"><div class="ic" aria-hidden="true">🏕️</div><div><h1>قرية الخيام</h1><p>النقاط المنشورة تصير عملات، والفريق يبني خيمته</p></div></section>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🏕️</div><div><h1>سوق المخيم</h1><p>نقاط الأنشطة المنشورة تصير عملات، والفريق يشتري بها لخيمته</p></div></section>
   <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
 </div>
 <script>
@@ -84,9 +84,12 @@ async function load() {
   catch (e) { msg = ['warn', 'تعذّر الاتصال. ستُعاد المحاولة.']; }
   render();
 }
+// The same row of tabs as activities.html (two pages, one menu).
+const HEAD = new URLSearchParams(location.search).get('m') === 'head', ACT = 'activities.html' + (HEAD ? '?m=head' : '');
+const tabs = () => `<div class="tabs"><button data-go="${ACT}">${HEAD ? '📨 المراجعة' : '🏅 الأنشطة'}</button>${HEAD ? '' : `<button data-go="${ACT}#extra">⭐ إضافية</button>`}<button data-go="${ACT}#totals">🏆 الترتيب</button><button class="on">🏕️ السوق</button></div>`;
 const itemOf = k => S.items.find(i => i.key === k);
 const teamOf = k => { let f = null; S.groups.forEach((g, gi) => g.teams.forEach((t, ti) => { if (t.key === k) f = Object.assign({ color: COLORS[ti % 8], group: gi }, t); })); return f; };
-const rankOf = (g, t) => (t.points ? 1 + g.teams.filter(o => o.points > t.points).length : 0);
+const rankOf = (g, t) => (t.points || t.score ? 1 + g.teams.filter(o => o.score > t.score).length : 0); // the same order as the ranking tab
 function why(t, i) {
   if (i.later && S.phase === 'wed') return 'يفتح الخميس';
   if (i.left < 1) return 'نفد';
@@ -99,7 +102,7 @@ function why(t, i) {
 function villageView() {
   const g = S.groups[G];
   return `<div class="seg" style="margin-bottom:10px">${S.groups.map((x, i) => `<button class="${i === G ? 'on' : ''}" data-g="${i}">${esc(x.name)}</button>`).join('')}</div>
-    <div class="tents">${g.teams.map((t, i) => `<button class="tc" data-t="${esc(t.key)}">${tent(t.has, COLORS[i % 8], rankOf(g, t), t.name)}<span class="lb"><b>${esc(t.name)} <small>(${esc(t.letter)})</small></b><span class="bal">${t.balance}</span> <small>عملة</small><br><small class="muted">${t.points ? 'المركز ' + rankOf(g, t) + ' · ' + t.points + ' نقطة' : 'لا نقاط منشورة بعد'}</small></span></button>`).join('')}</div>`;
+    <div class="tents">${g.teams.map((t, i) => `<button class="tc" data-t="${esc(t.key)}">${tent(t.has, COLORS[i % 8], rankOf(g, t), t.name)}<span class="lb"><b>${esc(t.name)} <small>(${esc(t.letter)})</small></b><span class="bal">${t.balance}</span> <small>عملة</small><br><small class="muted">${rankOf(g, t) ? 'المركز ' + rankOf(g, t) + ' · نقاط السوق ' + t.points : 'لا نقاط منشورة بعد'}</small></span></button>`).join('')}</div>`;
 }
 function shopView() {
   const t = teamOf(T), empty = !Object.keys(t.has).length;
@@ -121,9 +124,9 @@ function headView() {
     ${prices ? '<div class="row muted"><span>الغرض</span><span>السعر · الكمية الكلية</span></div>' + S.items.map(i => `<div class="row"><span>${i.icon} ${esc(i.name)}</span><span><input inputmode="numeric" id="p-${i.key}" value="${i.price}" aria-label="السعر"> <input inputmode="numeric" id="s-${i.key}" value="${i.stock}" aria-label="الكمية"> <button class="btn alt" data-save="${i.key}">حفظ</button></span></div>`).join('') : ''}</section>`;
 }
 function render() {
-  if (!S) { $('app').innerHTML = `<div class="banner ${msg ? msg[0] : ''}">${esc(msg ? msg[1] : 'جارٍ التحميل...')}</div>`; return; }
+  if (!S) { $('app').innerHTML = (SHOW ? '' : tabs()) + `<div class="banner ${msg ? msg[0] : ''}">${esc(msg ? msg[1] : 'جارٍ التحميل...')}</div>`; return; }
   if (SHOW) { $('app').innerHTML = villageView(); return; }
-  $('app').innerHTML = (msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '') + (T ? shopView() : villageView() + headView() + logView());
+  $('app').innerHTML = tabs() + (msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '') + (T ? shopView() : villageView() + headView() + logView());
 }
 async function send(payload, ok) {
   if (busy) return; busy = true; msg = ['', 'جارٍ الحفظ...']; render();
@@ -137,7 +140,8 @@ async function send(payload, ok) {
 function buy(p, ok) { const k = p.team + '|' + (p.item || 'kit'); if (!pending || pending.k !== k) pending = { k: k, id: 'mk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }; send(Object.assign({ action: 'marketBuy', clientId: pending.id }, p), ok); }
 $('app').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled || SHOW && !b.dataset.g) return; const d = b.dataset;
-  if (d.g !== undefined) { G = Number(d.g); msg = null; render(); }
+  if (d.go) location.href = d.go;
+  else if (d.g !== undefined) { G = Number(d.g); msg = null; render(); }
   else if (d.t) { T = d.t; msg = null; render(); window.scrollTo(0, 0); }
   else if (d.back) { T = ''; msg = null; render(); }
   else if (d.kit) buy({ team: T, kit: true }, '✓ أخذ الفريق حقيبة البداية');

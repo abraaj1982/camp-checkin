@@ -1345,6 +1345,19 @@ post({action:'createUser',token:tA,username:'cult1',password:'cu-12345',fullName
 post({action:'createUser',token:tA,username:'acthead',password:'ah-12345',fullName:'رئيس الفعاليات',role:'supervisor',permissions:['actpublish'],committees:[]});
 const tSp=post({action:'login',username:'sport1',password:'sp-12345'}).token,tCu=post({action:'login',username:'cult1',password:'cu-12345'}).token,tH=post({action:'login',username:'acthead',password:'ah-12345'}).token,tD=post({action:'login',username:'doc',password:'p7-12345'}).token;
 let r=post({action:'actConfig',token:tD});assert(!r.success,'without the activities permission: nothing');
+// the default list = the participants' guide + the extra points
+r=post({action:'actConfig',token:tH});assert(r.activities.filter(a=>!a.bonus&&a.cats[0]==='7-9').length===10&&r.activities.filter(a=>!a.bonus&&a.cats[0]==='10-11').length===5&&r.activities.filter(a=>a.bonus).length===9,'guide: 10 activities for 7-9, 5 for 10-11, 9 kinds of extra points');
+{const V=(act,t,v,note)=>post({action:'actAdd',token:tH,activity:act,cat:'10-11',grp:'أ',data:{team:t,value:v,note}}),pubB=a=>post({action:'actDecide',token:tH,activity:a,cat:'10-11',grp:'أ',step:'publish'}),tot=()=>post({action:'actTotals',token:tH}).totals['10-11'];
+V('bowling','A',30);V('bowling','B',20);pubB('bowling');
+assert(V('x-tent-thu','B',20).success&&V('x-tent-thu','H',9).success,'tent points, team H too');assert(!V('x-tent-thu','B',-5).success&&!V('x-tent-thu','B',1000).success,'0 to 100 only');
+assert(V('x-tent-thu','B',25).success,'a corrected number replaces the first');
+assert(tot().find(x=>x.team==='B').score===425,'extra points count only once published');pubB('x-tent-thu');
+let t=tot();assert(t.find(x=>x.team==='A').score===500&&t.find(x=>x.team==='B').score===450&&t.find(x=>x.team==='B').bonus===25,'the extra points are added as they are: 85x5+25');
+assert(!V('x-other','A',5).success,'other points need a reason');V('x-other','A',5,'مساعدة');V('x-other','A',-15,'تأخر');pubB('x-other');
+t=tot();assert(t.find(x=>x.team==='A').bonus===-10&&t.find(x=>x.team==='A').score===490,'other points add up, a deduction too');
+const sc=post({action:'actConfig',token:tSp}).activities;assert(sc.some(a=>a.id==='x-fence')&&!sc.some(a=>a.id==='x-tent-thu')&&sc.some(a=>a.id==='racket'),'sports: his activities and the fence, not the scouts points');
+book.ActEntries.rows.length=1;book.ActPublish.rows.length=1;}
+book.Settings.rows.push(['ActList',JSON.stringify(require('./act_types_list'))]);for(const k of Object.keys(cache))if(/^settings|^act_/.test(k))delete cache[k]; // the rest tests the three entry types
 r=post({action:'actConfig',token:tSp});assert(r.success&&r.activities.every(a=>a.com==='sports')&&r.activities.length===5&&!r.canPublish,'the sports supervisor sees the 5 sports activities only');
 r=post({action:'actConfig',token:tCu});assert(r.activities.every(a=>a.com==='cultural')&&r.activities.find(a=>a.id==='bridge').groups.length===3,'the cultural supervisor: his activities, for both categories (3 groups)');
 r=post({action:'actConfig',token:tH});assert(r.success&&r.activities.length===10&&r.canPublish,'the head sees all ten');

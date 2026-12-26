@@ -8,6 +8,7 @@ const OUT = path.join(__dirname, 'results'); fs.mkdirSync(OUT, { recursive: true
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 (async () => {
   const srv = await startServers({ seed: { students: 40, buses: 2, supervisors: 2 } });
+  srv.s.book.Settings.rows.push(['ActList', JSON.stringify(require('../act_types_list'))]);
   const P = srv.s.post, T = srv.s.tokens.admin;
   const mk = (u, perms, com) => P({ action: 'createUser', token: T, username: u, password: 'load-test-1', fullName: 'مستخدم ' + u, role: 'supervisor', permissions: perms, committees: com });
   mk('sport', ['actenter'], ['C08']); mk('cult', ['actenter'], ['C07']); mk('head', ['actpublish'], []);

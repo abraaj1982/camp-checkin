@@ -112,7 +112,7 @@ const ACTIONS_ = {
   withdrawCancel: function(d) { return handleWithdrawCancel_(d); },
   withdrawReopen: function(d) { return handleWithdrawReopen_(d); },
   gateList: function(d) { return handleGateList_(d); },
-  gateCheck: function(d) { return handleGateCheck_(d); },
+  gateCheck: function(d) { return handleGateCheck_(tidQ_(d)); },
   gateConfirm: function(d) { return handleGateConfirm_(d); },
   withdrawList: function(d) { return handleWithdrawList_(d); },
   medFind: function(d) { return handleMedFind_(d); },
@@ -142,7 +142,7 @@ const ACTIONS_ = {
   reportOptions: function(d) { return handleReportOptions_(d); },
   reportData: function(d) { return handleReportData_(d); },
   shirtStock: function(d) { return handleShirtStock_(d); },
-  shirtFind: function(d) { return handleShirtFind_(d); },
+  shirtFind: function(d) { return handleShirtFind_(tidQ_(d)); },
   shirtGive: function(d) { return handleShirtGive_(d); },
   shirtUndo: function(d) { return handleShirtUndo_(d); },
   shirtStockSet: function(d) { return handleShirtStockSet_(d); },
@@ -334,10 +334,13 @@ function clearStudentsCache_() {
   try { const cache = CacheService.getScriptCache(); cache.put('students_cleared_at', String(Date.now()), 600); cache.remove('students_v2'); } catch (e) { /* ignore */ }
 }
 
+// A scanned teaching number (the QR of the participants' guide) becomes the student's own number before the gate / shirts search.
+function tidQ_(d) { if (/^s\d+$/i.test(String(d.q || '').trim())) { const s = findStudent_(d.q); if (s) d.q = s.id; } return d; }
 function findStudent_(id) {
   const key = String(id === undefined || id === null ? '' : id).trim();
   if (!key || key.length > 40) return null;
-  return readStudents_().students.find(function(s) { return s.id === key; }) || null;
+  const all = readStudents_().students, low = key.toLowerCase(); // the QR printed on the participants' guide holds the teaching number (S0123)
+  return all.find(function(s) { return s.id === key; }) || all.find(function(s) { return s.tid && String(s.tid).trim().toLowerCase() === low; }) || null;
 }
 
 // A supervisor looks after one bus or several: AssignedBus holds "3" or "3,7".

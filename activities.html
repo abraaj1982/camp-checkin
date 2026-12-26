@@ -25,7 +25,7 @@
 .pl.draft{background:var(--soft);color:var(--muted)}.pl.submitted{background:#FBF3D7;color:#8A5A12}.pl.returned{background:#F8DCD8;color:#B3261E}.pl.published{background:#DCEFD9;color:#1F6B2E}
 .tm{border:3px solid transparent;border-radius:18px;padding:16px 6px;text-align:center;font-weight:900;font-size:28px;color:#fff;cursor:pointer;user-select:none;font-family:inherit;width:100%;position:relative;transition:transform .1s}
 .tm small{display:block;font-size:12px;font-weight:700;opacity:.9}.tm.win{border-color:#EBBA4E;box-shadow:0 0 0 4px #EBBA4E66;transform:scale(1.03)}.tm.dim{opacity:.35}
-.tA{background:#C0392B}.tB{background:#2471A3}.tC{background:#1E8449}.tD{background:#B9770E}.tE{background:#7D3C98}.tF{background:#283747}.tX{background:#5D6D7E}
+.tA{background:#C0392B}.tB{background:#2471A3}.tC{background:#1E8449}.tD{background:#B9770E}.tE{background:#7D3C98}.tF{background:#283747}.tG{background:#1F6A70}.tH{background:#8C3A5E}.tX{background:#5D6D7E}
 .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-top:10px}.vs .x{font-weight:900;color:var(--muted)}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.grid3 .tm{font-size:22px;padding:12px 4px}
 .badge{position:absolute;top:-8px;inset-inline-start:-6px;background:#EBBA4E;color:#372A25;border-radius:999px;width:28px;height:28px;font-size:15px;display:flex;align-items:center;justify-content:center;font-weight:900}
@@ -66,9 +66,9 @@ if (!token) location.href = 'login.html'; else if (!can('actenter') && !can('act
 
 const ST_NAME = { draft: 'لم تُرسل', submitted: 'بانتظار الاعتماد', returned: 'أُعيدت للتعديل', published: 'منشورة ✓' };
 const TYPE_HINT = { match: 'اضغط على الفريق الفائز', places: 'اضغط على الفرق بترتيب وصولها', number: 'اكتب رقم كل فريق' };
-const st = { theme: pref.get('theme', 'light'), cfg: null, tab: 'enter', cur: null, data: null, msg: null, m: { a: '', b: '', w: '', ga: 0, gb: 0 }, order: [], vals: {}, retNote: '', totals: null };
+const st = { theme: pref.get('theme', 'light'), cfg: null, tab: 'enter', cur: null, data: null, msg: null, m: { a: '', b: '', w: '', ga: 0, gb: 0 }, order: [], vals: {}, bo: { team: '', sign: 1, n: '', why: '' }, retNote: '', totals: null };
 const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
-const tcls = t => 't' + (/^[A-F]$/.test(t) ? t : 'X');
+const tcls = t => 't' + (/^[A-H]$/.test(t) ? t : 'X');
 const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toTimeString().slice(0, 5); };
 
 async function api(payload) {
@@ -101,22 +101,22 @@ function standings(act, teams, entries) {
   const RP = st.cfg.roundPts, PP = st.cfg.placePts;
   if (act.type === 'match') entries.forEach(e => { const d = e.data, A = row[d.a], B = row[d.b]; if (!A || !B) return; A.played++; B.played++; A.gf += +d.ga || 0; A.ga += +d.gb || 0; B.gf += +d.gb || 0; B.ga += +d.ga || 0; if (d.winner === d.a) { A.won++; A.pts += 3; } else if (d.winner === d.b) { B.won++; B.pts += 3; } });
   else if (act.type === 'places') entries.forEach(e => (e.data.order || []).forEach((t, i) => { if (row[t]) { row[t].pts += RP[i] || 0; row[t].rounds++; } }));
-  else entries.slice().reverse().forEach(e => { const r = row[e.data.team]; if (r && e.data.value !== '' && isFinite(+e.data.value)) r.value = +e.data.value; });
+  else entries.slice().reverse().forEach(e => { const r = row[e.data.team]; if (r && e.data.value !== '' && isFinite(+e.data.value)) r.value = +e.data.value + (act.sum ? r.value || 0 : 0); });
   const score = r => act.type === 'number' ? r.value : r.pts, has = r => act.type === 'number' ? r.value !== null : entries.length > 0, dir = act.type === 'number' && act.high === false ? 1 : -1;
   const list = teams.map(t => row[t]), ranked = list.filter(has).sort((x, y) => dir * (score(x) - score(y)) || (act.type === 'match' ? ((y.gf - y.ga) - (x.gf - x.ga)) || (y.gf - x.gf) : 0));
-  ranked.forEach((r, i) => { const p = ranked[i - 1]; r.place = (p && score(p) === score(r) && (act.type !== 'match' || (p.gf - p.ga === r.gf - r.ga && p.gf === r.gf))) ? p.place : i + 1; r.points = PP[r.place - 1] || 0; });
+  ranked.forEach((r, i) => { const p = ranked[i - 1]; r.place = (p && score(p) === score(r) && (act.type !== 'match' || (p.gf - p.ga === r.gf - r.ga && p.gf === r.gf))) ? p.place : i + 1; r.points = act.bonus ? r.value : PP[r.place - 1] || 0; });
   return ranked.concat(list.filter(r => !has(r)).map(r => Object.assign(r, { place: null, points: 0 })));
 }
 const medal = p => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p ? '#' + p : '—';
 
 /* ---------- views ---------- */
-function homeView() {
-  const acts = HEAD ? st.cfg.activities.map(a => Object.assign({}, a, { groups: a.groups.filter(g => g.status !== 'draft') })).filter(a => a.groups.length) : st.cfg.activities, l = acts.length;
+function homeView(extra) {
+  const all = HEAD ? st.cfg.activities.map(a => Object.assign({}, a, { groups: a.groups.filter(g => g.status !== 'draft') })).filter(a => a.groups.length) : st.cfg.activities, acts = HEAD ? all : all.filter(a => !!a.bonus === !!extra), l = acts.length;
   if (HEAD && !l) return `<div class="card muted">لا توجد نتائج مُرسلة للمراجعة بعد.</div>`;
-  if (!l) return `<div class="card muted">لا توجد أنشطة لحسابك.</div>`;
+  if (!l) return `<div class="card muted">${extra ? 'لا توجد نقاط إضافية لحسابك.' : 'لا توجد أنشطة لحسابك. جرّب «إضافية».'}</div>`;
   const pending = acts.reduce((n, a) => n + a.groups.filter(g => g.status === 'submitted').length, 0);
   return (st.cfg.canPublish && pending ? `<div class="banner warn">🏅 ${pending} ${pending === 1 ? 'نتيجة بانتظار' : 'نتائج بانتظار'} اعتمادك</div>` : '') + acts.map(a => `<section class="card">
-    <div class="act"><div class="aic">${a.icon}</div><div><b>${esc(a.name)}</b>${a.tentative ? ' <span class="pl draft">مبدئي</span>' : ''}<div class="muted" style="font-size:12.5px">${TYPE_HINT[a.type]}${a.unit ? ' (' + esc(a.unit) + ')' : ''}</div></div></div>
+    <div class="act"><div class="aic">${a.icon}</div><div><b>${esc(a.name)}</b>${a.tentative ? ' <span class="pl draft">مبدئي</span>' : ''}<div class="muted" style="font-size:12.5px">${a.sum ? 'أي نقاط أخرى أو خصم، مع السبب' : a.bonus ? 'نقاط إضافية تُجمع كما هي (حتى 100)' : (a.day ? a.day + ' · ' : '') + TYPE_HINT[a.type]}</div></div></div>
     <div class="gchips">${a.groups.map(g => `<button class="gchip" data-open="${esc(a.id)}|${esc(g.cat)}|${esc(g.grp)}"><b>${esc(st.cfg.cats[g.cat])} · المجموعة ${esc(g.grp)}</b><span class="pl ${g.status}">${ST_NAME[g.status]}</span> <span class="muted">${g.entries ? g.entries + ' نتيجة' : ''}</span></button>`).join('')}</div></section>`).join('');
 }
 function entryForm() {
@@ -139,9 +139,13 @@ function entryForm() {
       <div class="grid3">${teams.map(t => { const j = st.order.indexOf(t); return `<button class="tm ${tcls(t)}" data-ord="${esc(t)}">${esc(t)}${j !== -1 ? `<span class="badge">${j + 1}</span>` : ''}</button>`; }).join('')}</div>
       <button class="btn go full" style="margin-top:12px" data-savep="1" ${st.order.length >= 2 ? '' : 'disabled'}>✓ حفظ الجولة ${n}</button>`;
   }
+  if (a.sum) { const o = st.bo;
+    return `<div style="font-weight:800">اختر الفريق</div><div class="grid3">${teams.map(t => `<button class="tm ${tcls(t)} ${o.team ? (o.team === t ? 'win' : 'dim') : ''}" data-bt="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <div class="fx" style="align-items:center"><button class="${o.sign > 0 ? 'on' : ''}" data-bs="1">+ إضافة</button><button class="${o.sign < 0 ? 'on' : ''}" data-bs="-1">− خصم</button><input class="num" id="boN" inputmode="numeric" value="${esc(o.n)}" placeholder="النقاط"></div>
+      <input id="boW" type="text" maxlength="80" value="${esc(o.why)}" placeholder="السبب (مثل: مساعدة فريق آخر)" style="margin-top:10px"><button class="btn go full" style="margin-top:12px" data-saveb="1">✓ حفظ</button>`; }
   const rows = standings(a, teams, liveEntries()), cur = {}; rows.forEach(r => { cur[r.team] = r; });
   const bud = st.data && st.data.budget, changed = Object.keys(st.vals).filter(t => st.vals[t] !== '' && +st.vals[t] !== (cur[t] && cur[t].value));
-  return `<div style="font-weight:800">${esc(a.name)}: ${a.high === false ? 'الأقل يفوز' : 'الأعلى يفوز'}${a.unit ? ' (' + esc(a.unit) + ')' : ''}</div>
+  return `<div style="font-weight:800">${a.bonus ? 'نقاط كل فريق (من 0 إلى 100)، تُضاف كما هي إلى المجموع' : esc(a.name) + ': ' + (a.high === false ? 'الأقل يفوز' : 'الأعلى يفوز') + (a.unit ? ' (' + esc(a.unit) + ')' : '')}</div>
     ${bud && Object.keys(bud).length ? `<div class="banner" style="margin:8px 0 0;background:#FBF3D7;color:#7A5A12">💰 الميزانية من «${esc(st.data.budgetName)}» ظاهرة تحت كل فريق</div>` : ''}
     ${teams.map(t => { const r = cur[t] || {}, v = st.vals[t] !== undefined ? st.vals[t] : (r.value === null || r.value === undefined ? '' : r.value);
       return `<div class="trow"><div class="dot ${tcls(t)}">${esc(t)}</div><div><input class="num ${st.vals[t] !== undefined && st.vals[t] !== '' && +st.vals[t] !== r.value ? 'chg' : ''}" id="v-${esc(t)}" data-val="${esc(t)}" inputmode="decimal" value="${esc(v)}" placeholder="${esc(a.unit || 'رقم')}">${bud && bud[t] !== undefined ? `<div class="muted" style="font-size:12px">💰 ${esc(bud[t])}</div>` : ''}</div><div class="rk">${medal(r.place)}</div></div>`; }).join('')}
@@ -151,12 +155,12 @@ function tableView() {
   const c = st.cur, a = c.act, rows = standings(a, teamsOf(c.cat, c.grp), liveEntries());
   const head = a.type === 'match' ? '<th>لعب</th><th>فاز</th><th>أهداف</th><th>نقاط</th>' : a.type === 'places' ? '<th>جولات</th><th>نقاط الجولات</th>' : '<th>' + esc(a.unit || 'النتيجة') + '</th>';
   const cells = r => a.type === 'match' ? `<td>${r.played}</td><td>${r.won}</td><td>${r.gf}-${r.ga}</td><td><b>${r.pts}</b></td>` : a.type === 'places' ? `<td>${r.rounds}</td><td><b>${r.pts}</b></td>` : `<td><b>${r.value === null ? '—' : esc(r.value)}</b></td>`;
-  return `<section class="card"><h2 class="h2" style="margin-bottom:6px">الترتيب الآن</h2><table class="st"><tr><th>المركز</th><th>الفريق</th>${head}<th>نقاط المركز</th></tr>${rows.map(r => `<tr><td>${medal(r.place)}</td><td><b>${esc(r.team)}</b></td>${cells(r)}<td>${r.place ? r.points : '—'}</td></tr>`).join('')}</table>
-    <div class="muted" style="font-size:12px;margin-top:6px">نقاط المراكز: ${st.cfg.placePts.slice(0, 6).join(' / ')} · تُحسب تلقائيًا</div></section>`;
+  return `<section class="card"><h2 class="h2" style="margin-bottom:6px">الترتيب الآن</h2><table class="st"><tr><th>المركز</th><th>الفريق</th>${head}${a.bonus ? '' : '<th>نقاط المركز</th>'}</tr>${rows.map(r => `<tr><td>${medal(r.place)}</td><td><b>${esc(r.team)}</b></td>${cells(r)}${a.bonus ? '' : `<td>${r.place ? r.points : '—'}</td>`}</tr>`).join('')}</table>
+    <div class="muted" style="font-size:12px;margin-top:6px">${a.bonus ? 'تدخل في مجموع الفريق بعد أن ينشرها رئيس الأنشطة' : `نقاط المراكز: ${st.cfg.placePts.slice(0, 8).join(' / ')} · تُحسب تلقائيًا`}</div></section>`;
 }
 function entriesView() {
   const c = st.cur, a = c.act, ents = liveEntries(); if (!ents.length) return '';
-  const txt = e => a.type === 'match' ? `${esc(e.data.a)} ضد ${esc(e.data.b)} · الفائز <b>${esc(e.data.winner)}</b>${(e.data.ga || e.data.gb) ? ' (' + e.data.ga + '-' + e.data.gb + ')' : ''}` : a.type === 'places' ? (e.data.order || []).map((t, i) => (i + 1) + '. <b>' + esc(t) + '</b>').join(' · ') : `<b>${esc(e.data.team)}</b>: ${esc(e.data.value)} ${esc(a.unit || '')}`;
+  const txt = e => a.type === 'match' ? `${esc(e.data.a)} ضد ${esc(e.data.b)} · الفائز <b>${esc(e.data.winner)}</b>${(e.data.ga || e.data.gb) ? ' (' + e.data.ga + '-' + e.data.gb + ')' : ''}` : a.type === 'places' ? (e.data.order || []).map((t, i) => (i + 1) + '. <b>' + esc(t) + '</b>').join(' · ') : `<b>${esc(e.data.team)}</b>: <span dir="ltr">${esc(e.data.value)}</span> ${esc(a.unit || '')}${e.data.note ? ' · ' + esc(e.data.note) : ''}`;
   const locked = st.data && st.data.status === 'published' && !st.cfg.canPublish;
   return `<section class="card"><h2 class="h2" style="margin-bottom:4px">ما أُدخل (${ents.length})</h2>${ents.map(e => `<div class="erow ${e.pending ? 'pend' : ''}"><span>${txt(e)}</span><span class="muted" style="font-size:12px">${e.pending ? '⏳' : hm(e.time)}${e.by && e.by !== me() ? ' · ' + esc(e.by) : ''}</span>${locked ? '' : `<button class="x" title="إلغاء" data-void="${esc(e.id || '')}|${esc(e.clientId || '')}">✕</button>`}</div>`).join('')}</section>`;
 }
@@ -173,8 +177,8 @@ function decisionView() {
 }
 function previewView() {
   const c = st.cur, a = c.act, tt = st.totals; if (!tt) return `<section class="card muted">جارٍ تجهيز المعاينة…</section>`;
-  const rows = tt.totals[c.cat] || [], name = st.cfg.cats[c.cat], pp = st.cfg.placePts || [];
-  const g = { activity: a.name, cat: name, grp: '', rows: standings(a, teamsOf(c.cat, c.grp), liveEntries()).filter(r => r.place).slice(0, 8).map(r => ({ team: r.team, place: r.place, points: pp[r.place - 1] || 0 })) };
+  const rows = tt.totals[c.cat] || [], name = st.cfg.cats[c.cat];
+  const g = { activity: a.name, cat: name, grp: '', rows: standings(a, teamsOf(c.cat, c.grp), liveEntries()).filter(r => r.place).slice(0, 8).map(r => ({ team: r.team, place: r.place, points: r.points })) };
   const T = { name, max: rows[0] ? rows[0].max : 100 * (tt.weights[c.cat] || 1), w: tt.weights[c.cat] || 1, rows };
   const kind = st.pv === 'race' ? 'race' : 'last';
   const inner = kind === 'race' && !rows.length ? '<div class="empty">لا توجد نتائج منشورة بعد</div>' : SB.one(kind, T, g, 'pv-' + c.cat);
@@ -192,16 +196,16 @@ function groupView() {
 }
 function totalsView() {
   if (!st.totals) return `<div class="card muted">...</div>`;
-  return Object.keys(st.totals.totals).map(cat => { const rows = st.totals.totals[cat], mx = Math.max(1, ...rows.map(r => r.max));
-    return `<section class="card"><h2 class="h2">${esc(st.cfg.cats[cat])}</h2><div class="muted" style="font-size:12.5px;margin-bottom:6px">متوسط نقاط المراكز في الأنشطة المنشورة × ${st.totals.weights[cat]} (من ${mx})</div>
-      ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done ? i + 1 : 0)}</b><div><b>${esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.done} نشاط · متوسط ${r.avg}</span><div class="bar"><i style="width:${Math.round(r.score / mx * 100)}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
+  return Object.keys(st.totals.totals).map(cat => { const rows = st.totals.totals[cat], mx = Math.max(1, ...rows.map(r => Math.max(r.max, r.score)));
+    return `<section class="card"><h2 class="h2">${esc(st.cfg.cats[cat])}</h2><div class="muted" style="font-size:12.5px;margin-bottom:6px">متوسط نقاط المراكز في الأنشطة المنشورة × ${st.totals.weights[cat]} (من ${100 * st.totals.weights[cat]}) + النقاط الإضافية المنشورة</div>
+      ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done || r.bonus ? i + 1 : 0)}</b><div><b>${esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.done} نشاط · متوسط ${r.avg}${r.bonus ? ' · إضافية <span dir="ltr">' + (r.bonus > 0 ? '+' : '') + r.bonus + '</span>' : ''}</span><div class="bar"><i style="width:${Math.max(0, Math.round(r.score / mx * 100))}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
 }
 function render() {
   if (HEAD) { $('hT').textContent = 'رئيس الأنشطة'; $('hS').textContent = 'مراجعة النتائج المُرسلة واعتمادها ونشرها على شاشة العرض'; document.title = 'رئيس الأنشطة — MUKHAYYAM'; }
   document.documentElement.dataset.theme = st.theme; $('themeBtn').textContent = st.theme === 'light' ? '🌙 داكن' : '☀️ فاتح';
   const ae = document.activeElement, keep = ae && ae.id ? { id: ae.id, pos: ae.selectionStart } : null;
-  const tabs = `<div class="tabs"><button class="${st.tab === 'enter' ? 'on' : ''}" data-tab="enter">${HEAD ? '📨 للمراجعة' : '🏅 الأنشطة'}</button><button class="${st.tab === 'totals' ? 'on' : ''}" data-tab="totals">🏆 الترتيب العام</button></div>`;
-  $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${!st.cfg ? '<div class="card muted">...</div>' : st.cur ? groupView() : tabs + (st.tab === 'totals' ? totalsView() : homeView())}`;
+  const tabs = `<div class="tabs"><button class="${st.tab === 'enter' ? 'on' : ''}" data-tab="enter">${HEAD ? '📨 المراجعة' : '🏅 الأنشطة'}</button>${HEAD ? '' : `<button class="${st.tab === 'extra' ? 'on' : ''}" data-tab="extra">⭐ إضافية</button>`}<button class="${st.tab === 'totals' ? 'on' : ''}" data-tab="totals">🏆 الترتيب</button><button data-go="market.html${HEAD ? '?m=head' : ''}">🏕️ السوق</button></div>`;
+  $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${!st.cfg ? '<div class="card muted">...</div>' : st.cur ? groupView() : tabs + (st.tab === 'totals' ? totalsView() : homeView(st.tab === 'extra'))}`;
   if (keep && $(keep.id) && ['INPUT', 'TEXTAREA'].indexOf($(keep.id).tagName) !== -1) { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
   if (HEAD && st.cur && st.data) { if (!st.totals && !st.totalsAsk) { st.totalsAsk = 1; api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); } fitPreview(); }
   if (window.mkShowBuild) window.mkShowBuild();
@@ -214,6 +218,9 @@ function savePlaces() { if (st.order.length < 2) return; add({ order: st.order.s
 function saveNumbers() { const a = st.cur.act, cur = {}; standings(a, teamsOf(st.cur.cat, st.cur.grp), liveEntries()).forEach(r => { cur[r.team] = r.value; });
   const ch = Object.keys(st.vals).filter(t => st.vals[t] !== '' && isFinite(+st.vals[t]) && +st.vals[t] !== cur[t]); if (!ch.length) return;
   ch.forEach(t => add({ team: t, value: +st.vals[t] }, t + ': ' + st.vals[t])); st.vals = {}; say('ok', '✓ حُفظ ' + ch.length + (ch.length === 1 ? ' رقم' : ' أرقام')); render(); }
+function saveBonus() { const o = st.bo, n = Math.round(+String(o.n).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  if (!o.team || !(n > 0 && n <= 100) || o.why.trim().length < 2) { say('bad', 'اختر الفريق، واكتب النقاط (من 1 إلى 100) والسبب'); return render(); }
+  add({ team: o.team, value: n * o.sign, note: o.why.trim() }, o.team + ': ' + n * o.sign); say('ok', '✓ حُفظ للفريق ' + o.team); st.bo = { team: '', sign: 1, n: '', why: '' }; if (document.activeElement) document.activeElement.blur(); render(); }
 function voidEntry(v) { const p = v.split('|'), id = p[0], cref = p[1];
   if (!confirm('إلغاء هذه النتيجة؟')) return;
   MKOutbox.add({ action: 'actVoid', id: id, cref: cref }, 'إلغاء نتيجة'); if (st.data && st.data.entries) st.data.entries = st.data.entries.filter(e => !((id && e.id === id) || (cref && e.clientId === cref))); say('ok', 'أُلغيت.'); render(); }
@@ -226,14 +233,16 @@ async function decide(step, again) {
   catch (e) { if (e.message !== 'auth') say('bad', 'مشكلة في الاتصال. حاول مرة أخرى.'); }
   await loadState(); loadCfg(); render();
 }
-function openGroup(k) { const p = k.split('|'), a = actOf(p[0]); if (!a) return; st.cur = { act: a, cat: p[1], grp: p[2] }; st.data = null; st.totals = null; st.totalsAsk = 0; st.pv = 'last'; st.m = { a: '', b: '', w: '', ga: 0, gb: 0 }; st.order = []; st.vals = {}; st.msg = null; render(); window.scrollTo({ top: 0 }); loadState().then(render); }
+function openGroup(k) { const p = k.split('|'), a = actOf(p[0]); if (!a) return; st.cur = { act: a, cat: p[1], grp: p[2] }; st.data = null; st.totals = null; st.totalsAsk = 0; st.pv = 'last'; st.m = { a: '', b: '', w: '', ga: 0, gb: 0 }; st.order = []; st.vals = {}; st.bo = { team: '', sign: 1, n: '', why: '' }; st.msg = null; render(); window.scrollTo({ top: 0 }); loadState().then(render); }
 
 document.addEventListener('input', e => { const t = e.target;
   if (t.dataset && t.dataset.val !== undefined) { st.vals[t.dataset.val] = t.value; const b = document.querySelector('[data-saven]'); if (b) { const n = Object.keys(st.vals).filter(k => st.vals[k] !== '').length; b.disabled = !n; } t.classList.add('chg'); }
+  else if (t.id === 'boN') st.bo.n = t.value; else if (t.id === 'boW') st.bo.why = t.value;
   else if (t.id === 'retNote') { st.retNote = t.value; const b = document.querySelector('[data-dec="return"]'); if (b) b.disabled = st.retNote.trim().length < 2; } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.val !== undefined) { const ins = [...document.querySelectorAll('[data-val]')], i = ins.indexOf(e.target); if (ins[i + 1]) ins[i + 1].focus(); else saveNumbers(); } });
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.go) { location.href = d.go; return; }
   if (d.tab) { st.tab = d.tab; st.msg = null; render(); if (d.tab === 'totals') api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); }
   else if (d.pv) { st.pv = d.pv; render(); }
   else if (d.open) openGroup(d.open);
@@ -242,6 +251,7 @@ document.addEventListener('click', e => {
   else if (d.pick) { const p = d.pick.split('|'); st.m[p[0]] = st.m[p[0]] === p[1] ? '' : p[1]; st.m.w = ''; st.m.round = ''; render(); }
   else if (d.win) { st.m.w = d.win; render(); }
   else if (d.g) { const p = d.g.split('|'); st.m[p[0]] = Math.max(0, st.m[p[0]] + +p[1]); render(); }
+  else if (d.bt) { st.bo.team = d.bt; render(); } else if (d.bs) { st.bo.sign = +d.bs; render(); } else if (d.saveb) saveBonus();
   else if (d.savem) saveMatch();
   else if (d.ord) { const i = st.order.indexOf(d.ord); if (i !== -1) st.order.splice(i, 1); else st.order.push(d.ord); render(); }
   else if (d.savep) savePlaces(); else if (d.saven) saveNumbers();
@@ -253,6 +263,7 @@ MKOutbox.init({ name: 'activities', api: api, alreadyDone: { actVoid: ['ALREADY_
   onDone: () => { if (st.cur && !MKOutbox.pending().length) loadState().then(render); },
   onFail: () => { if (st.cur) loadState().then(render); },
   onChange: () => { if (!document.activeElement || !document.activeElement.id) render(); } });
+if (/^#(extra|totals)$/.test(location.hash)) { st.tab = location.hash.slice(1); if (st.tab === 'totals') api({ action: 'actTotals' }).then(r => { if (r.success) { st.totals = r; render(); } }).catch(() => {}); }
 render(); loadCfg().then(render);
 setInterval(() => { if (document.hidden || (document.activeElement && document.activeElement.id)) return; if (st.cur) loadState().then(render); else loadCfg().then(render); }, 30000);
 </script>

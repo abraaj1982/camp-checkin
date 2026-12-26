@@ -77,9 +77,9 @@ function marketState_() {
     Object.keys(teams[cat] || {}).forEach(function(grp) {
       groups.push({ cat: cat, grp: grp, name: ACT_CAT_NAME_[cat] + (Object.keys(teams[cat]).length > 1 ? ' · المجموعة ' + grp : ''), teams: teams[cat][grp].map(function(t, i) {
         const key = cat + '|' + grp + '|' + t, row = totals.filter(function(r) { return r.grp === grp && r.team === t; })[0];
-        const points = row ? row.pts.reduce(function(a, b) { return a + b; }, 0) : 0, mine = buys.filter(function(b) { return b.team === key; }), has = {};
+        const points = row ? Math.max(0, row.pts.reduce(function(a, b) { return a + b; }, row.bonus || 0)) : 0, mine = buys.filter(function(b) { return b.team === key; }), has = {};
         let spent = 0; mine.forEach(function(b) { spent += b.total; b.items.forEach(function(x) { has[x[0]] = (has[x[0]] || 0) + x[1]; }); });
-        return { key: key, letter: t, name: (MARKET_TEAMS_[cat + '|' + grp] || [])[i] || 'فريق ' + t, points: points, coins: marketCoins_(points), balance: MARKET_START_ + marketCoins_(points) - spent, has: has };
+        return { key: key, letter: t, name: (MARKET_TEAMS_[cat + '|' + grp] || [])[i] || 'فريق ' + t, points: points, score: row ? row.score : 0, coins: marketCoins_(points), balance: MARKET_START_ + marketCoins_(points) - spent, has: has };
       }) });
     });
   });

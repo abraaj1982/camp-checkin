@@ -92,7 +92,7 @@ function onQ(v) {
 async function identify(text) {
   const m = String(text || '').trim().match(/^MKH:(.+)$/i); const id = m ? m[1].trim() : String(text || '').trim();
   st.q = id;
-  try { const r = await api('shirtFind', { q: id }); st.results = r.success ? r.results.filter(x => x.id === id) : []; st.cur = st.results[0] || null; } catch (e) {}
+  try { const r = await api('shirtFind', { q: id }); st.results = r.success ? r.results.filter(x => x.id === id || (/^s\d+$/i.test(id) && r.results.length === 1)) : []; st.cur = st.results[0] || null; } catch (e) {}
   render();
 }
 window.__onScanText = identify;

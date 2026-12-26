@@ -16,26 +16,43 @@
 const ACT_CATS_ = ['7-9', '10-11'];
 const ACT_CAT_NAME_ = { '7-9': 'الصفوف 7–9', '10-11': 'الصفوف 10–11' };
 const ACT_TYPES_ = ['match', 'places', 'number'];
-// Initial list from the committees' papers (sports 7-9; religious & cultural for both categories until they say otherwise).
-// fixtures: who plays whom per round (from the sports plan), the supervisor can still pick any two teams.
+// The names are those of the participants' guide. The supervisor types one number for each team, whatever the activity counts.
+// bonus: extra points outside the activities (fence, tent, assembly...): added AS THEY ARE to the team's total, not turned into a place.
+// sum: every entry is added (with its reason, may be a deduction); without it the latest number replaces the earlier one.
+const ACT_N_ = function(id, name, icon, com, cat, more) { return Object.assign({ id: id, name: name, icon: icon, com: com, cats: cat ? [cat] : ['7-9', '10-11'], type: 'number', unit: 'نقطة', high: true }, more || {}); };
 const ACT_DEFAULTS_ = [
-  { id: 'padel', name: 'بادل', icon: '🏸', com: 'sports', cats: ['7-9'], type: 'match', fixtures: 'A-B,C-D|A-E,C-F|B-E,D-F' },
-  { id: 'whisper', name: 'اهمس صح', icon: '🗣️', com: 'sports', cats: ['7-9'], type: 'places', rounds: 7 },
-  { id: 'league', name: 'دوري الفتية', icon: '⚽', com: 'sports', cats: ['7-9'], type: 'match', goals: true, fixtures: 'A-B,C-D|A-E,C-F|B-E,D-F' },
-  { id: 'nest', name: 'عبي عشك', icon: '🪺', com: 'sports', cats: ['7-9'], type: 'places', rounds: 9 },
-  { id: 'dodge', name: 'الكرة الحارقة: الطبيب', icon: '🏐', com: 'sports', cats: ['7-9'], type: 'match' },
-  { id: 'auction', name: 'المزاد الكبير', icon: '📦', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'نقطة', high: true },
-  { id: 'bridge', name: 'جسر التحمل', icon: '🌉', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'كجم', high: true, budgetFrom: 'weakest' },
-  { id: 'factory', name: 'المصنع', icon: '🏭', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'كرة', high: true },
-  { id: 'weakest', name: 'الحلقة الأضعف', icon: '🔗', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'ريال', high: true },
-  { id: 'debate', name: 'نشاط مع اللجنة الدينية', icon: '🎙️', com: 'cultural', cats: ['7-9', '10-11'], type: 'number', unit: 'نقطة', high: true, tentative: true }
+  ACT_N_('muscat', 'رواد أعمال مسقط', '💼', 'teens', '10-11', { day: 'الأربعاء' }),
+  ACT_N_('quranplay', 'المسرحية القرآنية', '🎭', 'cultural', '7-9', { day: 'الخميس' }),
+  ACT_N_('racket', 'لعبة المضرب', '🏸', 'sports', '7-9', { day: 'الخميس' }),
+  ACT_N_('bowling', 'عنبر البولنج', '🎳', 'teens', '10-11', { day: 'الخميس' }),
+  ACT_N_('khair', 'في الخير محملا', '💛', 'teens', '10-11', { day: 'الخميس' }),
+  ACT_N_('answer', 'جاوب واحتفظ', '❓', 'cultural', '7-9', { day: 'الخميس' }),
+  ACT_N_('harvest', 'حصاد الهمة', '🌾', 'sports', '7-9', { day: 'الخميس' }),
+  ACT_N_('auction', 'مزاد الخير', '📦', 'teens', '10-11', { day: 'الخميس' }),
+  ACT_N_('gates', 'تحدي البوابات الكروية', '🥅', 'teens', '10-11', { day: 'الخميس' }),
+  ACT_N_('bridge', 'جسر التحمل', '🌉', 'cultural', '7-9', { day: 'الجمعة' }),
+  ACT_N_('campball', 'كرة المخيم', '⚽', 'sports', '7-9', { day: 'الجمعة' }),
+  ACT_N_('cover', 'خلف الغطاء', '🎁', 'cultural', '7-9', { day: 'الجمعة' }),
+  ACT_N_('hands', 'يدًا بيد', '🤝', 'sports', '7-9', { day: 'الجمعة' }),
+  ACT_N_('factory', 'المصنع', '🏭', 'cultural', '7-9', { day: 'السبت' }),
+  ACT_N_('flyball', 'الكرة الطائشة', '🏐', 'sports', '7-9', { day: 'السبت' }),
+  ACT_N_('x-tent-thu', 'نظافة الخيمة · الخميس', '⛺', 'scout', '', { bonus: true }),
+  ACT_N_('x-tent-fri', 'نظافة الخيمة · الجمعة', '⛺', 'scout', '', { bonus: true }),
+  ACT_N_('x-tent-sat', 'نظافة الخيمة · السبت', '⛺', 'scout', '', { bonus: true }),
+  ACT_N_('x-line-wed', 'حضور الطابور · الأربعاء', '⏰', 'scout', '', { bonus: true }),
+  ACT_N_('x-line-thu', 'حضور الطابور · الخميس', '⏰', 'scout', '', { bonus: true }),
+  ACT_N_('x-line-fri', 'حضور الطابور · الجمعة', '⏰', 'scout', '', { bonus: true }),
+  ACT_N_('x-line-sat', 'حضور الطابور · السبت', '⏰', 'scout', '', { bonus: true }),
+  ACT_N_('x-fence', 'تقييم السور', '🪵', 'all', '', { bonus: true }),
+  ACT_N_('x-other', 'نقاط أخرى', '⭐', 'all', '', { bonus: true, sum: true })
 ];
-const ACT_TEAMS_DEFAULT_ = { '7-9': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F'], 'ب': ['A', 'B', 'C', 'D', 'E', 'F'] }, '10-11': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F'] } };
+const ACT_TEAMS_DEFAULT_ = { '7-9': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F'], 'ب': ['A', 'B', 'C', 'D', 'E', 'F'] }, '10-11': { 'أ': ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] } };
 const ACT_PLACE_PTS_ = [100, 85, 70, 60, 50, 40, 30, 20, 10];
 const ACT_ROUND_PTS_ = [3, 2, 1];
 const ACT_WEIGHT_DEFAULT_ = { '7-9': 6, '10-11': 5 };
-// Which staff committees see which activities (the others: everything). C07/C09/C10 religious & cultural, C08 sports.
-const ACT_COMMITTEES_ = { sports: ['C08'], cultural: ['C07', 'C09', 'C10'] };
+// Which staff committees see which activities (the others: everything). C07/C10 religious & cultural, C08 sports, C09 grades 10-11, C11 scouts; com 'all': everyone.
+const ACT_BONUS_MAX_ = 100; // one entry of extra points: a typing mistake (1000) is refused
+const ACT_COMMITTEES_ = { sports: ['C08'], cultural: ['C07', 'C10'], teens: ['C09'], scout: ['C11'] };
 
 function actJsonSetting_(key, def) { try { const v = String(getSetting_(key) || ''); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
 function actList_() { return actJsonSetting_('ActList', ACT_DEFAULTS_); }
@@ -94,7 +111,7 @@ function actStandings_(act, cat, grp, entries) {
   } else if (act.type === 'places') {
     mine.forEach(function(e) { (e.data.order || []).forEach(function(t, i) { if (row[t]) { row[t].pts += ACT_ROUND_PTS_[i] || 0; row[t].rounds++; } }); });
   } else {
-    mine.sort(function(x, y) { return x.time < y.time ? -1 : 1; }).forEach(function(e) { const r = row[e.data.team]; if (r && e.data.value !== '' && e.data.value !== null && isFinite(Number(e.data.value))) r.value = Number(e.data.value); });
+    mine.sort(function(x, y) { return x.time < y.time ? -1 : 1; }).forEach(function(e) { const r = row[e.data.team]; if (r && e.data.value !== '' && e.data.value !== null && isFinite(Number(e.data.value))) r.value = Number(e.data.value) + (act.sum ? r.value || 0 : 0); });
   }
   const score = function(r) { return act.type === 'number' ? r.value : r.pts; };
   const has = function(r) { return act.type === 'number' ? r.value !== null : (act.type === 'match' ? r.played > 0 : r.rounds > 0) || mine.length > 0; };
@@ -102,20 +119,22 @@ function actStandings_(act, cat, grp, entries) {
   const list = teams.map(function(t) { return row[t]; });
   const ranked = list.filter(has).sort(function(x, y) { return dir * (score(x) - score(y)) || (act.type === 'match' ? ((y.gf - y.ga) - (x.gf - x.ga)) || (y.gf - x.gf) : 0); });
   // equal results share a place (and its points)
-  ranked.forEach(function(r, i) { const p = ranked[i - 1]; r.place = (p && score(p) === score(r) && (act.type !== 'match' || (p.gf - p.ga === r.gf - r.ga && p.gf === r.gf))) ? p.place : i + 1; r.points = ACT_PLACE_PTS_[r.place - 1] || 0; });
+  ranked.forEach(function(r, i) { const p = ranked[i - 1]; r.place = (p && score(p) === score(r) && (act.type !== 'match' || (p.gf - p.ga === r.gf - r.ga && p.gf === r.gf))) ? p.place : i + 1; r.points = act.bonus ? r.value : ACT_PLACE_PTS_[r.place - 1] || 0; });
   list.filter(function(r) { return !has(r); }).forEach(function(r) { r.place = null; r.points = 0; ranked.push(r); });
   return { entries: mine.length, rows: ranked.map(function(r) { return { team: r.team, place: r.place, points: r.points, played: r.played, won: r.won, gf: r.gf, ga: r.ga, pts: r.pts, value: r.value, rounds: r.rounds }; }) };
 }
 
-// ---- totals for a category: average place points of the PUBLISHED activities x weight ----
+// ---- totals for a category: average place points of the PUBLISHED activities x weight + the PUBLISHED extra points as they are ----
 function actTotals_(cat, pub) {
   const groups = actTeams_()[cat] || {}, w = actWeight_(cat), out = [];
   Object.keys(groups).forEach(function(grp) {
-    const done = actList_().filter(function(a) { return a.cats.indexOf(cat) !== -1; }).map(function(a) { const p = pub[actKey_(a.id, cat, grp)]; return p && p.snapshot && p.publishedAt ? { snap: p.snapshot, name: a.name } : null; }).filter(Boolean);
+    const shown = actList_().filter(function(a) { return a.cats.indexOf(cat) !== -1; }).map(function(a) { const p = pub[actKey_(a.id, cat, grp)]; return p && p.snapshot && p.publishedAt ? { snap: p.snapshot, name: a.name, bonus: !!a.bonus } : null; }).filter(Boolean),
+      done = shown.filter(function(d) { return !d.bonus; }), extra = shown.filter(function(d) { return d.bonus; });
     groups[grp].forEach(function(t) {
-      const pts = done.map(function(d) { const r = d.snap.rows.filter(function(x) { return x.team === t; })[0]; return r ? r.points : 0; });
+      const of = function(d) { const r = d.snap.rows.filter(function(x) { return x.team === t; })[0]; return r ? r.points : 0; };
+      const pts = done.map(of), bonus = extra.reduce(function(n, d) { return n + of(d); }, 0);
       const avg = pts.length ? pts.reduce(function(a, b) { return a + b; }, 0) / pts.length : 0;
-      out.push({ team: t, grp: grp, label: (Object.keys(groups).length > 1 ? grp + '-' : '') + t, avg: Math.round(avg * 10) / 10, score: Math.round(avg * w), max: 100 * w, done: pts.length, pts: pts, acts: done.map(function(d) { return d.name; }) });
+      out.push({ team: t, grp: grp, label: (Object.keys(groups).length > 1 ? grp + '-' : '') + t, avg: Math.round(avg * 10) / 10, score: Math.round(avg * w + bonus), bonus: bonus, max: 100 * w, done: pts.length, pts: pts, acts: done.map(function(d) { return d.name; }) });
     });
   });
   return out.sort(function(a, b) { return b.score - a.score; });
@@ -123,7 +142,8 @@ function actTotals_(cat, pub) {
 
 function actCanSee_(user, act) {
   if (hasPerm_(user, 'actpublish') || hasPerm_(user, 'manage')) return true;
-  const mine = splitCsv_(user.Committees), codes = [].concat(ACT_COMMITTEES_.sports, ACT_COMMITTEES_.cultural);
+  const mine = splitCsv_(user.Committees), codes = Object.keys(ACT_COMMITTEES_).reduce(function(l, k) { return l.concat(ACT_COMMITTEES_[k]); }, []);
+  if (act.com === 'all') return true;
   if (!mine.some(function(c) { return codes.indexOf(c) !== -1; })) return true; // no activity committee set: sees everything
   return mine.some(function(c) { return (ACT_COMMITTEES_[act.com] || []).indexOf(c) !== -1; });
 }
@@ -179,7 +199,9 @@ function handleActAdd_(data) {
     } else {
       const val = Number(d.value);
       if (!isT(d.team) || d.value === '' || d.value === null || !isFinite(val) || Math.abs(val) > 1e7) return { success: false, code: 'BAD_VALUE', error: 'اكتب رقمًا صحيحًا' };
+      if (a.bonus && (Math.abs(val) > ACT_BONUS_MAX_ || (val < 0 && !a.sum))) return { success: false, code: 'BAD_VALUE', error: 'اكتب رقمًا من 0 إلى ' + ACT_BONUS_MAX_ };
       clean.team = String(d.team); clean.value = val;
+      if (a.sum) { clean.note = String(d.note || '').trim().slice(0, 80); if (clean.note.length < 2 || !val) return { success: false, code: 'NOTE_REQUIRED', error: 'اكتب النقاط والسبب' }; }
     }
     const clientId = String(data.clientId || '').slice(0, 60), lock = LockService.getScriptLock();
     lock.waitLock(10000);
@@ -252,7 +274,7 @@ function actFeed_() {
   let out = { totals: {}, latest: [] };
   try {
     const pub = actReadPub_(), teams = actTeams_();
-    ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), w: actWeight_(cat), rows: t.slice(0, 12) }; });
+    ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0 || x.bonus; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), w: actWeight_(cat), rows: t.slice(0, 12) }; });
     out.latest = Object.keys(pub).map(function(k) { return pub[k]; }).filter(function(p) { return p.status === 'published' && p.snapshot; })
       .sort(function(x, y) { return x.publishedAt < y.publishedAt ? 1 : -1; }).slice(0, 4).map(function(p) {
         const parts = p.key.split('|'), a = actById_(parts[0]) || { name: parts[0], icon: '🏅' }, multi = Object.keys(teams[parts[1]] || {}).length > 1;

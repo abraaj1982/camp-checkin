@@ -214,8 +214,9 @@ const counts = () => { const s = st.roster ? st.roster.students : []; const b = 
 /* ---------- scan handling ---------- */
 function parseQr(text) { let t = String(text || '').trim(); const m = t.match(/^MKH:(.+)$/i); if (m) t = m[1]; return t; }
 async function identify(idOrObj) {
-  const id = typeof idOrObj === 'string' ? parseQr(idOrObj) : idOrObj.id;
-  const mine = rosterFind(id);
+  let id = typeof idOrObj === 'string' ? parseQr(idOrObj) : idOrObj.id;
+  const isTid = x => !!x.tid && String(x.tid).trim().toLowerCase() === String(id).toLowerCase(); // the guide's QR holds the teaching number
+  const mine = rosterFind(id) || (st.roster && st.roster.students.find(isTid)); if (mine) id = mine.id;
   st.banner = null; st.last = null; st.bagN = mine ? (mine.bagsExpected || 0) : 0;
   if (mine) {
     st.cur = Object.assign({ mine: true }, mine);
@@ -223,7 +224,7 @@ async function identify(idOrObj) {
   }
   else if (navigator.onLine) {
     try {
-      const r = await api({ action: 'lookup', q: id }); const hit = r.success && r.results.find(x => x.id === id);
+      const r = await api({ action: 'lookup', q: id }); const hit = r.success && (r.results.find(x => x.id === id) || r.results.find(isTid)); if (hit) id = hit.id;
       // The server says which bus the student is on. If it is MY bus but my saved list does not have him (an older list), the list is the one that is wrong:
       // reload it and treat him as mine (the server checks again when the record is sent).
       if (hit && isMyBus(hit.bus)) { await refreshRoster(true); const m2 = rosterFind(id); st.cur = Object.assign({ mine: true }, m2 || hit); st.bagN = (m2 && m2.bagsExpected) || 0; }
