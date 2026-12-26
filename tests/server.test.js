@@ -25,7 +25,7 @@ const ctx={console,Logger:{log:()=>{}},Date,
   computeDigest:(a,seed)=>[...crypto.createHash('sha256').update(Array.isArray(seed)?Buffer.from(seed.map(x=>x&255)):seed).digest()],DigestAlgorithm:{SHA_256:1},getUuid:()=>crypto.randomUUID(),
   formatDate:(d,tz,f)=>{const x=new Date(d.getTime()+4*3600e3);return String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')}}};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname+'/../server/Auth.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Code.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Custody.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Health.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Media.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Activities.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Shirts.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reports.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reception.gs','utf8'),ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/../server/Auth.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Code.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Custody.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Health.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Media.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Activities.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Market.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Shirts.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reports.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reception.gs','utf8'),ctx);
 const U=['Username','PasswordHash','Salt','FullName','Role','AssignedBus','Active','FailedAttempts','LockedUntil','TokenEpoch','LastActivityAt','CreatedAt','LastLogin'];
 book.Users=mkSheet([U]);book.Settings=mkSheet([['Key','Value']]);book.AuditLog=mkSheet([['Timestamp','ActorUsername','Action','TargetUsername','Details']]);
 // student sheet: reordered columns, includes Photo URL + Contact number which must never leak
@@ -1517,5 +1517,31 @@ const f=post({action:'busMoveFind',token:TA,q:''});assert(f.hasBack&&f.withGuard
 assert(post({action:'checkStudentSheet',token:TA}).report.notes.some(n=>n.includes('باص الرجوع')),'the sheet check reports the return buses');
 const pl=post({action:'printList',token:TA}).students.find(s=>s.id==='9701');assert(pl.busGo==='2'&&pl.busBack==='2'&&pl.tid==='s1234','the print list carries both buses');
 book.Bus.rows.length=0;saved.forEach(r=>book.Bus.rows.push(r));leg('');
+}
+{ // village market: coins from published points, buying with rules, undo
+for(const k of Object.keys(cache))delete cache[k];
+const A=post({action:'login',username:'Admin',password:'pw-12345'}).token;
+post({action:'createUser',token:A,username:'mkt1',password:'mk-12345',fullName:'مشرف السوق',role:'supervisor',permissions:['actenter'],committees:[]});
+post({action:'createUser',token:A,username:'mkthead',password:'mh-12345',fullName:'رئيس السوق',role:'supervisor',permissions:['actpublish'],committees:[]});
+post({action:'createUser',token:A,username:'mktbus',password:'mb-12345',fullName:'مشرف باص',role:'supervisor',permissions:['checkin'],assignedBus:'1'});
+const tB=post({action:'login',username:'mkthead',password:'mh-12345'}).token,tS=post({action:'login',username:'mkt1',password:'mk-12345'}).token;
+if(book.MarketBuys)book.MarketBuys.rows.length=1;
+let m=post({action:'marketState',token:tS});assert(m.success&&m.groups.length===3&&m.groups[2].teams.length===8&&m.items.length===30&&m.phase==='wed','market: three groups, eight teams for 10-11, thirty items');
+const t0=m.groups[0].teams[0],t1=m.groups[0].teams[1];assert(t0.balance===26+t0.coins&&t0.coins<=25,'balance = 26 + coins');
+assert(!post({action:'marketState',token:post({action:'login',username:'mktbus',password:'mb-12345'}).token}).success,'market: activity staff only');
+const B=(team,o,c)=>post(Object.assign({action:'marketBuy',token:tS,team,clientId:c},o));
+let r=B(t0.key,{item:'plant'},'k1');assert(!r.success&&r.code==='CLOSED','later items are closed on Wednesday');
+r=B(t0.key,{kit:true},'k2');assert(r.success&&r.balance===t0.balance-26,'the starting kit costs 26');
+assert(B(t0.key,{kit:true},'k2').repeated,'the same press twice is taken once');
+assert(B(t0.key,{kit:true},'k3').code==='KIT_TAKEN','one kit');
+assert(B(t1.key,{item:'wood'},'k4').success&&B(t1.key,{item:'wood'},'k5').code==='HAS_IT','one of each');
+assert(post({action:'marketSet',token:tS,phase:'open'}).success===false,'only the head changes the phase');
+assert(post({action:'marketSet',token:tB,phase:'open'}).success&&post({action:'marketSet',token:tB,item:'tri',price:1,stock:1}).success&&post({action:'marketSet',token:tB,item:'bug',price:1,stock:5}).success,'head: phase, price and quantity');
+assert(B(t1.key,{item:'tri'},'k6').success&&B(t1.key,{item:'bug'},'k7').code==='RARE','one rare item per team');
+assert(B(m.groups[0].teams[2].key,{item:'tri'},'k8').code==='SOLD_OUT','sold out');
+assert(post({action:'marketSet',token:tB,item:'fan',price:999,stock:20}).success&&B(t1.key,{item:'fan'},'k9').code==='NO_COINS','not enough coins');
+m=post({action:'marketState',token:tS});const b=m.buys.find(x=>x.team===t1.key&&x.items[0][0]==='tri');const before=m.groups[0].teams[1].balance;
+assert(post({action:'marketVoid',token:tS,id:b.id}).success,'undo a purchase');
+m=post({action:'marketState',token:tS});assert(m.groups[0].teams[1].balance===before+1&&m.items.find(i=>i.key==='tri').left===1,'coins and stock come back');
 }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

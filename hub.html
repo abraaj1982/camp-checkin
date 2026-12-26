@@ -424,6 +424,11 @@ function renderTiles() {
     a.innerHTML = '<div class="i">🔁</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Change bus / guardian' : 'نقل باص / مع ولي الأمر';
     box.appendChild(a);
   }
+  if (can('actenter') || can('actpublish')) { // the village market: its own tile, so it can be dropped without touching the activity screens
+    const a = document.createElement('a'); a.className = 'tile'; a.href = 'market.html';
+    a.innerHTML = '<div class="i">🏕️</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Camp village' : 'قرية الخيام';
+    box.appendChild(a);
+  }
   [['activity', '#activity', '👥', 'متابعة الكوادر', 'Staff follow-up'], ['readiness', '#readiness', '✅', 'جاهزية المخيم', 'Camp readiness']].forEach(x => {
     if (!can(x[0])) return;
     const a = document.createElement('a'); a.className = 'tile'; a.href = x[1];

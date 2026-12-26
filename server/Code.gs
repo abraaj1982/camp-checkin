@@ -98,6 +98,10 @@ const ACTIONS_ = {
   actVoid: function(d) { return handleActVoid_(d); },
   actDecide: function(d) { return handleActDecide_(d); },
   actTotals: function(d) { return handleActTotals_(d); },
+  marketState: function(d) { return handleMarketState_(d); },
+  marketBuy: function(d) { return handleMarketBuy_(d); },
+  marketVoid: function(d) { return handleMarketVoid_(d); },
+  marketSet: function(d) { return handleMarketSet_(d); },
   medClearCreate: function(d) { return handleMedClearCreate_(d); },
   medClearList: function(d) { return handleMedClearList_(d); },
   medClearApprove: function(d) { return handleMedClearApprove_(d); },
@@ -173,7 +177,7 @@ function doPost(e) {
     const out = fn(data);
     if (AFTER_NOTIFY_.length) { try { flushNotify_(); } catch (e) { /* a notification never breaks the action */ } }
     if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
-    if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness', 'dayProgram'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
+    if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness', 'dayProgram', 'marketState'].indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
     return json_(out);
   } catch (error) {
@@ -1262,7 +1266,7 @@ const RESET_TABS_ = [
   ['Scans', 'الوصول والاستلام والصعود والخروج المؤقت'], ['Photos', 'صور الطلاب'], ['BusLive', 'حالة الباصات ومواقعها'], ['Rounds', 'جولات التحقق'],
   ['Bags', 'الحقائب'], ['Cases', 'البلاغات'], ['MedicalCases', 'الحالات الطبية'], ['MedClearances', 'إذن الطبيب'], ['Withdrawals', 'الانسحابات'],
   ['Custody', 'الأمانات'], ['LostItems', 'المفقودات'], ['Announcements', 'الإعلانات'], ['Results', 'النتائج'], ['ShirtLog', 'سجل توزيع القمصان'], ['Calls', 'النداءات'],
-  ['ActEntries', 'نتائج الأنشطة المُدخلة'], ['ActPublish', 'نتائج الأنشطة المنشورة'], ['ExtraStudents', 'الطلاب المضافون يدويًا']
+  ['ActEntries', 'نتائج الأنشطة المُدخلة'], ['ActPublish', 'نتائج الأنشطة المنشورة'], ['MarketBuys', 'مشتريات قرية الخيام'], ['ExtraStudents', 'الطلاب المضافون يدويًا']
 ];
 // The reset is protected by its own secret number (6-12 digits), set from the app by the admin. Only a salted hash is stored; it can never be read back.
 // 5 wrong tries lock the reset for 15 minutes.

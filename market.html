@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قرية الخيام — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="ui.js" defer></script>
+<script src="outbox.js"></script>
+<script src="sbscenes.js"></script>
+<script src="calls.js" defer></script>
+<style>
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg button,.tabs button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}
+.seg button.on{background:#372A25;color:#FBF3D7}
+.tents{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
+.tc{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);color:inherit;font:inherit;padding:0;cursor:pointer;text-align:center}
+.tc svg,.big svg{width:100%;height:auto;display:block}.tc .lb{display:block;padding:8px}.tc b{display:block}.bal{font-size:24px;font-weight:800;color:#9A5F12}
+.its{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.it{border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:inherit;padding:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.it:disabled{opacity:.45;cursor:default}.it i{font-style:normal;font-size:28px}.it small{font-size:11.5px}.it em{font-style:normal;font-weight:800;color:#9A5F12}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row input{width:64px;padding:6px;text-align:center}
+body.show .hdr,body.show .hero{display:none}body.show .wrap{max-width:none}body.show .tents{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+</style>
+</head>
+<body>
+<div class="wrap wide">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🏕️</div><div><h1>قرية الخيام</h1><p>النقاط المنشورة تصير عملات، والفريق يبني خيمته</p></div></section>
+  <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
+</div>
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
+if (!token) location.href = 'login.html'; else if (!can('actenter') && !can('actpublish')) location.href = 'hub.html';
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+(function themeInit() {
+  let th = 'light'; try { th = localStorage.getItem('mk_pref_theme') || 'light'; } catch (e) {}
+  const btn = $('themeBtn'), paint = () => { document.documentElement.dataset.theme = th; btn.textContent = th === 'light' ? '🌙 داكن' : '☀ فاتح'; };
+  btn.addEventListener('click', () => { th = th === 'light' ? 'dark' : 'light'; try { localStorage.setItem('mk_pref_theme', th); } catch (e) {} paint(); });
+  paint();
+})();
+const SHOW = new URLSearchParams(location.search).get('m') === 'show'; // the big-screen view: tents only, refreshes by itself
+if (SHOW) document.body.classList.add('show');
+const COLORS = ['#B3382C', '#2A6F9E', '#2E7D4C', '#9A5F12', '#74408F', '#1F6A70', '#8C3A5E', '#4F5FA8'];
+let S = null, G = 0, T = '', TN = 0, busy = false, msg = null, prices = false, pending = null;
+function tent(h,c,r,name,W=300){const id='x'+TN++;let s='';
+ const x0=150-W/2;
+ s+=`<defs><linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2A2B48"/><stop offset="1" stop-color="#A8604E"/></linearGradient></defs><path d="M${x0} 0h${W}v200H${x0}z" fill="url(#s${id})"/><path d="M${x0} 152h${W}v48H${x0}z" fill="${h.grass?'#5E8E3E':'#D09A62'}"/>`;
+ if(h.palm)s+=`<path d="M272 160q-6-50 2-88" stroke="#7A4F2A" stroke-width="7" fill="none"/><path d="M274 74q-30-22-46 6 24-10 46-6zM274 74q28-24 46 4-24-8-46-4zM274 74q-20 6-24 32 14-20 24-32zM274 74q22 8 24 34-16-20-24-34zM274 74q-10-30-28-28 14 6 28 28z" fill="#3E7F45"/>`;
+ s+=`<ellipse cx="156" cy="172" rx="86" ry="7" fill="#0003"/>`;
+ if(h.rope)s+=`<path d="M78 170l-26 12M222 170l26 12" stroke="#F0DDB0" stroke-width="3"/>`;
+ s+=`<path d="M150 44L70 172h160z" fill="${c}"/><path d="M150 44l80 128h-46z" fill="#0004"/>`;
+ if(h.cloth)s+=`<path d="M118 95l64 0 9 15h-82zM100 124h100l9 15H91z" fill="#EBBA4E"/>`;
+ s+=`<path d="M150 44l-30 128h60z" fill="#FBF3D7"/><path d="M150 82l-19 90h38z" fill="${h.led?'#C9822F':'#33221C'}"/>`;
+ if(h.fan)s+=`<path d="M149 140v30M139 171h20" stroke="#E8EEF0" stroke-width="3"/><circle cx="149" cy="134" r="11" fill="#DCE7EA"/><path d="M149 134l-7-6M149 134l8-5M149 134v9" stroke="#4F7480" stroke-width="4"/>`;
+ if(h.led)s+=`<path d="M150 44Q104 118 34 104M150 44q46 74 116 60" fill="none" stroke="#FBF3D7" stroke-width="1.5"/>`+[[122,78],[96,97],[66,106],[178,78],[204,97],[234,106]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="#FFD977" opacity=".35"/><circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#FFE9A8"/>`).join('');
+ if(h.wood){const n=Math.min(5,1+h.wood*2);for(let i=0;i<n;i++)for(const x of [8+i*13,281-i*13])s+=`<path d="M${x} 190v-24l5-6 5 6v24z" fill="#A56B34"/>`;s+=`<path d="M6 172h${n*13}v4H6zM${294-n*13} 172h${n*13}v4h-${n*13}z" fill="#7F4E22"/>`}
+ if(h.plant)s+=`<path d="M82 186v-14" stroke="#3E7F45" stroke-width="3"/><path d="M82 176q-12-2-12-12 12 0 12 12zM82 174q12-2 12-12-12 0-12 12z" fill="#4C9A52"/><path d="M75 184h14l-2 10H77z" fill="#A84B33"/>`;
+ if(h.chair)s+=`<path d="M196 164h36v5h-36zM200 169h4v20h-4zM224 169h4v20h-4z" fill="#8A5526"/>`;
+ if(r===1)s+=`<path d="M148 14h4v34h-4z" fill="#5C3A1C"/><path d="M152 14q16-5 34 2l-7 8 7 8q-18-6-34-1z" fill="#EBBA4E"/>`;
+ return `<svg viewBox="${x0} 0 ${W} 200" role="img" aria-label="خيمة ${esc(name)}">${s}</svg>`}
+async function api(payload) {
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)) })).json();
+  if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
+  return r;
+}
+async function load() {
+  try { const r = await api({ action: 'marketState' }); if (r.success) S = r; else msg = ['bad', r.error || 'خطأ']; }
+  catch (e) { msg = ['warn', 'تعذّر الاتصال. ستُعاد المحاولة.']; }
+  render();
+}
+const itemOf = k => S.items.find(i => i.key === k);
+const teamOf = k => { let f = null; S.groups.forEach((g, gi) => g.teams.forEach((t, ti) => { if (t.key === k) f = Object.assign({ color: COLORS[ti % 8], group: gi }, t); })); return f; };
+const rankOf = (g, t) => (t.points ? 1 + g.teams.filter(o => o.points > t.points).length : 0);
+function why(t, i) {
+  if (i.later && S.phase === 'wed') return 'يفتح الخميس';
+  if (i.left < 1) return 'نفد';
+  if (S.phase !== 'surplus') {
+    if ((t.has[i.key] || 0) >= (i.key === 'rope' ? 2 : 1)) return 'أخذه';
+    if (i.stock < 20 && S.items.some(x => x.stock < 20 && t.has[x.key])) return 'أخذ نادرًا';
+  }
+  return i.price > t.balance ? 'ينقصه ' + (i.price - t.balance) : '';
+}
+function villageView() {
+  const g = S.groups[G];
+  return `<div class="seg" style="margin-bottom:10px">${S.groups.map((x, i) => `<button class="${i === G ? 'on' : ''}" data-g="${i}">${esc(x.name)}</button>`).join('')}</div>
+    <div class="tents">${g.teams.map((t, i) => `<button class="tc" data-t="${esc(t.key)}">${tent(t.has, COLORS[i % 8], rankOf(g, t), t.name)}<span class="lb"><b>${esc(t.name)} <small>(${esc(t.letter)})</small></b><span class="bal">${t.balance}</span> <small>عملة</small><br><small class="muted">${t.points ? 'المركز ' + rankOf(g, t) + ' · ' + t.points + ' نقطة' : 'لا نقاط منشورة بعد'}</small></span></button>`).join('')}</div>`;
+}
+function shopView() {
+  const t = teamOf(T), empty = !Object.keys(t.has).length;
+  return `<div class="seg" style="margin-bottom:10px"><button data-back="1">→ القرية</button></div>
+    <section class="card big">${tent(t.has, t.color, 0, t.name)}<div class="row"><b>${esc(t.name)} (${esc(t.letter)})</b><span><span class="bal">${t.balance}</span> عملة</span></div>
+      <div class="muted">${Object.keys(t.has).map(k => esc(itemOf(k).name) + (t.has[k] > 1 ? ' ×' + t.has[k] : '')).join('، ') || 'الخيمة فارغة'}</div>
+      ${empty ? `<button class="btn go full" style="margin-top:10px" data-kit="1" ${t.balance >= S.start && !busy ? '' : 'disabled'}>🎒 حقيبة البداية (${S.start})</button>` : ''}</section>
+    <section class="card"><div class="its">${S.items.filter(i => !i.later || S.phase !== 'wed').map(i => { const no = why(t, i); return `<button class="it" data-buy="${i.key}" ${no || busy ? 'disabled' : ''}><i>${i.icon}</i><b>${esc(i.name)}</b><small>${esc(i.unit)}</small><small class="muted">${no || 'باقي ' + i.left}</small><em>${i.price}</em></button>`; }).join('')}</div></section>`;
+}
+function logView() {
+  if (!S.buys.length) return '';
+  return `<section class="card"><h2 class="h2">آخر المشتريات</h2>${S.buys.map(b => { const t = teamOf(b.team); return `<div class="row"><div><b>${esc(t ? t.name : b.team)}</b>: ${b.items.map(x => esc((itemOf(x[0]) || {}).name || x[0]) + (x[1] > 1 ? ' ×' + x[1] : '')).join('، ')}<div class="muted" style="font-size:12px">${b.total} عملة · ${esc(b.by)}</div></div>${b.mine || S.canManage ? `<button class="btn alt" data-void="${esc(b.id)}">إلغاء</button>` : ''}</div>`; }).join('')}</section>`;
+}
+function headView() {
+  if (!S.canManage) return '';
+  return `<section class="card"><h2 class="h2">إعدادات رئيس الأنشطة</h2>
+    <div class="seg">${[['wed', 'الأربعاء (10 أغراض)'], ['open', 'من الخميس (الكل)'], ['surplus', 'الفائض (بلا حدود)']].map(p => `<button class="${S.phase === p[0] ? 'on' : ''}" data-phase="${p[0]}">${p[1]}</button>`).join('')}</div>
+    <div class="seg" style="margin-top:8px"><button data-prices="1">${prices ? 'إخفاء الأسعار' : 'تعديل الأسعار والكميات'}</button><a class="btn alt" href="market.html?m=show" target="_blank">🖥 شاشة العرض</a></div>
+    ${prices ? '<div class="row muted"><span>الغرض</span><span>السعر · الكمية الكلية</span></div>' + S.items.map(i => `<div class="row"><span>${i.icon} ${esc(i.name)}</span><span><input inputmode="numeric" id="p-${i.key}" value="${i.price}" aria-label="السعر"> <input inputmode="numeric" id="s-${i.key}" value="${i.stock}" aria-label="الكمية"> <button class="btn alt" data-save="${i.key}">حفظ</button></span></div>`).join('') : ''}</section>`;
+}
+function render() {
+  if (!S) { $('app').innerHTML = `<div class="banner ${msg ? msg[0] : ''}">${esc(msg ? msg[1] : 'جارٍ التحميل...')}</div>`; return; }
+  if (SHOW) { $('app').innerHTML = villageView(); return; }
+  $('app').innerHTML = (msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '') + (T ? shopView() : villageView() + headView() + logView());
+}
+async function send(payload, ok) {
+  if (busy) return; busy = true; msg = ['', 'جارٍ الحفظ...']; render();
+  try {
+    const r = await api(payload);
+    if (r.success) { msg = ['ok', ok]; pending = null; } else { msg = ['bad', r.error || 'لم يُحفظ']; pending = null; }
+  } catch (e) { msg = ['warn', 'تعذّر الاتصال. اضغط مرة ثانية، ولن تُحسب مرتين.']; }
+  await load(); busy = false; render();
+}
+// The same purchase pressed again after a lost connection keeps its id, so the server takes it once.
+function buy(p, ok) { const k = p.team + '|' + (p.item || 'kit'); if (!pending || pending.k !== k) pending = { k: k, id: 'mk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }; send(Object.assign({ action: 'marketBuy', clientId: pending.id }, p), ok); }
+$('app').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || SHOW && !b.dataset.g) return; const d = b.dataset;
+  if (d.g !== undefined) { G = Number(d.g); msg = null; render(); }
+  else if (d.t) { T = d.t; msg = null; render(); window.scrollTo(0, 0); }
+  else if (d.back) { T = ''; msg = null; render(); }
+  else if (d.kit) buy({ team: T, kit: true }, '✓ أخذ الفريق حقيبة البداية');
+  else if (d.buy) { const i = itemOf(d.buy); if (confirm(teamOf(T).name + ': ' + i.name + ' بـ ' + i.price + ' عملة؟')) buy({ team: T, item: d.buy }, '✓ ' + i.name + ': خُصم ' + i.price); }
+  else if (d.void) { if (confirm('إلغاء هذه العملية وإرجاع العملات؟')) send({ action: 'marketVoid', id: d.void }, '✓ أُلغيت ورجعت العملات'); }
+  else if (d.phase) send({ action: 'marketSet', phase: d.phase }, '✓ تم');
+  else if (d.prices) { prices = !prices; render(); }
+  else if (d.save) send({ action: 'marketSet', item: d.save, price: Number($('p-' + d.save).value), stock: Number($('s-' + d.save).value) }, '✓ حُفظ');
+});
+load();
+setInterval(() => { const typing = document.activeElement && document.activeElement.tagName === 'INPUT'; if (!document.hidden && !busy && !typing) load(); }, SHOW ? 20000 : 45000);
+</script>
+</body></html>
