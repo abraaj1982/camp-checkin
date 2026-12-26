@@ -136,7 +136,7 @@ function pick() {
   const bus = $('bus').value; if (bus) list = list.filter(s => s.bus === bus);
   list.sort((a, b) => ((Number(a.bus) || 999) - (Number(b.bus) || 999)) || (Number(a.cls) - Number(b.cls) || 0) || String(a.name).localeCompare(String(b.name), 'ar')); // paper is searched by eye: by class, then alphabetically
   const stk = $('mode').value === 'st';
-  if (stk && $('ord').value === 'team') { const k = t => { const m = /(\d+)-\d+\D+?(\d+)\s*$/.exec(String(t || '')); return m ? Number(m[1]) * 100 + Number(m[2]) : 9999; }; list.sort((a, b) => k(a.team) - k(b.team) || String(a.name).localeCompare(String(b.name), 'ar')); }
+  if (stk && $('ord').value === 'team') { const k = t => { const m = /(\d+)-\d+\D+?(\d+)\s*$/.exec(String(t || '')); return m ? Number(m[1]) * 100 + Number(m[2]) : 9999; }; list.sort((a, b) => k(a.team) - k(b.team) || String(a.team).localeCompare(String(b.team), 'ar') || String(a.name).localeCompare(String(b.name), 'ar')); }
   const lim = stk ? Number($('lim').value) : 0; if (lim) list = list.slice(0, lim);
   return list;
 }

@@ -631,8 +631,7 @@ function checkOneBus_(v) {
 // For the users screen: the buses of the student sheet (with the number of students) and who is already tied to each.
 function handleBusOptions_(data) {
   return withAuth_(data, requireAnyPerm_(['manage', 'support']), function() {
-    const students = readStudents_().students, t = {};
-    students.forEach(function(s) { if (s.bus) t[String(s.bus)] = (t[String(s.bus)] || 0) + 1; });
+    const t = busTotals_(readStudents_().students);
     const sup = {};
     try { readSheetAsObjects_(USERS_SHEET).rows.forEach(function(r) { if (r.Active === true && r.Role !== 'admin') userBuses_(r).forEach(function(b) { (sup[b] = sup[b] || []).push(String(r.FullName || r.Username)); }); }); } catch (e) { /* ignore */ }
     const buses = Object.keys(t).sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).map(function(b) { return { bus: b, total: t[b], supervisors: sup[b] || [] }; });

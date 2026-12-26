@@ -1621,4 +1621,42 @@ assert(post({action:'markArrived',token:A,bus:'99'}).success===false,'arrived by
 assert(post({action:'markArrived',token:A,bus:'1'}).success,'arrived by hand');
 assert(post({action:'busStatus',token:tk}).trip.status==='arrived','the supervisor sees the arrival');
 }
+// ==== The same bus numbers for two groups (Wednesday 7-11, Friday 4-6): every count is for the group travelling now ====
+{
+const clr=()=>{run('Object.keys(SHEET_MEMO_).forEach(function(k){delete SHEET_MEMO_[k];})');for(const k of Object.keys(cache))delete cache[k];};
+delete book.Stages;run('SETUP_createStages')();clr();
+const SH3=book.Stages.rows[0],row3=id=>book.Stages.rows.find(x=>x[0]===id),k3=n=>SH3.indexOf(n),H3=3600e3,mus3=ms=>new Date(ms+4*H3).toISOString();
+const win3=(id,a,b)=>{const t=Date.now(),s0=mus3(t+a),e0=mus3(t+b),r=row3(id);r[k3('Date')]=s0.slice(0,10);r[k3('From')]=s0.slice(11,16);r[k3('To')]=e0.slice(11,16);};
+const wins=(a,b,c,d)=>{win3('S1',...a);win3('S2',...b);win3('S4',...c);win3('S6',...d);['S3','S5'].forEach(i=>win3(i,-90*H3,-89*H3));clr();};
+book.Bus=mkSheet([['Student ID','Name','Team name','Bus number','Contact number','Class','Return Bus'],
+ ['8101','ط8101','الإحسان','1','99990301','7','1'],['8102','ط8102','الإحسان','1','99990302','8','2'],['8103','ط8103','جبل شمس','2','99990303','10','2'],['8104','ط8104','جبل مدر','4','99990304','11','ولي الأمر'],
+ ['8201','ط8201','الكوثر','1','99990305','4','1'],['8202','ط8202','الكوثر','1','99990306','5','1'],['8203','ط8203','الكوثر','1','99990307','6','1']]);
+book.Scans.rows.length=1;book.BusLive.rows.length=1;if(book.ExtraStudents)book.ExtraStudents.rows.length=1;
+{const uh=book.Users.rows[0];book.Users.rows.slice(1).forEach(x=>{if(/counter/.test(String(x[uh.indexOf('Permissions')])))x[uh.indexOf('Active')]=false;});} // no reception step here
+const T3=post({action:'login',username:'Admin',password:'pw-12345'}).token;
+const tot=()=>post({action:'leaderSummary',token:T3}).perBus.map(p=>p.bus+':'+p.boarded+'/'+p.total).join(' ');
+wins([-H3,H3],[40*H3,44*H3],[70*H3,72*H3],[74*H3,76*H3]);
+assert(tot()==='1:0/2 2:0/1 4:0/1','Wednesday: only the 7-11 students count on each bus ('+tot()+')');
+let r=post({action:'scan',token:T3,studentId:'8101',op:'board',method:'num',clientId:'bg1'});assert(r.success&&r.total===2,'the scan answer counts his own group (2, not 5)');
+post({action:'markArrived',token:T3,bus:'1'});clr();
+assert(post({action:'leaderSummary',token:T3}).alerts.some(a=>a.type==='missing'&&a.bus==='1'&&a.missing===1),'Wednesday: bus 1 arrived with one student missing');
+const ro=post({action:'roster',token:T3,bus:'1'});assert(ro.students.length===5&&ro.buses.find(b=>b.bus==='1').total===2,'the phone keeps every student of the number (works offline), the bus picker shows the travelling group');
+wins([-40*H3,-36*H3],[-H3,H3],[30*H3,32*H3],[34*H3,36*H3]);
+book.BusLive.rows.slice(1).forEach(x=>{x[book.BusLive.rows[0].indexOf('UpdatedAt')]=new Date(Date.now()-38*H3);});clr();
+assert(tot()==='1:0/3','Friday: the same bus 1 is now the 4-6 one, and buses 2 and 4 are gone ('+tot()+')');
+assert(!post({action:'leaderSummary',token:T3}).alerts.some(a=>a.type==='missing'),'Friday: the missing student of Wednesday\'s bus 1 is not reported on Friday\'s bus 1');
+assert((post({action:'busLive',token:T3}).buses||[]).length===0,'Friday: Wednesday\'s «arrived» is not shown for the new bus 1');
+r=post({action:'scan',token:T3,studentId:'8201',op:'board',method:'num',clientId:'bg2'});assert(r.success&&r.total===3,'Friday: the scan counts the 4-6 group');
+wins([-90*H3,-86*H3],[-60*H3,-56*H3],[-6*H3,-4*H3],[H3,3*H3]);
+book.Settings.rows.push(['BusLeg','back']);clr();
+assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, the student who leaves with his guardian is on no bus ('+tot()+')');
+book.Settings.rows.pop();delete book.Stages;clr();
+assert(/^1:\d\/5 2:\d\/1 4:\d\/1$/.test(tot()),'no Stages tab: counted by the number alone, as before ('+tot()+')');
+}
+// ---- the cap colour is found by the team NAME of the final sheet (and still by the old «7-9 · 01» label)
+{const src=fs.readFileSync(__dirname+'/../ui.js','utf8'),a=src.indexOf('var CAPS_'),b=src.indexOf('function capOf('),e=src.indexOf('\n}',b)+2;
+ const cx={window:{}};vm.createContext(cx);vm.runInContext(src.slice(a,e),cx);const cap=t=>{const c=cx.capOf(t);return c&&c.name;};
+ const AN=run('ACT_NAMES_'),AC=run('actCaps_()');let ok=0,n=0;Object.keys(AN).forEach(cat=>AN[cat].forEach((t,i)=>{n++;if(cap(t)&&cap(t)===cap(cat+' · '+(i+1)))ok++;}));
+ assert(n===19&&ok===19,'every 7-9 and 10-11 team name of the activities gets the cap of its number ('+ok+'/19)');
+ assert(cap('المؤمّل')===cap('4-6 · 14')&&cap('خاتم الأنبياء')===cap('4-6 · 1')&&cap('الحِلم')===cap('7-9 · 9')&&cap('فريق آخر')===null&&cap('')===null,'4-6 names, a name with or without tashkeel, an unknown name has no colour');}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

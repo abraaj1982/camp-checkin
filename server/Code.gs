@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-17.9';
+const BUILD = '2026-12-26.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -439,8 +439,33 @@ const MOVE_STATES_ = ['boarded', 'on_trip', 'departed'];
 
 function fmtTime_(d) { return Utilities.formatDate(d, 'Asia/Muscat', 'HH:mm'); }
 
-function busCounts_(bus, students, states) {
-  const mine = students.filter(function(s) { return s.bus === String(bus); });
+// Bus numbers are used again: «bus 1» carries 7-11 on Wednesday and 4-6 on Friday. The students of a bus are therefore the ones of the
+// group that is travelling: the given stage (a scan), else the running bus stage by the clock. No Stages tab = everybody with that number.
+const BUS_STAGE_LEAD_MS_ = 3 * 3600 * 1000;
+// The bus stage of this moment (never a trip): it takes over 3 hours before it starts, but not before the stage before it has ended,
+// and stays until the next one takes over. fromMs = when it took over (0 for the first).
+function busStage_(ms) {
+  const list = (readStages_() || []).filter(function(x) { return x.grades && !x.tripOnly && x.startMs; }).sort(function(a, b) { return a.startMs - b.startMs; });
+  let cur = null;
+  list.forEach(function(x, i) {
+    const from = i ? Math.min(x.startMs, Math.max(list[i - 1].endMs, x.startMs - BUS_STAGE_LEAD_MS_)) : 0;
+    if (!i || ms >= from) cur = { stage: x, fromMs: from };
+  });
+  return cur;
+}
+function groupNow_(students, stage) {
+  if (!stage || !stage.grades || stage.tripOnly) { const c = busStage_(Date.now()); stage = c && c.stage; }
+  return stage ? students.filter(function(s) { return stageIncludes_(stage, s); }) : students;
+}
+function busMates_(bus, students, stage) { return groupNow_(students.filter(function(s) { return s.bus === String(bus); }), stage); }
+// Every bus of the sheet with the number of its students in the group travelling now.
+function busTotals_(students) {
+  const t = {}; students.forEach(function(s) { if (s.bus) t[s.bus] = 0; });
+  groupNow_(students).forEach(function(s) { if (s.bus) t[s.bus]++; });
+  return t;
+}
+function busCounts_(bus, students, states, stage) {
+  const mine = busMates_(bus, students, stage);
   const missing = [], boarded = [];
   mine.forEach(function(s) {
     const st = states[s.id];
@@ -488,12 +513,12 @@ function buildRoster_(user, data) {
     const students = readStudents_().students;
     const all = hasPerm_(user, 'allbuses'), myBuses = userBuses_(user), multi = !all && myBuses.length > 1;
     const bus = workBus_(user, data);
-    const busList = function() { const t = {}; students.forEach(function(s) { if (s.bus) t[s.bus] = (t[s.bus] || 0) + 1; }); return Object.keys(t).sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).map(function(b) { return { bus: b, total: t[b] }; }); };
+    const busList = function() { const t = busTotals_(students); return Object.keys(t).sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).map(function(b) { return { bus: b, total: t[b] }; }); };
     // The reception supervisor sees EVERY student (a student comes to any desk), with who has already been received. No bus needed.
     if (data.mode === 'counter' && hasPerm_(user, 'counter')) {
       const sc0 = scanStates_(), states0 = sc0.states;
-      const pids0 = photoIds_();
-      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.moved = sc0.moved[s.id] || ''; o.out = outView_(sc0, s.id); outExtra_(o, sc0, s.id); o.hasPhoto = !!pids0[s.id]; return o; });
+      const pids0 = photoIds_(), now0 = {}; groupNow_(students).forEach(function(s) { now0[s.id] = true; });
+      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.moved = sc0.moved[s.id] || ''; o.out = outView_(sc0, s.id); outExtra_(o, sc0, s.id); o.hasPhoto = !!pids0[s.id]; o.later = !now0[s.id]; return o; }); // later: his group is not the one travelling now
       return { success: true, desk: true, students: list0, total: list0.length, boarded: list0.filter(function(x) { return x.state === 'boarded'; }).length, buses: busList(), counterOn: counterInUse_(), photoEpoch: photoEpoch_() };
     }
     if (bus && !students.some(function(s) { return s.bus === bus; })) return { success: true, busMissing: true, bus: bus, students: [], total: 0, boarded: 0, counterOn: counterInUse_() }; // his bus is not in the student sheet: say so instead of an empty list
@@ -583,7 +608,7 @@ function handleScan_(data) {
     try {
       const sc = scanStates_();
       if (clientId && sc.clients[clientId]) { // retry of an already-applied request: idempotent
-        const c0 = busCounts_(student.bus, readStudents_().students, sc.states);
+        const c0 = busCounts_(student.bus, readStudents_().students, sc.states, stage);
         return { success: true, repeated: true, student: publicStudent_(student, sc.states[student.id], false), boarded: c0.boarded, total: c0.total, stage: stage ? stageBrief_(stage) : null };
       }
       const cur = sc.states[student.id];
@@ -639,7 +664,7 @@ function handleScan_(data) {
       } else if (action === 'withdraw') sc.wd[student.id] = { state: 'withdrawn', at: now, by: user.Username, bus: String(student.bus) };
       else if (action === 'undo' && sc.hist[student.id]) sc.hist[student.id].pop();
       const st = stateOf_(sc.states, sc.hist, sc.wd, student.id);
-      const students = readStudents_().students, c = busCounts_(student.bus, students, sc.states);
+      const students = readStudents_().students, c = busCounts_(student.bus, students, sc.states, stage);
       const out = { success: true, student: publicStudent_(student, st, false), boarded: c.boarded, total: c.total };
       if (stage) { out.stage = stageBrief_(stage); out.mine = stageMine_(stage, user, students, sc); }
       if (warn) out.warn = warn;
@@ -826,6 +851,11 @@ function handleBusState_(data) {
 
 // ---------------- Bus status + location (BusLive: one row per bus) ----------------
 function busLiveSheet_() { return getSheetByName_('BusLive'); }
+// Was this position / status written before the group travelling now took over? Then it says nothing about its bus.
+function oldTrip_(updatedAt) {
+  const t = updatedAt instanceof Date ? updatedAt.getTime() : new Date(updatedAt || NaN).getTime(), c = busStage_(Date.now());
+  return !!(c && c.fromMs && t < c.fromMs);
+}
 
 const CAMP_RADIUS_M = 400;
 const BUS_DEPART_FROM_ORIGIN_M = 500; // safety net: the bus is this far from where it gathered (two good fixes in a row) = it left
@@ -864,7 +894,10 @@ function handleMarkArrived_(data) {
       let row = -1;
       for (let r = 1; r < vals.length; r++) if (String(vals[r][h.indexOf('Bus')]) === bus) { row = r + 1; break; }
       if (row === -1) appendSafe_(sheet, h.map(function(n) { return n === 'Bus' ? bus : n === 'Status' ? 'arrived' : n === 'UpdatedAt' ? new Date() : ''; }));
-      else sheet.getRange(row, h.indexOf('Status') + 1).setValue('arrived');
+      else {
+        if (oldTrip_(vals[row - 1][h.indexOf('UpdatedAt')])) sheet.getRange(row, h.indexOf('UpdatedAt') + 1).setValue(new Date());
+        sheet.getRange(row, h.indexOf('Status') + 1).setValue('arrived');
+      }
       writeAudit_(user.Username, 'BUS_ARRIVED_MANUAL', bus, '');
       return { success: true };
     } finally { lock.releaseLock(); }
@@ -884,7 +917,7 @@ function handleBusStatus_(data) {
     if (status === 'departed' && data.leftBehind) writeAudit_(user.Username, 'DEPART_LEFT_BEHIND', bus, String(data.leftBehind).slice(0, 300));
     // «The bus is leaving» is refused while a student of this bus is out for a moment (only «override», with a reason, lets it go).
     if (status === 'departed') {
-      const outNames = students.filter(function(s) { return s.bus === bus && sc0.out[s.id]; }).map(function(s) { return s.name; });
+      const outNames = busMates_(bus, students).filter(function(s) { return sc0.out[s.id]; }).map(function(s) { return s.name; });
       if (outNames.length) {
         const why = overrideOk_(user, data);
         if (!why) return { success: false, code: 'STUDENT_OUT', error: 'طالب خارج الباص: ' + outNames.join('، '), names: outNames };
@@ -901,10 +934,11 @@ function handleBusStatus_(data) {
       let row = -1;
       for (let r = 1; r < vals.length; r++) if (String(vals[r][h.indexOf('Bus')]) === bus) { row = r + 1; break; }
       const at = function(n) { const k = h.indexOf(n); return row === -1 || k === -1 ? '' : vals[row - 1][k]; };
-      const prev = row === -1 ? {} : {
+      let prev = row === -1 ? {} : {
         Status: at('Status'), Supervisor: at('Supervisor'), UpdatedAt: at('UpdatedAt'), Lat: at('Lat'), Lng: at('Lng'), Accuracy: at('Accuracy'),
         DepartedAt: at('DepartedAt'), DepartMissing: at('DepartMissing'), DepartAuto: at('DepartAuto'), OriginLat: at('OriginLat'), OriginLng: at('OriginLng')
       };
+      if (oldTrip_(prev.UpdatedAt)) prev = { UpdatedAt: prev.UpdatedAt, Supervisor: prev.Supervisor }; // the row is about another group (Wednesday's bus 1, now Friday): a new trip starts
       // Speed is only shown to the leader; it no longer decides anything (a computer or a weak signal made the position jump and the bus "moved").
       let speed = '';
       if (hasGeo && row !== -1 && prev.Lat !== '' && prev.Lng !== '') {
@@ -988,7 +1022,7 @@ function liveBuses_() {
   const buses = [];
   for (let r = 1; r < vals.length; r++) {
     const g = function(n) { return vals[r][h.indexOf(n)]; };
-    if (!g('Bus')) continue;
+    if (!g('Bus') || oldTrip_(g('UpdatedAt'))) continue;
     const upd = g('UpdatedAt') instanceof Date ? g('UpdatedAt') : new Date(g('UpdatedAt'));
     buses.push({ bus: String(g('Bus')), status: g('Status'), lat: g('Lat') === '' ? null : Number(g('Lat')), lng: g('Lng') === '' ? null : Number(g('Lng')),
       ageSec: Math.max(0, Math.round((now - upd.getTime()) / 1000)), supervisor: g('Supervisor'), boarded: Number(g('Boarded')) || 0, total: Number(g('Total')) || 0,
@@ -1010,7 +1044,7 @@ function leaderExtra_() {
   const students = readStudents_().students;
   const sc = scanStates_();
   const byId = {}; students.forEach(function(s) { byId[s.id] = s; });
-  const buses = {}; students.forEach(function(s) { buses[s.bus] = true; });
+  const buses = {}; groupNow_(students).forEach(function(s) { buses[s.bus] = true; });
   const missingByBus = {};
   Object.keys(buses).forEach(function(b) {
     missingByBus[b] = busCounts_(b, students, sc.states).missing.map(function(s) { return { id: s.id, name: s.name, team: s.team, cls: s.cls }; });
@@ -1476,11 +1510,11 @@ function computeLeaderSummary_() {
     const students = readStudents_().students;
     const sc = scanStates_();
     const buses = {};
-    students.forEach(function(s) { if (s.bus) buses[s.bus] = true; }); // a student with no bus (came with his guardian) is not a "bus"
+    groupNow_(students).forEach(function(s) { if (s.bus) buses[s.bus] = true; }); // a student with no bus (came with his guardian) is not a "bus"
     const perBus = Object.keys(buses).sort().map(function(b) {
-      const c = busCounts_(b, students, sc.states);
-      let withGuardian = 0; students.forEach(function(s) { const x = sc.states[s.id]; if (s.bus === b && x && x.state === 'boarded' && x.via === 'guardian') withGuardian++; }); // came with the guardian, not on the bus (already counted in boarded)
-      let out = 0, counted = 0; students.forEach(function(s) { if (s.bus === b) { if (sc.out[s.id]) out++; if (sc.counter[s.id]) counted++; } });
+      const c = busCounts_(b, students, sc.states), mates = busMates_(b, students);
+      let withGuardian = 0; mates.forEach(function(s) { const x = sc.states[s.id]; if (x && x.state === 'boarded' && x.via === 'guardian') withGuardian++; }); // came with the guardian, not on the bus (already counted in boarded)
+      let out = 0, counted = 0; mates.forEach(function(s) { if (sc.out[s.id]) out++; if (sc.counter[s.id]) counted++; });
       return { bus: b, total: c.total, boarded: c.boarded, missing: c.missing.length, guardian: withGuardian, out: out, counter: counted };
     });
     let withdrawn = 0;
@@ -1510,7 +1544,7 @@ function buildAlerts_(perBus, students, lastByKey) {
   const h = lv[0], now = Date.now();
   for (let r = 1; r < lv.length; r++) {
     const b = String(lv[r][h.indexOf('Bus')]); if (!b) continue;
-    const u = lv[r][h.indexOf('UpdatedAt')];
+    const u = lv[r][h.indexOf('UpdatedAt')]; if (oldTrip_(u)) continue;
     const t = u instanceof Date ? u.getTime() : new Date(u).getTime();
     const di = h.indexOf('DepartedAt'), dv = di === -1 ? '' : lv[r][di], ai = h.indexOf('DepartAuto');
     live[b] = { status: String(lv[r][h.indexOf('Status')]), ageSec: Math.max(0, Math.round((now - t) / 1000)), departedMs: dv instanceof Date ? dv.getTime() : (dv ? new Date(dv).getTime() : 0), auto: ai !== -1 && lv[r][ai] === true };
@@ -1524,7 +1558,7 @@ function buildAlerts_(perBus, students, lastByKey) {
     if (p.out > 0) alerts.push({ type: 'temp_out', level: 'warn', bus: p.bus, count: p.out });
   });
   const shortBags = {};
-  students.forEach(function(s) {
+  groupNow_(students).forEach(function(s) {
     const c = lastByKey[s.id + '|load'];
     if (s.bags > 0 && c !== undefined && c < s.bags) shortBags[s.bus] = (shortBags[s.bus] || 0) + 1;
   });
@@ -1720,8 +1754,8 @@ function checkStudentSheet_() {
   result.students.forEach(function(st) {
     if (seen[st.id]) dups.push(st.id); seen[st.id] = true;
     if (!st.bus && !st.manual && !st.byGuardian) noBus.push(who_(st)); // a student added at reception may come with his guardian (no bus)
-    perBus[st.bus || '—'] = (perBus[st.bus || '—'] || 0) + 1;
   });
+  groupNow_(result.students).forEach(function(st) { perBus[st.bus || '—'] = (perBus[st.bus || '—'] || 0) + 1; });
   if (dups.length) { report.ok = false; report.problems.push('أرقام طلاب مكررة: ' + dups.join(', ')); }
   // Two students with the same words in the name (even in another order) are often two real people (cousins, namesakes): a NOTE to check, not a failure.
   const nameSeen = {}, sameName = [];
@@ -1749,6 +1783,10 @@ function checkStudentSheet_() {
     }
     const perStage = stages.map(function(x) { return x.name + ': ' + result.students.filter(function(st) { return stageIncludes_(x, st); }).length; });
     report.notes.push('عدد الطلاب في كل مرحلة — ' + perStage.join(' · '));
+    stages.filter(function(x) { return !x.tripOnly; }).forEach(function(x) { // the buses of each journey: arrival = the bus he comes with, departure = the return bus
+      const t = {}; result.students.forEach(function(st) { if (stageIncludes_(x, st)) { const b = (x.dir === 'out' ? st.busBack : st.busGo) || 'بلا باص'; t[b] = (t[b] || 0) + 1; } });
+      report.notes.push('باصات «' + x.name + '» — ' + Object.keys(t).sort().map(function(b) { return (/^\d+$/.test(b) ? 'باص ' : '') + b + ': ' + t[b]; }).join(' · '));
+    });
   }
   report.total = result.students.length;
   report.perBus = perBus;
@@ -1766,7 +1804,7 @@ function latestRounds_() {
   const v = roundsSheet_().getDataRange().getValues(), h = v[0] || [], out = {};
   for (let r = 1; r < v.length; r++) {
     const g = function(n) { return v[r][h.indexOf(n)]; }, b = String(g('Bus')); if (!b) continue;
-    const t = g('Time');
+    const t = g('Time'); if (oldTrip_(t)) continue; // a check of Wednesday's bus 1 is not about Friday's bus 1
     out[b] = { phase: String(g('Phase')), at: t instanceof Date ? t.toISOString() : String(t), checked: Number(g('Checked')) || 0, absent: Number(g('Absent')) || 0, total: Number(g('Total')) || 0, by: String(g('Supervisor')) };
   }
   return out;
@@ -1778,7 +1816,7 @@ function handleRoundSave_(data) {
     if (!bus) return { success: false, code: 'BAD_REQUEST', error: 'حسابك غير مرتبط بباص. يُرجى التواصل مع السكرتارية لتعيين باص لك' };
     const clientId = String(data.clientId || '').slice(0, 60);
     const students = readStudents_().students, states = scanStates_().states;
-    const boarded = students.filter(function(s) { return s.bus === bus && states[s.id] && states[s.id].state === 'boarded' && !states[s.id].via; }).map(function(s) { return s.id; });
+    const boarded = busMates_(bus, students).filter(function(s) { return states[s.id] && states[s.id].state === 'boarded' && !states[s.id].via; }).map(function(s) { return s.id; });
     const absent = []; (Array.isArray(data.absent) ? data.absent : []).map(String).forEach(function(id) { if (boarded.indexOf(id) !== -1 && absent.indexOf(id) === -1) absent.push(id); });
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);

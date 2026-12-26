@@ -209,7 +209,15 @@ async function refreshRoster(silent) {
     else { st.loadErr = r.error || 'تعذّر تحميل القائمة'; render(); }
   } catch (e) { /* offline: keep cached roster */ }
 }
-const counts = () => { const s = st.roster ? st.roster.students : []; const b = s.filter(x => x.state === 'boarded').length; return { b: b, t: s.length }; };
+// Bus numbers are used again (bus 1 = 7-11 on Wednesday, 4-6 on Friday): the screen shows the students of his bus in the CHOSEN stage only.
+// The search still finds the others and says they are not in this stage. Reception: the group that is not travelling now is left out until it is received.
+function mates() {
+  const all = st.roster ? st.roster.students : [];
+  if (MODE === 'counter') return all.filter(s => !s.later || s.counter);
+  const x = chosenStage(); if (!x || x.tripOnly) return all;
+  return all.filter(s => !s.stagesOk || s.stagesOk.indexOf(x.id) !== -1);
+}
+const counts = () => { const s = mates(); const b = s.filter(x => x.state === 'boarded').length; return { b: b, t: s.length }; };
 
 /* ---------- scan handling ---------- */
 function parseQr(text) { let t = String(text || '').trim(); const m = t.match(/^MKH:(.+)$/i); if (m) t = m[1]; return t; }
@@ -789,8 +797,6 @@ function render() {
   if (st.cur) card = curCard();
   else if (MODE === 'counter' && st.lastC) card = lastCCard();
   else if (MODE === 'bus' && st.last) card = `<div class="card ok-b"><span class="pill ok">${l.done}</span><div class="big2">${esc(st.last.name)}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="resetCur(); st.last=null; render()">${l.next}</button>${(canUndoAny() || Date.now() - (st.last.at || 0) < UNDO_MS) ? `<button class="btn alt" style="flex:1" onclick="undo()">${l.undo}</button>` : ''}</div></div>`;
-  const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
-  const done = R.students.filter(s => s.state === 'boarded').sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const busGone = R.busMissing ? `<div class="banner bad" role="alert" style="font-weight:800">${esc(st.lang === 'en' ? 'Your bus (' + R.bus + ') is not in the student sheet. Contact the administration.' : 'باصك (' + R.bus + ') غير موجود في شيت الطلاب. تواصل مع الإدارة ليصحّحوه.')}</div>` : '';
   $('app').innerHTML = `${failBox()}${busGone}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
   ${pickCard()}
@@ -818,7 +824,7 @@ function roundCard() {
   return `<section class="card"><div class="kl">${l.rc}</div><div class="muted" style="font-size:13px;margin:4px 0 8px">${l.rcSub}</div><button class="btn full" onclick="startRound()">🔍 ${l.rcStart}</button>${last}</section>`;
 }
 function startRound() {
-  const l = L(), list = (st.roster ? st.roster.students : []).filter(s => s.state === 'boarded' && !s.via).map(s => ({ id: s.id, name: s.name, mark: '' }));
+  const l = L(), list = mates().filter(s => s.state === 'boarded' && !s.via).map(s => ({ id: s.id, name: s.name, mark: '' }));
   if (!list.length) { st.banner = { cls: 'warn', msg: l.rcNone }; render(); return; }
   stopCam && st.cam && stopCam(); st.round = { phase: 'depart', list: list, i: 0, done: false, sent: false }; render();
 }
@@ -890,7 +896,7 @@ const LK = () => K[st.lang];
 const nowHM = () => new Date().toTimeString().slice(0, 5);
 // The bus door asks for the reception step only on an arrival stage (into the camp), and only once the camp has a reception supervisor (the server says so).
 function needCounter(stg) { return !!(st.roster && st.roster.counterOn && stg && stg.dir === 'in' && !stg.tripOnly); }
-const outsOf = () => (st.roster ? st.roster.students : []).filter(s => s.out);
+const outsOf = () => mates().filter(s => s.out);
 function photoBox(c, pic) {
   const u = safeUrl(pic || photoOf(c.id) || c.photo);
   return `<div class="photo"${u && !/^https?:/i.test(u) ? ' style="width:120px;height:150px"' : ''}>${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${L().student}</span></div>`;
@@ -969,7 +975,7 @@ function tempBack(id) {
 function countCard(c, left, l) {
   const k = LK(), R = st.roster;
   if (MODE === 'counter') {
-    const t = R.students.filter(s => s.counter || s.state !== 'withdrawn').length, d = R.students.filter(s => s.counter).length; // the withdrawn are not waited for (same number as the list)
+    const t = mates().filter(s => s.counter || s.state !== 'withdrawn').length, d = mates().filter(s => s.counter).length; // the withdrawn are not waited for (same number as the list)
     return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="kl">${k.arrived}</div><div class="kv">${d} <span class="muted" style="font-size:16px;font-weight:500">/ ${t}</span></div></div><span class="pill ${t - d > 0 ? 'warn' : 'ok'}">${k.notArrived(t - d)}</span></div><div class="bar"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></div></section>`;
   }
   const o = outsOf().length;
@@ -979,7 +985,7 @@ function listCard(R, l) {
   const k = LK();
   if (MODE === 'counter') {
     const bf = st.busFilter && (R.buses || []).some(b => String(b.bus) === String(st.busFilter)) ? String(st.busFilter) : '';
-    const pool = bf ? R.students.filter(s => String(s.bus) === bf) : R.students;
+    const pool = bf ? mates().filter(s => String(s.bus) === bf) : mates();
     const miss = pool.filter(s => !s.counter && s.state !== 'withdrawn'), done = pool.filter(s => s.counter);
     const tab = ['all', 'missing', 'done'].indexOf(st.listTab) === -1 ? 'all' : st.listTab;
     const rows = (tab === 'all' ? pool : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? (b.counter.ts || 0) - (a.counter.ts || 0) : a.name.localeCompare(b.name, 'ar'));
@@ -987,15 +993,15 @@ function listCard(R, l) {
     return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, pool.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>${chips}
     <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : (s.counter.excused ? `<span class="pill" style="background:${WAIT_TONE.ex[0]};color:#fff">${L().dir === 'rtl' ? 'استأذن: ' : 'Excused: '}${excText(s.counter.excused.reason)}</span>` : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`)}</span>` : s.state === 'boarded' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${resState(s)}<span class="pill bad">${L().dir === 'rtl' ? 'لم يمر بالنقطة 1' : 'Skipped point 1'}</span></span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
   }
-  const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
-  const done = R.students.filter(s => s.state === 'boarded'), outs = outsOf();
+  const miss = mates().filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
+  const done = mates().filter(s => s.state === 'boarded'), outs = outsOf();
   const tab = st.listTab === 'out' && !outs.length ? 'all' : st.listTab;
   const pick = s => tab === 'all' || (tab === 'out' ? !!s.out : tab === 'missing' ? (s.state !== 'boarded' && s.state !== 'withdrawn') : s.state === 'boarded');
-  const tabs = [['all', l.allList, R.students.length], ['missing', l.remainShort, miss.length], ['done', l.boardedShort, done.length]].concat(outs.length ? [['out', k.outTab, outs.length]] : []);
+  const tabs = [['all', l.allList, mates().length], ['missing', l.remainShort, miss.length], ['done', l.boardedShort, done.length]].concat(outs.length ? [['out', k.outTab, outs.length]] : []);
   const pillOf = s => s.state === 'boarded' ? (s.out ? `<span class="pill bad">${esc(k.outPill(s.out))}${s.pending ? ' ⏳' : ''}</span>` : `<span class="pill ok">${s.via === 'guardian' ? '🚗' : '✓'} ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>`) + (MODE === 'bus' && !s.out && s.via !== 'guardian' ? (st.outFor === s.id ? ['toilet', 'guardian', 'other'].map(r => `<button class="chip" data-outgo="${r}|${esc(s.id)}">${excText(r)}</button>`).join('') : `<button class="chip" data-outask="${esc(s.id)}">${L().dir === 'rtl' ? '⬇️ نزل' : '⬇️ Off'}</button>`) : '') + (canUndoAny() ? `<button class="chip" data-undoid="${esc(s.id)}">${l.undoRow}</button>` : '')
     : s.state === 'on_trip' || s.state === 'departed' ? `<span class="pill">${s.state === 'on_trip' ? l.stTrip : l.stLeft}${s.at ? ' · ' + esc(s.at) : ''}${s.pending ? ' ⏳' : ''}</span>`
     : s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}${s.at ? ' · ' + esc(s.at) : ''}</span>` : `<span class="pill warn">${l.notYet}</span>`;
-  const rows = R.students.filter(pick).slice().sort((a, b) => tab === 'done' ? String(b.at).localeCompare(String(a.at)) : a.name.localeCompare(b.name, 'ar'));
+  const rows = mates().filter(pick).slice().sort((a, b) => tab === 'done' ? String(b.at).localeCompare(String(a.at)) : a.name.localeCompare(b.name, 'ar'));
   return `<section class="card" id="lists"><div class="tabs" role="tablist">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
   <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span></span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${pillOf(s)}</span></div>`).join('') : `<div class="muted">${tab === 'done' ? l.noneBoarded : l.allIn}</div>`}</div></section>`;
 }
@@ -1062,7 +1068,7 @@ document.addEventListener('click', e => {
 });
 setInterval(() => { const a = document.activeElement; if (st.roster && !st.cur && !st.tripAsking && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) render(); }, 60000); // keeps the minutes on screen true
 const WAIT_TONE = { late: ['#C0272D', '#FBE3E4'], way: ['#B86E00', '#FDF0DA'], ex: ['#1F63B5', '#E0EDFB'] }; // strong band + light fill: readable in sunlight
-function notOnBus() { return st.roster ? st.roster.students.filter(s => s.counter && ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1) : []; }
+function notOnBus() { return mates().filter(s => s.counter && ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1); }
 function waitMins(s) { const c = s.counter, t = c.excused ? c.excused.ts : c.ts; return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
 function excText(r) { const ar = L().dir === 'rtl'; return r === 'toilet' ? (ar ? '🚻 دورة المياه' : '🚻 Washroom') : r === 'guardian' ? (ar ? '👨 مع ولي الأمر' : '👨 With guardian') : r === 'other' || !r || r === 'temp' ? (ar ? '✍️ سبب آخر' : '✍️ Other') : '✍️ ' + String(r).replace(/[<>&"'`]/g, ''); }
 // «Other»: the supervisor types a few words. Cancel = nothing is recorded; empty = just «other».

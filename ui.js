@@ -26,7 +26,7 @@ window.mkWipeLocal = function () {
 // Version stamp: every page shows its own build and the server's (known after the last sign-in / hub open), so it is clear at a glance
 // that the NEW page and the NEW server are both live. If the server is older than the page, a warning says what to do.
 // PAGE_BUILD must equal BUILD in server/Code.gs (a test checks it): change both whenever either side changes.
-var PAGE_BUILD = '2026-12-17.9';
+var PAGE_BUILD = '2026-12-26.1';
 // Speed check: the last save shows «⏱ total (server)» in seconds under the page, so a slow step can be traced (phone/network vs server).
 window.mkTiming = function (totalMs, serverMs) { try { window.__mkT = (totalMs / 1000).toFixed(1) + 's' + (serverMs ? ' (server ' + (serverMs / 1000).toFixed(1) + 's)' : ''); var e = document.getElementById('mkBuild'); if (e) window.mkShowBuild(); } catch (e) {} };
 window.mkShowBuild = function () {
@@ -132,8 +132,14 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 // Cap colour of a team «G7-9 Team 01» (from the camp management report): the desk hands the right cap on arrival.
 var CAPS_ = { LG: ['رمادي فاتح', '#D9D9D9', 7], MA: ['خمري', '#800000', 9], RB: ['أزرق ملكي', '#2F5FD0', 15], NB: ['كحلي', '#1F2A5A', 14], LB: ['أزرق فاتح', '#ADD8E6', 5], BO: ['برتقالي فاقع', '#FF5F00', 13], BK: ['أسود', '#000000', 6], KH: ['كاكي', '#C3B091', 12], DG: ['أخضر غامق', '#006400', 3], LY: ['أصفر ليموني', '#FFF566', 4], OR: ['برتقالي', '#FFA500', 2], SB: ['سماوي', '#5DADE2', 8], LN: ['أخضر فاتح', '#90EE90', 11], YE: ['أصفر', '#FFD400', 16], RD: ['أحمر', '#E00000', 17], GR: ['رمادي', '#808080', 10] };
 var TEAM_CAPS_ = { '4-6': 'LG MA RB NB LB BO BK KH DG LY OR SB LN YE', '7-9': 'LG MA RB NB LB BO BK KH DG LY RD GR', '10-11': 'LG MA RB NB OR SB LN YE' };
+// The final sheet writes the team by its NAME: the order here is the team number (same order as the cap colours above).
+var TEAM_NAMES_ = { '4-6': 'خاتم الأنبياء|سيد الأوصياء|الكوثر|معز المؤمنين|سفينة النجاة|ذو الثفنات|الشاكر|الفاضل|الصابر|أنيس النفوس|المنتجب|الناصح|السراج|المؤمل',
+  '7-9': 'الإحسان|كظم الغيظ|التقوى|الإيثار|المودة|الصدق|الحياء|العفو|الحلم|التسامح|التواضع|حسن الذكر', '10-11': 'جبل شمس|جبل سمحان|الجبل الأخضر|جبل حفيت|جبل الكور|جبل القرا|جبل مدر' };
+function teamKey_(t) { return String(t || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/\s+/g, ' ').trim(); }
 function capOf(team) {
-  var m = /(4-6|7-9|10-11)\D+?(\d{1,2})\s*$/.exec(String(team || '')); if (!m) return null;
+  var m = /(4-6|7-9|10-11)\D+?(\d{1,2})\s*$/.exec(String(team || ''));
+  if (!m) { var k = teamKey_(team); if (k) Object.keys(TEAM_NAMES_).forEach(function (g) { var i = TEAM_NAMES_[g].split('|').map(teamKey_).indexOf(k); if (i !== -1) m = [0, g, i + 1]; }); }
+  if (!m) return null;
   var c = CAPS_[TEAM_CAPS_[m[1]].split(' ')[Number(m[2]) - 1]]; if (!c) return null;
   var n = parseInt(c[1].slice(1), 16), light = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150;
   return { name: c[0], color: c[1], ink: light ? '#2B1D14' : '#fff', photo: c[2] };
