@@ -1639,6 +1639,7 @@ const tot=()=>post({action:'leaderSummary',token:T3}).perBus.map(p=>p.bus+':'+p.
 wins([-H3,H3],[40*H3,44*H3],[70*H3,72*H3],[74*H3,76*H3]);
 assert(tot()==='1:0/2 2:0/1 4:0/1','Wednesday: only the 7-11 students count on each bus ('+tot()+')');
 let r=post({action:'scan',token:T3,studentId:'8101',op:'board',method:'num',clientId:'bg1'});assert(r.success&&r.total===2,'the scan answer counts his own group (2, not 5)');
+{const s=post({action:'leaderSummary',token:T3});assert(s.now.expected===4&&s.now.done===1&&s.now.left===3&&s.later===3&&s.total===7,'leader, Wednesday: the 7-11 journey alone (1 of 4), the three of Friday are «later» '+JSON.stringify([s.now,s.later]));}
 post({action:'markArrived',token:T3,bus:'1'});clr();
 assert(post({action:'leaderSummary',token:T3}).alerts.some(a=>a.type==='missing'&&a.bus==='1'&&a.missing===1),'Wednesday: bus 1 arrived with one student missing');
 const ro=post({action:'roster',token:T3,bus:'1'});assert(ro.students.length===5&&ro.buses.find(b=>b.bus==='1').total===2,'the phone keeps every student of the number (works offline), the bus picker shows the travelling group');
@@ -1648,6 +1649,7 @@ assert(tot()==='1:0/3','Friday: the same bus 1 is now the 4-6 one, and buses 2 a
 assert(!post({action:'leaderSummary',token:T3}).alerts.some(a=>a.type==='missing'),'Friday: the missing student of Wednesday\'s bus 1 is not reported on Friday\'s bus 1');
 assert((post({action:'busLive',token:T3}).buses||[]).length===0,'Friday: Wednesday\'s «arrived» is not shown for the new bus 1');
 r=post({action:'scan',token:T3,studentId:'8201',op:'board',method:'num',clientId:'bg2'});assert(r.success&&r.total===3,'Friday: the scan counts the 4-6 group');
+{const s=post({action:'leaderSummary',token:T3});assert(s.now.expected===3&&s.now.done===1&&s.now.left===2&&s.later===0,'leader, Friday: the 4-6 journey alone '+JSON.stringify([s.now,s.later]));}
 wins([-90*H3,-86*H3],[-60*H3,-56*H3],[-6*H3,-4*H3],[H3,3*H3]);
 book.Settings.rows.push(['BusLeg','back']);clr();
 assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, the student who leaves with his guardian is on no bus ('+tot()+')');
@@ -1658,6 +1660,7 @@ assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, 
  let d=post({action:'busStatus',token:T3,bus:'1',status:'departed'});assert(d.success&&d.missing===1&&d.boarded===0,'the way home: the bus leaves with nobody recorded -> 1 missing (it used to say 0)');
  clr();assert(post({action:'leaderSummary',token:T3}).alerts.some(a=>a.type==='missing'&&a.bus==='1'),'the way home: the leader gets the red alert');
  d=post({action:'scan',token:T3,studentId:'8101',op:'board',method:'num',stageId:'S6',clientId:'bg3'});assert(d.success&&d.student.state==='departed'&&d.boarded===1&&d.total===1,'the way home: his exit puts him on the bus');
+ {const s=post({action:'leaderSummary',token:T3}).now;assert(s.dir==='out'&&s.done===1&&s.done+s.left+s.withdrawn===s.expected,'leader, the way home: counts who left with this journey '+JSON.stringify(s));}
  clr();assert(b1().boarded===1&&b1().missing===0,'the way home: everybody recorded -> nobody missing (it used to say all missing)');
  post({action:'scan',token:T3,studentId:'8105',op:'withdraw'});
  assert(post({action:'roundSave',token:T3,bus:'1',phase:'depart',absent:['8101'],clientId:'bg4'}).total===1,'the way home: the check round has the students of the bus');

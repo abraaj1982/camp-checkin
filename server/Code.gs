@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-27.1';
+const BUILD = '2026-12-27.2';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -1550,7 +1550,18 @@ function computeLeaderSummary_() {
     const lastByKey = {};
     for (let r = 1; r < bvals.length; r++) lastByKey[bvals[r][bh.indexOf('StudentID')] + '|' + bvals[r][bh.indexOf('Mode')]] = Number(bvals[r][bh.indexOf('Count')]) || 0;
     Object.keys(lastByKey).forEach(function(k) { if (k.split('|')[1] === 'load') loaded += lastByKey[k]; else unloaded += lastByKey[k]; });
-    return { success: true, total: total, boarded: boarded, direct: direct, viaBus: boarded - direct, withdrawn: withdrawn, perBus: perBus, bags: { loaded: loaded, unloaded: unloaded },
+    // The journey of today (arrival or departure of one group), so Wednesday's «not boarded yet» does not count who comes on Friday; later = whose arrival has not opened yet.
+    let now = null, later = 0;
+    const jr = stageNow_();
+    if (jr) {
+      const x = stageStats_(jr, students, sc, false); let g = 0;
+      students.forEach(function(s) {
+        const rec = stageIncludes_(jr, s) ? stageRec_(sc, s.id, jr) : null; if (rec && rec.via === 'guardian') g++;
+        if (!sc.states[s.id] && !stageIncludes_(jr, s) && (readStages_() || []).some(function(y) { return y.dir === 'in' && !y.tripOnly && y.startMs > Date.now() && stageIncludes_(y, s); })) later++;
+      });
+      now = { name: jr.name, dir: jr.dir, expected: x.expected, done: x.done, direct: g, withdrawn: x.withdrawn, left: x.expected - x.done - x.withdrawn };
+    }
+    return { success: true, now: now, later: later, total: total, boarded: boarded, direct: direct, viaBus: boarded - direct, withdrawn: withdrawn, perBus: perBus, bags: { loaded: loaded, unloaded: unloaded },
       alerts: buildAlerts_(perBus, students, lastByKey) };
   })();
 }
