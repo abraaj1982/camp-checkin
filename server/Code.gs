@@ -61,6 +61,7 @@ const ACTIONS_ = {
   lookup: function(d) { return handleLookup_(d); },
   scan: function(d) { return handleScan_(d); },
   counter: function(d) { return handleCounter_(d); },
+  excuse: function(d) { return handleExcuse_(d); },
   busOptions: function(d) { return handleBusOptions_(d); },
   photoSave: function(d) { return handlePhotoSave_(d); },
   photoGet: function(d) { return handlePhotoGet_(d); },
@@ -380,7 +381,7 @@ function scanStates_() {
   stages.forEach(function(x) { byId[x.id] = x; });
   const started = stages.filter(function(x) { return x.startMs; });
   const orderAt = function(t) { let o = 0; started.forEach(function(x) { if (x.startMs <= t && x.order > o) o = x.order; }); return o; };
-  const hist = {}, wd = {}, clients = {}, ctr = {}, outs = {}, moved = {};
+  const hist = {}, wd = {}, clients = {}, ctr = {}, outs = {}, moved = {}, exc = {};
   for (let r = 1; r < data.length; r++) {
     const id = String(data[r][iS]).trim();
     if (!id) continue;
@@ -388,6 +389,7 @@ function scanStates_() {
     const when = data[r][iT] instanceof Date ? data[r][iT] : new Date(data[r][iT]);
     if (iC !== -1 && data[r][iC]) clients[String(data[r][iC])] = { id: id, act: act };
     if (act === 'board' || act === 'exit') {
+      delete exc[id]; // he is on the move again: the permission is over
       const sid = iG !== -1 ? String(data[r][iG] || '').trim() : '', stg = byId[sid] || null;
       const viaG = act === 'board' && iM !== -1 && String(data[r][iM]) === 'guardian';
       addMove_(hist, id, { state: act === 'board' ? 'boarded' : (stg && stg.tripOnly ? 'on_trip' : 'departed'), at: when, by: data[r][iU], bus: String(data[r][iB]),
@@ -399,8 +401,10 @@ function scanStates_() {
     else if (act === 'undo') { if (hist[id]) hist[id].pop(); }
     // Reception before the bus (the first supervisor) and the temporary exit from the bus: kept apart from the movements,
     // so they never change who counts as "on the bus" (counts, stages, reports stay exactly as before).
-    else if (act === 'counter') ctr[id] = { at: when, by: String(data[r][iU]), phone: iM === -1 || String(data[r][iM]) !== 'nophone' };
-    else if (act === 'counter_undo') delete ctr[id];
+    else if (act === 'counter') delete exc[id], ctr[id] = { at: when, by: String(data[r][iU]), phone: iM === -1 || String(data[r][iM]) !== 'nophone' };
+    else if (act === 'counter_undo') delete ctr[id], delete exc[id];
+    else if (act === 'excused') exc[id] = { at: when, reason: iM === -1 ? '' : String(data[r][iM]) }; // asked to step away after reception, before boarding
+    else if (act === 'excused_back') delete exc[id];
     else if (act === 'tempout') outs[id] = { at: when, by: String(data[r][iU]) };
     else if (act === 'tempback') delete outs[id];
     else if (act === 'busmove') moved[id] = String(data[r][iN] || ''); // the last change of bus, shown on his card
@@ -409,7 +413,7 @@ function scanStates_() {
   Object.keys(hist).forEach(function(id) { stateOf_(states, hist, wd, id); });
   Object.keys(wd).forEach(function(id) { stateOf_(states, hist, wd, id); });
   Object.keys(outs).forEach(function(id) { if (!states[id] || states[id].state !== 'boarded') delete outs[id]; }); // only someone on the bus can be "out for a moment"
-  return { states: states, clients: clients, hist: hist, wd: wd, counter: ctr, out: outs, moved: moved };
+  return { states: states, clients: clients, hist: hist, wd: wd, counter: ctr, out: outs, moved: moved, exc: exc };
 }
 // Keep each student's movements sorted by (stage order, arrival order); the last one is where he is now.
 function addMove_(hist, id, rec) {
@@ -440,7 +444,9 @@ function busCounts_(bus, students, states) {
 }
 
 // Reception before the bus: { phone: true|false, at: 'HH:mm' } or null. Temporary exit: 'HH:mm' since when, or ''.
-function counterView_(sc, id) { const c = sc.counter && sc.counter[id]; return c ? { phone: c.phone, at: fmtTime_(c.at), ts: c.at.getTime() } : null; }
+function counterView_(sc, id) {
+  const c = sc.counter && sc.counter[id]; const e = sc.exc && sc.exc[id];
+  return c ? { phone: c.phone, at: fmtTime_(c.at), ts: c.at.getTime(), excused: e ? { reason: e.reason, at: fmtTime_(e.at), ts: e.at.getTime() } : null } : null; }
 function outView_(sc, id) { const o = sc.out && sc.out[id]; return o ? fmtTime_(o.at) : ''; }
 // Boarding the bus TO the camp (an arrival stage, not a trip) needs the reception step first. No Stages tab = the old behaviour (not needed).
 function needsCounter_(stage) { return !!(stage && stage.dir === 'in' && !stage.tripOnly) && counterInUse_(); }
@@ -849,6 +855,7 @@ function handleBusStatus_(data) {
     const hasGeo = isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && data.lat !== undefined && data.lat !== null;
     const students = readStudents_().students;
     const sc0 = scanStates_(), c = busCounts_(bus, students, sc0.states);
+    if (status === 'departed' && data.leftBehind) writeAudit_(user.Username, 'DEPART_LEFT_BEHIND', bus, String(data.leftBehind).slice(0, 300));
     // «The bus is leaving» is refused while a student of this bus is out for a moment (only «override», with a reason, lets it go).
     if (status === 'departed') {
       const outNames = students.filter(function(s) { return s.bus === bus && sc0.out[s.id]; }).map(function(s) { return s.name; });
@@ -1144,6 +1151,26 @@ function handleCounter_(data) {
     } finally {
       lock.releaseLock();
     }
+  });
+}
+
+// Between reception and boarding: the student asked to step away (washroom, his guardian). Recorded so nobody has to guess where he is.
+function handleExcuse_(data) {
+  return withAuth_(data, requireAnyPerm_(['checkin', 'counter']), function(user) {
+    const op = String(data.op), reason = String(data.reason || '');
+    if (['go', 'back'].indexOf(op) === -1 || (op === 'go' && ['toilet', 'guardian', 'other'].indexOf(reason) === -1)) return { success: false, code: 'BAD_REQUEST', error: 'Invalid request' };
+    const student = findStudent_(data.studentId);
+    if (!student) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+    const clientId = String(data.clientId || '').slice(0, 60), lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const sc = scanStates_(), stNow = sc.states[student.id];
+      if (clientId && sc.clients[clientId]) return { success: true, repeated: true };
+      if (!sc.counter[student.id]) return { success: false, code: 'NO_COUNTER', error: 'لم يمر على نقطة الاستلام' };
+      if (stNow && (stNow.state === 'boarded' || stNow.state === 'withdrawn')) return { success: false, code: 'ALREADY_BOARDED', error: 'الطالب في الباص' };
+      appendSafe_(scansSheet_(), [new Date(), student.id, op === 'go' ? 'excused' : 'excused_back', student.bus, user.Username, op === 'go' ? reason : 'back', clientId, '']);
+      return { success: true };
+    } finally { lock.releaseLock(); }
   });
 }
 

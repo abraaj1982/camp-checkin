@@ -181,9 +181,10 @@ function rosterFind(id) { return st.roster && st.roster.students.find(s => s.id 
 function withQueue(r) {
   queue.forEach(op => {
     if (op.kind === 'photo') { const s = r.students.find(x => x.id === String(op.body.studentId)); const sid = String(op.body.studentId); if (s) s.hasPhoto = true; if (!PH.map[sid]) PH.map[sid] = op.body.image; return; }
+    if (op.kind === 'excuse') { const s = r.students.find(x => x.id === String(op.body.studentId)); if (s && s.counter) s.counter.excused = op.body.op === 'go' ? { reason: op.body.reason, ts: op.body.clientTime } : null; return; }
     if (op.kind === 'counter' || op.kind === 'temp') {
       const s = r.students.find(x => x.id === String(op.body.studentId)); if (!s) return;
-      if (op.kind === 'counter') s.counter = op.body.op === 'arrive' ? { phone: op.body.phone === 'yes', at: op.at || '', pending: true } : null;
+      if (op.kind === 'counter') s.counter = op.body.op === 'arrive' ? { phone: op.body.phone === 'yes', at: op.at || '', ts: op.body.clientTime, pending: true } : null;
       else s.out = op.body.op === 'out' ? (op.at || '') : '';
       return;
     }
@@ -658,12 +659,17 @@ let watchId = null, lastPost = 0, lastPos = null, wake = null;
 async function postStatus(status, withGeo, ovr) {
   if (canPick || MODE === 'counter') return { success: false }; // the admin has no bus of his own to report on; the reception desk has no bus to move
   const body = { action: 'busStatus' }; if (status) body.status = status; if (ovr) { body.override = true; body.overrideReason = ovr; }
+  if (status === 'departed' && st.leftBehind) body.leftBehind = st.leftBehind;
   if (withGeo && lastPos) { body.lat = lastPos.latitude; body.lng = lastPos.longitude; body.acc = lastPos.accuracy; }
   try { const r = await api(body); if (r.success) { if (withGeo) st.lastSent = new Date().toTimeString().slice(0, 5); if (r.trip) st.trip = r.trip; } return r; } catch (e) { return { success: false }; }
 }
 function hhmm(iso) { const d = new Date(iso); return !iso || isNaN(d) ? '' : d.toTimeString().slice(0, 5); }
-function tripAskOpen() { st.tripAsking = true; render(); setTimeout(() => { if (st.tripAsking) { st.tripAsking = false; render(); } }, 8000); }
+function tripAskOpen() { st.tripAsking = true; st.leftBehind = ''; render(); if (!notOnBus().length) setTimeout(() => { if (st.tripAsking && !notOnBus().length) { st.tripAsking = false; render(); } }, 8000); }
 function tripAskClose() { st.tripAsking = false; render(); }
+function tripLeave() {
+  const why = $('leftWhy').value; if (!why) return;
+  st.leftBehind = why + ' · ' + notOnBus().map(s => s.id).join(', '); tripGo();
+}
 async function tripGo(ovr) {
   const l = L(); if (!navigator.onLine) { st.banner = { cls: 'warn', msg: l.tripOffline }; render(); return; }
   st.tripAsking = false;
@@ -681,6 +687,8 @@ function tripCard() {
   if (t.status === 'departed' || t.status === 'onway') return `<section class="card" style="padding:12px 14px;background:#A8D285;border-color:#7FA85E;color:#372A25"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${dot('#372A25')}${l.tripMoving(tm)}</b><button class="tlink" onclick="tripUndo()">${l.tripUndo}</button></div>${t.missing ? `<div style="font-size:13px;margin-top:4px;opacity:.85">${esc(l.tripMissed(t.missing))}</div>` : ''}${t.auto ? `<div class="banner warn" style="margin-top:8px">${l.tripAuto}</div><button class="btn" style="margin-top:8px;min-height:44px" onclick="tripGo()">${l.tripConfirm}</button>` : ''}</section>`;
   const outs = outsOf();
   if (outs.length) { const k = LK(); return `<section class="card" style="padding:12px 14px;border:2px solid var(--bad)"><div class="banner bad" style="margin:0">${esc(k.cantGo(outs.map(s => s.name).join('، ')))}</div><button class="btn alt full" style="margin-top:10px;min-height:44px" disabled>${l.tripGo}</button>${canOverride() ? `<div style="display:flex;gap:8px;margin-top:10px;align-items:center"><select id="ovDep" style="flex:1">${k.ovDepReasons.map(r => `<option>${esc(r)}</option>`).join('')}</select><button class="btn alt" style="min-height:44px;width:auto;padding:0 14px" onclick="tripGo(document.getElementById('ovDep').value)">${k.ovDepGo}</button></div>` : ''}</section>`; }
+  const behind = notOnBus();
+  if (st.tripAsking && behind.length) { const ar = l.dir === 'rtl'; return `<section class="card" style="padding:12px 14px;border:3px solid var(--bad)"><div class="banner bad" style="margin:0;font-weight:800">${ar ? 'تجاوزوا النقطة 1 ولم يركبوا (' + behind.length + ')' : 'Received but not on the bus (' + behind.length + ')'}</div>${behind.map(s => `<div class="row"><span><b>${esc(s.name)}</b></span><span class="pill" style="background:${s.counter.excused ? WAIT_TONE.ex[0] : WAIT_TONE.late[0]};color:#fff">${s.counter.excused ? esc(excText(s.counter.excused.reason)) + ' · ' : ''}${ar ? 'منذ ' + waitMins(s) + ' د' : waitMins(s) + ' min'}</span></div>`).join('')}<div style="margin-top:8px;font-weight:700">${ar ? 'للتحرك بدونهم اختر السبب:' : 'To leave without them, pick the reason:'}</div><select id="leftWhy"><option value="">—</option>${(ar ? ['لحق بباص آخر', 'ذهب مع ولي الأمر', 'بأمر من القائد', 'سبب آخر'] : ['Took another bus', 'Went with guardian', 'Leader’s order', 'Other']).map(r => `<option>${r}</option>`).join('')}</select><div style="display:flex;gap:8px;margin-top:10px"><button class="btn alt" style="flex:1;min-height:46px" onclick="tripLeave()">${ar ? 'تحرك بدونهم' : 'Leave without them'}</button><button class="btn" style="flex:1;min-height:46px" onclick="tripAskClose()">${ar ? 'انتظر' : 'Wait'}</button></div></section>`; }
   if (st.tripAsking) return `<section class="card" style="padding:12px 14px;border:2px solid var(--gold)"><div class="banner warn" style="margin:0">${l.tripAsk(left)}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1;min-height:46px" onclick="tripGo()">${l.tripYes}</button><button class="btn alt" style="flex:1;min-height:46px" onclick="tripAskClose()">${l.cancel}</button></div></section>`;
   return `<section class="card" style="padding:8px 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="muted" style="font-size:13.5px">${l.tripLabel}</span><button class="btn alt" style="min-height:38px;font-size:13.5px;padding:0 14px;width:auto" onclick="tripAskOpen()">${l.tripGo}</button></div></section>`;
 }
@@ -833,7 +841,7 @@ const K = {
  ar: { deskRole: b => 'نقطة الاستلام' + (b ? ' · باص ' + b : ''), arrived: 'وصلوا وسُلّموا الجواز', notArrived: n => 'لم يصلوا ' + n, allTab: 'الكل', notTab: 'لم يصلوا', doneTab: 'وصلوا', arrivedPill: t => 'وصل ' + t, notPill: 'لم يصل',
   phoneYes: 'استُلم الجهاز', phoneNo: 'بلا جهاز', passport: 'سُلّم جواز المخيم', confirm: 'تأكيد الوصول', needBoth: 'التقط الصورة، واختر حالة الجهاز، وأكّد تسليم الجواز.',
   takePhoto: '📷 التقاط صورة الطالب', retake: '📷 إعادة التصوير', noPhoto: 'بلا صورة', addPhoto: '📷 إضافة صورة', shot: 'التقاط', flip: 'تبديل الكاميرا', photoSaved: n => 'حُفظت صورة ' + n, photoFail: 'لم تُحفظ الصورة', photoBad: 'تعذّر التقاط الصورة. حاول مرة أخرى.',
-  waitTitle: n => 'مرّوا على نقطة الاستلام ولم يصعدوا (' + n + ')', waitHint: 'اضغط على صورة الطالب لتسجيل صعوده.',
+  waitTitle: n => 'تجاوزوا النقطة 1 ولم يصلوا الباص (' + n + ')', waitHint: 'اضغط على صورة الطالب لتسجيل صعوده.',
   noFace: 'لم يظهر الوجه بوضوح. أعد التصوير حتى يتعرّف عليه مشرف الباص.', faceChecking: 'جارٍ فحص الوجه…',
   faceM: 'الوجه', fTitle: 'التعرّف على الوجه', fLoading: 'جارٍ تحميل التعرّف على الوجه… (أول مرة فقط، حوالي ٨ ميغابايت)', fPrep: (a, b) => 'تجهيز الوجوه ' + a + ' / ' + b,
   fOnBus: t => 'في الباص منذ ' + (t || ''), fClose: 'إغلاق', fCount: n => 'يقارن مع ' + n + ' طالبًا من باصك', fEmpty: 'لا يوجد طلاب بصور ينتظرون الصعود الآن.', fAim: 'وجّه الكاميرا إلى وجه الطالب',
@@ -912,7 +920,7 @@ const counterReady = c => !!(st.cPhone && st.cPass && photoOk(c) && !(st.cPhoto 
 function counterGo() {
   const c = st.cur, k = LK(); if (!c || !counterReady(c) || c.counter || c.state === 'withdrawn') return;
   const phone = st.cPhone, s = rosterFind(c.id);
-  if (s) { s.counter = { phone: phone === 'yes', at: nowHM(), pending: true }; store.set('roster', st.roster); }
+  if (s) { s.counter = { phone: phone === 'yes', at: nowHM(), ts: Date.now(), pending: true }; store.set('roster', st.roster); }
   if (st.cPhoto) savePhoto(c.id, st.cPhoto); // sent before the reception record (same student: the queue keeps the order)
   enqueue('counter', { action: 'counter', op: 'arrive', studentId: c.id, phone: phone, passport: true });
   feedback('ok');
@@ -964,7 +972,7 @@ function listCard(R, l) {
     const rows = (tab === 'all' ? pool : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? (b.counter.ts || 0) - (a.counter.ts || 0) : a.name.localeCompare(b.name, 'ar'));
     const chips = (R.buses || []).length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px"><button class="chip ${bf ? '' : 'on'}" onclick="setBusFilter('')">${st.lang === 'en' ? 'All buses' : 'كل الباصات'}</button>${R.buses.map(b => `<button class="chip ${String(b.bus) === bf ? 'on' : ''}" onclick="setBusFilter('${esc(b.bus)}')">${esc(l.bus(b.bus))}</button>`).join('')}</div>` : '';
     return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, pool.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>${chips}
-    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يركب' : '⏳ Not on bus'}</span>`}</span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
+    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`}</span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
   }
   const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
   const done = R.students.filter(s => s.state === 'boarded'), outs = outsOf();
@@ -982,11 +990,18 @@ const thumb = id => { const u = photoOf(id); return u ? `<img src="${esc(u)}" al
 // The airport idea: the students who passed the reception point and are not on the bus yet, with their photos (latest first). A tap opens his card.
 function waitGrid() {
   const R = st.roster, k = LK(); if (!R || !R.counterOn || st.cur) return '';
-  const w = R.students.filter(s => s.counter && ['boarded', 'withdrawn'].indexOf(s.state) === -1).sort((a, b) => (b.counter.ts || 0) - (a.counter.ts || 0));
+  const w = notOnBus().sort((a, b) => waitMins(b) - waitMins(a));
   if (!w.length) return '';
-  return `<section class="card"><div class="kl">${esc(k.waitTitle(w.length))}</div><div class="muted" style="font-size:12.5px;margin:2px 0 8px">${k.waitHint}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:420px;overflow:auto">${w.map(s => { const u = photoOf(s.id);
-      return `<button data-pid="${esc(s.id)}" style="border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:6px;cursor:pointer;font:inherit"><div style="aspect-ratio:4/5;border-radius:9px;overflow:hidden;background:var(--soft);display:grid;place-items:center;color:var(--muted);font-size:22px">${u ? `<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '👤'}</div><div style="font-size:12.5px;font-weight:700;margin-top:4px;line-height:1.25">${esc(String(s.name).split(' ').slice(0, 2).join(' '))}</div></button>`; }).join('')}</div></section>`;
+  const ar = L().dir === 'rtl';
+  const card = s => { const u = photoOf(s.id), ex = s.counter.excused, late = !ex && waitMins(s) >= LATE_MIN;
+    const tone = ex ? WAIT_TONE.ex : late ? WAIT_TONE.late : WAIT_TONE.way, word = ex ? (ar ? 'استأذن' : 'Excused') : late ? (ar ? 'تأخر' : 'Late') : (ar ? 'تجاوز النقطة 1' : 'Passed point 1');
+    return `<div style="display:flex;flex-direction:column;gap:4px"><button data-pid="${esc(s.id)}" style="border:3px solid ${tone[0]};background:${tone[1]};color:#1c130f;border-radius:12px;padding:0;overflow:hidden;cursor:pointer;font:inherit"><div style="background:${tone[0]};color:#fff;font-weight:800;font-size:13px;padding:4px 2px">${word}</div><div style="aspect-ratio:4/5;margin:5px;border-radius:9px;overflow:hidden;background:var(--soft);display:grid;place-items:center;color:var(--muted);font-size:22px">${u ? `<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '👤'}</div><div style="font-size:12.5px;font-weight:700;line-height:1.25;padding:0 3px">${esc(String(s.name).split(' ').slice(0, 2).join(' '))}</div><div style="font-size:11.5px;font-weight:800;padding:2px 3px 5px">${ex ? esc(excText(ex.reason)) + '<br>' : ''}${ar ? 'منذ ' + waitMins(s) + ' د' : waitMins(s) + ' min'}</div></button>${
+      ex ? `<button class="chip" data-excback="${esc(s.id)}">${ar ? 'رجع' : 'Back'}</button>`
+      : st.excFor === s.id ? `<button class="chip" data-excgo="toilet|${esc(s.id)}">${excText('toilet')}</button><button class="chip" data-excgo="guardian|${esc(s.id)}">${excText('guardian')}</button><button class="chip" data-excgo="other|${esc(s.id)}">${excText('other')}</button>`
+      : `<button class="chip" data-excask="${esc(s.id)}">${ar ? 'استأذن' : 'Excused'}</button>`}</div>`; };
+  const group = (title, list, color) => (list.length ? `<div style="font-weight:800;margin:8px 0 6px;color:${color}">${title} (${list.length})</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;align-items:start">${list.map(card).join('')}</div>` : '');
+  return `<section class="card"><div class="kl">${esc(k.waitTitle(w.length))}</div><div class="muted" style="font-size:12.5px;margin:2px 0 4px">${k.waitHint}</div>
+    <div style="max-height:900px;overflow:auto">${group(ar ? 'تأخر عن النقطة 2 أكثر من ' + LATE_MIN + ' دقائق: ابحثوا عنه' : 'Late: send someone', w.filter(s => !s.counter.excused && waitMins(s) >= LATE_MIN), WAIT_TONE.late[0])}${group(ar ? 'تجاوز نقطة الاستلام (النقطة 1) ولم يصل الباص' : 'Passed reception (point 1), not on the bus', w.filter(s => !s.counter.excused && waitMins(s) < LATE_MIN), WAIT_TONE.way[0])}${group(ar ? 'تجاوز النقطة 1 واستأذن' : 'Excused', w.filter(s => s.counter.excused), WAIT_TONE.ex[0])}</div></section>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pid]'); if (!b) return; identify(b.dataset.pid).then(() => { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (x) {} }); });
 // The admin holds both permissions: a small link switches between the two modes (the page reloads in the other one).
@@ -1008,9 +1023,26 @@ function resState(s) {
 function busLine(c) {
   if (c.via === 'guardian' || (!c.bus && c.guardian)) return '';
   const ar = L().dir === 'rtl', on = c.state === 'boarded';
-  const text = on ? (c.out ? (ar ? '🚪 ركب الباص ثم خرج مؤقتًا' : '🚪 Boarded, then stepped out') : (ar ? '🚌 ركب الباص' : '🚌 On the bus') + (c.at ? ' · ' + esc(c.at) : '')) : (ar ? '⏳ لم يركب الباص بعد' : '⏳ Not on the bus yet');
-  return `<div class="banner ${on && !c.out ? 'ok' : 'warn'}" style="margin-top:8px;font-weight:800;font-size:17px">${text}</div>`;
+  const text = on ? (c.out ? (ar ? '🚪 ركب الباص ثم خرج مؤقتًا' : '🚪 Boarded, then stepped out') : (ar ? '🚌 النقطة 2: ركب الباص' : '🚌 On the bus') + (c.at ? ' · ' + esc(c.at) : '')) : (c.counter && c.counter.excused ? (ar ? '⏳ تجاوز النقطة 1 (الاستلام) · استأذن: ' : '⏳ Not on the bus · excused: ') + excText(c.counter.excused.reason) : (ar ? '⏳ تجاوز النقطة 1 (الاستلام) · لم يصل النقطة 2 (الباص)' : '⏳ Not on the bus yet'));
+  return `<div class="banner ${on && !c.out ? 'ok' : 'warn'}" style="margin-top:8px;font-weight:800;font-size:17px${!on && c.counter && c.counter.excused ? `;background:${WAIT_TONE.ex[0]};color:#fff` : ''}">${text}</div>`;
 }
+// Received at reception and not on the bus yet (this bus).
+const LATE_MIN = 10;
+const WAIT_TONE = { late: ['#C0272D', '#FBE3E4'], way: ['#B86E00', '#FDF0DA'], ex: ['#1F63B5', '#E0EDFB'] }; // strong band + light fill: readable in sunlight
+function notOnBus() { return st.roster ? st.roster.students.filter(s => s.counter && ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1) : []; }
+function waitMins(s) { const c = s.counter, t = c.excused ? c.excused.ts : c.ts; return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
+function excText(r) { const ar = L().dir === 'rtl'; return r === 'toilet' ? (ar ? '🚻 دورة المياه' : '🚻 Washroom') : r === 'guardian' ? (ar ? '👨 مع ولي الأمر' : '👨 With guardian') : (ar ? 'سبب آخر' : 'Other'); }
+function excuse(id, op, reason) {
+  const s = rosterFind(id); st.excFor = ''; if (!s || !s.counter) return;
+  s.counter.excused = op === 'go' ? { reason: reason, ts: Date.now() } : null; store.set('roster', st.roster);
+  enqueue('excuse', { action: 'excuse', op: op, studentId: id, reason: reason || '' }); render();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-excask],[data-excgo],[data-excback]'); if (!b) return;
+  if (b.dataset.excask) { st.excFor = b.dataset.excask; render(); }
+  else if (b.dataset.excgo) { const [r, id] = b.dataset.excgo.split('|'); excuse(id, 'go', r); }
+  else excuse(b.dataset.excback, 'back');
+});
 function resList() {
   const l = L(), q = st.q.trim().toLowerCase(); if (!q) return '';
   const num = st.method === 'num';

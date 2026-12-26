@@ -1544,4 +1544,20 @@ m=post({action:'marketState',token:tS});const b=m.buys.find(x=>x.team===t1.key&&
 assert(post({action:'marketVoid',token:tS,id:b.id}).success,'undo a purchase');
 m=post({action:'marketState',token:tS});assert(m.groups[0].teams[1].balance===before+1&&m.items.find(i=>i.key==='tri').left===1,'coins and stock come back');
 }
+{ // between reception and the bus: excused, back, cleared by boarding
+for(const k of Object.keys(cache))delete cache[k];
+const A=post({action:'login',username:'Admin',password:'pw-12345'}).token;
+post({action:'createUser',token:A,username:'exdesk',password:'ex-12345',fullName:'استقبال',role:'supervisor',permissions:['counter','checkin'],assignedBus:'1'});
+const tk=post({action:'login',username:'exdesk',password:'ex-12345'}).token;
+book.Bus.rows.push(['11','ط9801','1','9801','أحمر','99990000']);for(const k of Object.keys(cache))if(/^students/.test(k))delete cache[k];
+const X=(o)=>post(Object.assign({action:'excuse',token:tk,studentId:'9801'},o));
+const view=()=>post({action:'lookup',token:tk,q:'9801'}).results[0];
+assert(X({op:'go',reason:'toilet'}).code==='NO_COUNTER','excused: only after reception');
+assert(post({action:'counter',token:tk,op:'arrive',studentId:'9801',phone:'yes',passport:true}).success,'received');
+assert(X({op:'go',reason:'zz'}).success===false&&X({op:'go',reason:'toilet',clientId:'e1'}).success,'excused with a known reason');
+assert(view().counter.excused.reason==='toilet','the permission shows on his card');
+assert(X({op:'back'}).success&&!view().counter.excused,'back again');
+X({op:'go',reason:'guardian'});assert(view().counter.excused.reason==='guardian','excused again');
+assert(post({action:'counter',token:tk,op:'undo',studentId:'9801'}).success&&!view().counter,'reception undone clears it');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
