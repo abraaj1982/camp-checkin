@@ -362,9 +362,9 @@ function stageCard() {
   const l = L(), sn = stagesNow(), cur = chosenStage(); if (!sn || !cur) return '';
   const sug = sn.open, m = (st.roster.mineByStage || {})[cur.id];
   return `<section class="card" style="border-color:var(--brand)"><div class="kl">${l.stTitle}</div>
-    <select id="stageSel" onchange="pickStage(this.value)" style="margin-top:8px;font-weight:700;font-size:16.5px">${sn.all.map(x => `<option value="${esc(x.id)}" ${x.id === cur.id ? 'selected' : ''}>${esc(x.order + ') ' + x.name + ' — ' + x.day)}</option>`).join('')}</select>
+    <select id="stageSel" onchange="const v=this.value;this.blur();pickStage(v)" onblur="render()" style="margin-top:8px;font-weight:700;font-size:16.5px">${sn.all.map(x => `<option value="${esc(x.id)}" ${x.id === cur.id ? 'selected' : ''}>${esc(x.order + ') ' + x.name + ' — ' + x.day)}</option>`).join('')}</select>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="pill ${cur.dir === 'out' ? 'bad' : 'ok'}">${cur.dir === 'out' ? l.stOut : l.stIn}</span><span class="muted" style="font-size:13.5px">${esc(cur.time)} · ${esc(cur.who)}</span></div>
-    ${m ? `<div style="margin-top:6px;font-size:13.5px">${esc(l.stShare(m.done, m.total))}</div>` : ''}${cur.anyBus ? `<div class="muted" style="font-size:12.5px;margin-top:4px">${l.stAnyBus}</div>` : ''}
+    ${m && !canPick ? `<div style="margin-top:6px;font-size:13.5px">${esc(l.stShare(m.done, m.total))}</div>` : ''}${cur.anyBus ? `<div class="muted" style="font-size:12.5px;margin-top:4px">${l.stAnyBus}</div>` : ''}
     ${sug.length && !sug.some(x => x.id === cur.id) ? `<div class="banner warn" style="margin-top:8px">${esc(l.stDiff(sug.map(x => x.name).join('، ')))} <button class="chip" style="margin-top:6px" onclick="pickStage('${esc(sug[0].id)}')">${l.stUse}</button></div>` : ''}</section>`;
 }
 function undo() {
@@ -791,6 +791,7 @@ function failBox() {
   return `<div class="banner warn" id="failbox" role="status">${esc(L().retrying(names.join('، ') + (bad.length > 5 ? ' …(+' + (bad.length - 5) + ')' : '')))}</div>`;
 }
 function render() {
+  const open = document.activeElement; if (open && open.id === 'stageSel') return; // a re-draw would close the open list; it is drawn again when he leaves it
   if (st.round) { head(); bar(); $('app').innerHTML = failBox() + roundView(); return; }
   const keepReader = st.cam ? document.getElementById('reader') : null; if (keepReader) keepReader.remove(); // the live video must survive re-renders
   head(); bar();
