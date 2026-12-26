@@ -69,7 +69,7 @@ function repBusAttendance_(f) {
     if (status === 'boarded' && state !== 'boarded') return; if (status === 'withdrawn' && state !== 'withdrawn') return; if (status === 'missing' && state !== 'none') return;
     rows.push({ id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus, state: st && st.via === 'guardian' ? STATE_LABEL_.guardian : (STATE_LABEL_[state] || state), at: st && st.at && state !== 'none' ? st.at.toISOString() : '' });
   });
-  rows.sort(function(a, b) { return repNum_(a.bus, b.bus) || repNum_(a.id, b.id); });
+  rows.sort(function(a, b) { return repNum_(a.bus || '', b.bus || '') || repNum_(a.cls || '', b.cls || '') || String(a.name).localeCompare(String(b.name), 'ar'); });
   return { kind: 'table', columns: [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'cls', label: 'الصف' }, { key: 'bus', label: 'الباص' }, { key: 'state', label: 'الحالة' }, { key: 'at', label: 'الوقت', type: 'time' }], rows: rows,
     filtersText: [bus && 'الباص ' + bus, team && 'الفريق ' + team, cls && 'الصف ' + cls, status && STATE_LABEL_[status === 'missing' ? 'none' : status]].filter(Boolean).join(' · ') };
 }
@@ -175,7 +175,7 @@ function repStudentSheet_(f) {
     if (use.indexOf('shirt') !== -1) { const g = given['student:' + s.id]; r.size = normSize_(s.shirt) || 'غير محدد'; r.shirt = g ? 'استلم' : 'لم يستلم'; }
     rows.push(r);
   });
-  rows.sort(function(a, b) { return repNum_(a.bus, b.bus) || repNum_(a.id, b.id); });
+  rows.sort(function(a, b) { return repNum_(a.bus || '', b.bus || '') || repNum_(a.cls || '', b.cls || '') || String(a.name).localeCompare(String(b.name), 'ar'); });
   const cols = [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'cls', label: 'الصف' }, { key: 'bus', label: 'الباص' }];
   if (use.indexOf('att') !== -1) cols.push({ key: 'state', label: 'الحالة' }, { key: 'at', label: 'الوقت', type: 'time' });
   if (use.indexOf('exit') !== -1) cols.push({ key: 'exit', label: 'الخروج' }, { key: 'exitAt', label: 'وقت الخروج', type: 'datetime' });

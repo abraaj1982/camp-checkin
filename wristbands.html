@@ -142,7 +142,7 @@ function buildTeams() {
 function pick() {
   let list = ALL.slice();
   const bus = $('bus').value; if (bus) list = list.filter(s => s.bus === bus);
-  list.sort((a, b) => (Number(a.bus) - Number(b.bus)) || a.team.localeCompare(b.team) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+  list.sort((a, b) => (Number(a.bus) - Number(b.bus)) || (Number(a.cls) - Number(b.cls) || 0) || String(a.name).localeCompare(String(b.name), 'ar')); // paper is searched by eye: by class, then alphabetically
   const lim = Number($('lim').value); if (lim) list = list.slice(0, lim);
   return list;
 }
