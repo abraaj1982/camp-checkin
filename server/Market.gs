@@ -7,7 +7,8 @@
 // Coins are never stored: balance = start + coins(published activity points) - purchases. A mistake is voided, not erased.
 const MARKET_START_ = 26;
 const MARKET_STEPS_ = [[0, 300, 20], [300, 600, 50], [600, 1000, 100]]; // a coin every 20 points, then every 50, then every 100
-// key, icon, name, unit, price, later (1 = opens Thursday noon), stock
+// key, icon, name, unit, price, later (1 = opens Thursday noon), the last number: under 20 = a rare item (one rare item for a team).
+// The quantity is typed by the market supervisor in the app; until then the item is not sold. He can also add items of his own.
 const MARKET_ITEMS_ = [
   ['wood', '🪵', 'أخشاب للسور', '4 أخشاب', 8, 0, 20],
   ['fan', '🌀', 'مروحة', 'قطعة', 7, 0, 20],
@@ -52,13 +53,14 @@ function marketTeams_() {
   return out;
 }
 const MARKET_HEADERS_ = ['Id', 'Time', 'Team', 'Items', 'Total', 'By', 'Status', 'ClientId'];
-const marketPerm_ = requireAnyPerm_(['market', 'actenter', 'actpublish']); // «market» alone = a seller who enters no points
+const marketManage_ = requireAnyPerm_(['market', 'actpublish']); // the market supervisor and the head: items, prices, quantities, phase
+const marketPerm_ = requireAnyPerm_(['market', 'actenter', 'actpublish']);
 function marketSheet_() { return actSheet_('MarketBuys', MARKET_HEADERS_); }
 function marketCoins_(p) { return MARKET_STEPS_.reduce(function(s, x) { return s + Math.floor(Math.max(0, Math.min(p, x[1]) - x[0]) / x[2]); }, 0); }
-function marketCfg_() { const c = actJsonSetting_('MarketCfg', {}); return { phase: c.phase || 'wed', items: c.items || {} }; }
+function marketCfg_() { const c = actJsonSetting_('MarketCfg', {}); return { phase: c.phase || 'wed', items: c.items || {}, custom: c.custom || [] }; }
 function marketItems_(cfg) {
-  return MARKET_ITEMS_.map(function(x) { const o = cfg.items[x[0]] || {};
-    return { key: x[0], icon: x[1], name: x[2], unit: x[3], price: o.price === undefined ? x[4] : o.price, later: x[5] === 1, stock: o.stock === undefined ? x[6] : o.stock }; });
+  return MARKET_ITEMS_.concat(cfg.custom).map(function(x) { const o = cfg.items[x[0]] || {};
+    return { key: x[0], icon: x[1], name: x[2], unit: x[3], price: o.price === undefined ? x[4] : o.price, later: x[5] === 1, rare: x[6] < 20, stock: o.stock === undefined ? null : o.stock, off: !!o.off }; });
 }
 function marketReadBuys_() {
   const v = marketSheet_().getDataRange().getValues(), h = v[0] || [], out = [];
@@ -84,14 +86,14 @@ function marketState_() {
       }) });
     });
   });
-  items.forEach(function(i) { i.left = Math.max(0, i.stock - (sold[i.key] || 0)); });
+  items.forEach(function(i) { i.sold = sold[i.key] || 0; i.left = Math.max(0, (i.stock || 0) - i.sold); });
   return { phase: cfg.phase, start: MARKET_START_, items: items, groups: groups, buys: buys };
 }
 function handleMarketState_(data) {
   return withAuth_(data, marketPerm_, function(user) {
     const s = marketState_();
     s.buys = s.buys.slice(-40).reverse().map(function(b) { return { id: b.id, time: b.time, team: b.team, items: b.items, total: b.total, by: repUserName_(b.by), mine: sameUsername_(b.by, user.Username) }; });
-    return Object.assign({ success: true, canManage: hasPerm_(user, 'actpublish') }, s);
+    return Object.assign({ success: true, canManage: hasPerm_(user, 'actpublish') || hasPerm_(user, 'market') }, s);
   });
 }
 // Buy one item (data.item) or the starting kit (data.kit). Balance, stock and the rules are checked here, under the lock.
@@ -104,7 +106,7 @@ function handleMarketBuy_(data) {
       const s = marketState_(), teamKey = String(data.team || '');
       let team = null; s.groups.forEach(function(g) { g.teams.forEach(function(t) { if (t.key === teamKey) team = t; }); });
       if (!team) return { success: false, code: 'NOT_FOUND', error: 'الفريق غير موجود' };
-      const item = function(k) { return s.items.filter(function(i) { return i.key === k; })[0]; };
+      const item = function(k) { return s.items.filter(function(i) { return i.key === k && !i.off; })[0]; };
       const list = data.kit ? MARKET_KIT_ : [[String(data.item || ''), 1]];
       if (!list.every(function(x) { return item(x[0]); })) return { success: false, code: 'NOT_FOUND', error: 'الغرض غير موجود' };
       if (data.kit) { if (Object.keys(team.has).length) return { success: false, code: 'KIT_TAKEN', error: 'حقيبة البداية لفريق لم يشترِ بعد' }; }
@@ -113,9 +115,10 @@ function handleMarketBuy_(data) {
         if (it.later && s.phase === 'wed') return { success: false, code: 'CLOSED', error: 'هذا الغرض يفتح يوم الخميس' };
         if (s.phase !== 'surplus') {
           if ((team.has[it.key] || 0) >= (it.key === 'rope' ? 2 : 1)) return { success: false, code: 'HAS_IT', error: 'أخذ الفريق هذا الغرض' };
-          if (it.stock < 20 && s.items.some(function(i) { return i.stock < 20 && team.has[i.key]; })) return { success: false, code: 'RARE', error: 'لكل فريق غرض نادر واحد' };
+          if (it.rare && s.items.some(function(i) { return i.rare && team.has[i.key]; })) return { success: false, code: 'RARE', error: 'لكل فريق غرض نادر واحد' };
         }
       }
+      if (list.some(function(x) { return item(x[0]).stock === null; })) return { success: false, code: 'NO_QTY', error: 'لم يحدد مشرف السوق الكمية بعد' };
       if (!list.every(function(x) { return item(x[0]).left >= x[1]; })) return { success: false, code: 'SOLD_OUT', error: 'نفدت الكمية' };
       const lines = list.map(function(x) { return [x[0], x[1], item(x[0]).price]; });
       const total = data.kit ? MARKET_START_ : lines[0][2]; // the kit costs exactly the starting coins
@@ -133,28 +136,45 @@ function handleMarketVoid_(data) {
     try {
       const b = marketReadBuys_().filter(function(x) { return x.id === String(data.id || ''); })[0];
       if (!b) return { success: false, code: 'NOT_FOUND', error: 'غير موجود' };
-      if (!sameUsername_(b.by, user.Username) && !hasPerm_(user, 'actpublish')) return { success: false, code: 'FORBIDDEN', error: 'يلغيها من باعها أو رئيس الأنشطة' };
+      if (!sameUsername_(b.by, user.Username) && !hasPerm_(user, 'actpublish') && !hasPerm_(user, 'market')) return { success: false, code: 'FORBIDDEN', error: 'يلغيها من باعها أو مشرف السوق' };
       setRowFields_(marketSheet_(), b._row, { Status: 'void' });
       writeAudit_(user.Username, 'MARKET_VOID', b.team, b.id);
       return { success: true };
     } finally { lock.releaseLock(); }
   });
 }
-// Head only: the phase (wed / open / surplus) and the price or quantity of an item.
+// Market supervisor / head: the phase (wed / open / surplus), a new item (add), prices and quantities (list), hide or show an item (off).
 function handleMarketSet_(data) {
-  return withAuth_(data, requirePerm_('actpublish'), function(user) {
+  return withAuth_(data, marketManage_, function(user) {
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
-      const cfg = marketCfg_();
-      if (data.phase !== undefined) { if (['wed', 'open', 'surplus'].indexOf(data.phase) === -1) return { success: false, error: 'Invalid phase' }; cfg.phase = data.phase; }
-      if (data.item !== undefined) {
-        const key = String(data.item), price = Number(data.price), stock = Number(data.stock);
-        if (!MARKET_ITEMS_.some(function(x) { return x[0] === key; }) || !(price >= 0 && price <= 999) || !(stock >= 0 && stock <= 999) || price % 1 || stock % 1) return { success: false, error: 'اكتب سعرًا وكمية صحيحين' };
-        cfg.items[key] = { price: price, stock: stock };
+      const cfg = marketCfg_(), all = marketItems_(cfg), bad = { success: false, code: 'BAD_VALUE', error: 'اكتب سعرًا وكمية صحيحين (من 0 إلى 999)' };
+      const num = function(v) { return String(v === undefined || v === null ? '' : v).trim() !== '' && Number(v) >= 0 && Number(v) <= 999 && Number(v) % 1 === 0; };
+      const has = function(k) { return all.some(function(i) { return i.key === k; }); };
+      const put = function(k, o) { cfg.items[k] = Object.assign(cfg.items[k] || {}, o); };
+      let note = '';
+      if (data.phase !== undefined) { if (['wed', 'open', 'surplus'].indexOf(data.phase) === -1) return { success: false, error: 'Invalid phase' }; cfg.phase = data.phase; note = 'phase ' + data.phase; }
+      if (data.add) {
+        const tx = function(v, n) { return String(v || '').replace(/[<>&"]/g, '').trim().slice(0, n); }, name = tx(data.add.name, 30);
+        if (name.length < 2) return { success: false, code: 'NAME', error: 'اكتب اسم الأداة' };
+        if (!num(data.add.price) || !num(data.add.stock)) return bad;
+        if (all.some(function(i) { return i.name === name && !i.off; })) return { success: false, code: 'EXISTS', error: 'هذه الأداة موجودة في القائمة' };
+        if (cfg.custom.length >= 60) return { success: false, error: 'وصلت القائمة إلى الحد الأعلى' };
+        const key = newId_('i').replace(/[^A-Za-z0-9]/g, '');
+        cfg.custom.push([key, tx(data.add.icon, 4) || '🧰', name, tx(data.add.unit, 20) || 'قطعة', Number(data.add.price), 0, 999]);
+        put(key, { price: Number(data.add.price), stock: Number(data.add.stock) }); note = 'add ' + name + ' ' + data.add.price + ' / ' + data.add.stock;
       }
+      if (data.list) {
+        if (!Array.isArray(data.list) || !data.list.length || data.list.length > 100) return bad;
+        for (let i = 0; i < data.list.length; i++) { const x = data.list[i] || {}; if (!has(String(x.key)) || !num(x.price) || !(x.stock === '' || num(x.stock))) return bad; }
+        data.list.forEach(function(x) { put(String(x.key), { price: Number(x.price) }); if (x.stock === '') delete cfg.items[x.key].stock; else cfg.items[x.key].stock = Number(x.stock); });
+        note = data.list.map(function(x) { return x.key + ' ' + x.price + '/' + x.stock; }).join(', ').slice(0, 400);
+      }
+      if (data.off) { if (!has(String(data.off.key))) return { success: false, code: 'NOT_FOUND', error: 'الأداة غير موجودة' }; put(String(data.off.key), { off: !!data.off.off }); note = (data.off.off ? 'hide ' : 'show ') + data.off.key; }
+      if (!note) return bad;
       setSetting_('MarketCfg', JSON.stringify(cfg));
-      writeAudit_(user.Username, 'MARKET_SET', String(data.item || 'phase'), data.item !== undefined ? data.price + ' / ' + data.stock : String(data.phase));
+      writeAudit_(user.Username, 'MARKET_SET', 'market', note);
       return { success: true };
     } finally { lock.releaseLock(); }
   });

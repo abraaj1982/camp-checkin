@@ -95,7 +95,7 @@ function why(t, i) {
   if (i.left < 1) return 'نفد';
   if (S.phase !== 'surplus') {
     if ((t.has[i.key] || 0) >= (i.key === 'rope' ? 2 : 1)) return 'أخذه';
-    if (i.stock < 20 && S.items.some(x => x.stock < 20 && t.has[x.key])) return 'أخذ نادرًا';
+    if (i.rare && S.items.some(x => x.rare && t.has[x.key])) return 'أخذ نادرًا';
   }
   return i.price > t.balance ? 'ينقصه ' + (i.price - t.balance) : '';
 }
@@ -109,8 +109,8 @@ function shopView() {
   return `<div class="seg" style="margin-bottom:10px"><button data-back="1">→ القرية</button></div>
     <section class="card big">${tent(t.has, t.color, 0, t.name)}<div class="row"><b>${esc(t.name)} (${esc(t.letter)})</b><span><span class="bal">${t.balance}</span> عملة</span></div>
       <div class="muted">${Object.keys(t.has).map(k => esc(itemOf(k).name) + (t.has[k] > 1 ? ' ×' + t.has[k] : '')).join('، ') || 'الخيمة فارغة'}</div>
-      ${empty ? `<button class="btn go full" style="margin-top:10px" data-kit="1" ${t.balance >= S.start && !busy ? '' : 'disabled'}>🎒 حقيبة البداية (${S.start})</button>` : ''}</section>
-    <section class="card"><div class="its">${S.items.filter(i => !i.later || S.phase !== 'wed').map(i => { const no = why(t, i); return `<button class="it" data-buy="${i.key}" ${no || busy ? 'disabled' : ''}><i>${i.icon}</i><b>${esc(i.name)}</b><small>${esc(i.unit)}</small><small class="muted">${no || 'باقي ' + i.left}</small><em>${i.price}</em></button>`; }).join('')}</div></section>`;
+      ${empty ? `<button class="btn go full" style="margin-top:10px" data-kit="1" ${t.balance >= S.start && !busy && ['wood', 'rope', 'ham', 'led', 'fan'].every(k => itemOf(k).left >= (k === 'rope' ? 2 : 1) && !itemOf(k).off) ? '' : 'disabled'}>🎒 حقيبة البداية (${S.start})</button>` : ''}</section>
+    <section class="card"><div class="its">${S.items.filter(i => !i.off && i.stock !== null && (!i.later || S.phase !== 'wed')).map(i => { const no = why(t, i); return `<button class="it" data-buy="${i.key}" ${no || busy ? 'disabled' : ''}><i>${i.icon}</i><b>${esc(i.name)}</b><small>${esc(i.unit)}</small><small class="muted">${no || 'باقي ' + i.left}</small><em>${i.price}</em></button>`; }).join('') || '<div class="muted">لا توجد أدوات للبيع بعد. مشرف السوق يكتب الكميات من «📦 الأدوات والكميات».</div>'}</div></section>`;
 }
 function logView() {
   if (!S.buys.length) return '';
@@ -118,15 +118,32 @@ function logView() {
 }
 function headView() {
   if (!S.canManage) return '';
-  return `<section class="card"><h2 class="h2">إعدادات رئيس الأنشطة</h2>
-    <div class="seg">${[['wed', 'الأربعاء (10 أغراض)'], ['open', 'من الخميس (الكل)'], ['surplus', 'الفائض (بلا حدود)']].map(p => `<button class="${S.phase === p[0] ? 'on' : ''}" data-phase="${p[0]}">${p[1]}</button>`).join('')}</div>
-    <div class="seg" style="margin-top:8px"><button data-prices="1">${prices ? 'إخفاء الأسعار' : 'تعديل الأسعار والكميات'}</button><a class="btn alt" href="market.html?m=show" target="_blank">🖥 شاشة العرض</a></div>
-    ${prices ? '<div class="row muted"><span>الغرض</span><span>السعر · الكمية الكلية</span></div>' + S.items.map(i => `<div class="row"><span>${i.icon} ${esc(i.name)}</span><span><input inputmode="numeric" id="p-${i.key}" value="${i.price}" aria-label="السعر"> <input inputmode="numeric" id="s-${i.key}" value="${i.stock}" aria-label="الكمية"> <button class="btn alt" data-save="${i.key}">حفظ</button></span></div>`).join('') : ''}</section>`;
+  const none = S.items.filter(i => !i.off && i.stock === null).length;
+  return `<section class="card"><button class="btn go full" data-prices="1">📦 الأدوات والكميات</button>
+    ${none ? `<div class="banner warn" style="margin-top:10px">${none} أداة بلا كمية، ولا تُباع حتى تكتب كميتها</div>` : ''}
+    <h2 class="h2" style="margin-top:14px">مرحلة السوق</h2>
+    <div class="seg">${[['wed', 'الأربعاء (أدوات البداية)'], ['open', 'من الخميس (الكل)'], ['surplus', 'الفائض (بلا حدود)']].map(p => `<button class="${S.phase === p[0] ? 'on' : ''}" data-phase="${p[0]}">${p[1]}</button>`).join('')}</div>
+    <div class="seg" style="margin-top:8px"><a class="btn alt" href="market.html?m=show" target="_blank">🖥 شاشة العرض</a></div></section>`;
+}
+// What he typed and has not saved yet (kept while the page refreshes by itself).
+let D = {}, N = { name: '', price: '', stock: '' };
+const dig = v => String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+const val = (i, f) => (D[i.key] && D[i.key][f] !== undefined ? D[i.key][f] : i[f] === null ? '' : i[f]);
+function itemsView() {
+  const row = i => `<div class="row"><span>${esc(i.icon)} <b>${esc(i.name)}</b><small class="muted" style="display:block">${esc(i.unit)}${i.stock === null ? ' · بلا كمية' : ' · بيع ' + i.sold + ' · باقي ' + i.left}</small></span><span style="display:flex;gap:6px;align-items:center;flex:none"><input inputmode="numeric" data-f="stock" data-k="${i.key}" value="${esc(val(i, 'stock'))}" placeholder="—" aria-label="كمية ${esc(i.name)}"><input inputmode="numeric" data-f="price" data-k="${i.key}" value="${esc(val(i, 'price'))}" aria-label="سعر ${esc(i.name)}"><button class="btn alt" style="padding:6px 10px" data-off="${i.key}" aria-label="حذف ${esc(i.name)}">✕</button></span></div>`;
+  const on = S.items.filter(i => !i.off), off = S.items.filter(i => i.off);
+  return `<div class="seg" style="margin-bottom:10px"><button data-back="1">→ السوق</button></div>
+    <section class="card"><h2 class="h2">➕ إضافة أداة</h2><input type="text" data-n="name" maxlength="30" value="${esc(N.name)}" placeholder="اسم الأداة (مثل: بطانية)" style="width:100%">
+      <div style="display:flex;gap:8px;margin-top:8px"><input type="text" inputmode="numeric" data-n="stock" value="${esc(N.stock)}" placeholder="الكمية" style="flex:1;min-width:0"><input type="text" inputmode="numeric" data-n="price" value="${esc(N.price)}" placeholder="السعر بالعملات" style="flex:1;min-width:0"></div>
+      <button class="btn go full" style="margin-top:10px" data-add="1" ${busy ? 'disabled' : ''}>إضافة</button></section>
+    <section class="card"><h2 class="h2">الأدوات</h2><div class="row muted"><span>الأداة</span><span style="padding-inline-end:52px">الكمية · السعر</span></div>${on.map(row).join('')}
+      <button class="btn go full" style="margin-top:12px;position:sticky;bottom:10px" data-saveall="1" ${busy ? 'disabled' : ''}>✓ حفظ الكميات والأسعار</button></section>
+    ${off.length ? `<section class="card"><h2 class="h2">أدوات محذوفة</h2>${off.map(i => `<div class="row"><span>${esc(i.icon)} ${esc(i.name)}</span><button class="btn alt" data-on="${i.key}">إرجاع</button></div>`).join('')}</section>` : ''}`;
 }
 function render() {
   if (!S) { $('app').innerHTML = (SHOW ? '' : tabs()) + `<div class="banner ${msg ? msg[0] : ''}">${esc(msg ? msg[1] : 'جارٍ التحميل...')}</div>`; return; }
   if (SHOW) { $('app').innerHTML = villageView(); return; }
-  $('app').innerHTML = tabs() + (msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '') + (T ? shopView() : villageView() + headView() + logView());
+  $('app').innerHTML = tabs() + (msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '') + (T ? shopView() : prices && S.canManage ? itemsView() : villageView() + headView() + logView());
 }
 async function send(payload, ok) {
   if (busy) return; busy = true; msg = ['', 'جارٍ الحفظ...']; render();
@@ -134,7 +151,7 @@ async function send(payload, ok) {
     const r = await api(payload);
     if (r.success) { msg = ['ok', ok]; pending = null; } else { msg = ['bad', r.error || 'لم يُحفظ']; pending = null; }
   } catch (e) { msg = ['warn', 'تعذّر الاتصال. اضغط مرة ثانية، ولن تُحسب مرتين.']; }
-  await load(); busy = false; render();
+  await load(); busy = false; render(); return msg && msg[0] === 'ok';
 }
 // The same purchase pressed again after a lost connection keeps its id, so the server takes it once.
 function buy(p, ok) { const k = p.team + '|' + (p.item || 'kit'); if (!pending || pending.k !== k) pending = { k: k, id: 'mk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }; send(Object.assign({ action: 'marketBuy', clientId: pending.id }, p), ok); }
@@ -143,14 +160,18 @@ $('app').addEventListener('click', e => {
   if (d.go) location.href = d.go;
   else if (d.g !== undefined) { G = Number(d.g); msg = null; render(); }
   else if (d.t) { T = d.t; msg = null; render(); window.scrollTo(0, 0); }
-  else if (d.back) { T = ''; msg = null; render(); }
+  else if (d.back) { T = ''; prices = false; msg = null; render(); }
   else if (d.kit) buy({ team: T, kit: true }, '✓ أخذ الفريق حقيبة البداية');
   else if (d.buy) { const i = itemOf(d.buy); if (confirm(teamOf(T).name + ': ' + i.name + ' بـ ' + i.price + ' عملة؟')) buy({ team: T, item: d.buy }, '✓ ' + i.name + ': خُصم ' + i.price); }
   else if (d.void) { if (confirm('إلغاء هذه العملية وإرجاع العملات؟')) send({ action: 'marketVoid', id: d.void }, '✓ أُلغيت ورجعت العملات'); }
   else if (d.phase) send({ action: 'marketSet', phase: d.phase }, '✓ تم');
-  else if (d.prices) { prices = !prices; render(); }
-  else if (d.save) send({ action: 'marketSet', item: d.save, price: Number($('p-' + d.save).value), stock: Number($('s-' + d.save).value) }, '✓ حُفظ');
+  else if (d.prices) { prices = true; msg = null; render(); window.scrollTo(0, 0); }
+  else if (d.add) send({ action: 'marketSet', add: { name: N.name.trim(), price: dig(N.price), stock: dig(N.stock) } }, '✓ أُضيفت: ' + N.name.trim()).then(ok => { if (ok) { N = { name: '', price: '', stock: '' }; render(); } window.scrollTo(0, 0); });
+  else if (d.saveall) { const l = S.items.filter(i => D[i.key]).map(i => ({ key: i.key, price: dig(val(i, 'price')), stock: dig(val(i, 'stock')) })); if (!l.length) { msg = ['', 'لا يوجد تغيير']; render(); window.scrollTo(0, 0); return; } send({ action: 'marketSet', list: l }, '✓ حُفظت الكميات والأسعار').then(ok => { if (ok) { D = {}; render(); } window.scrollTo(0, 0); }); }
+  else if (d.off) { if (confirm('حذف «' + itemOf(d.off).name + '» من السوق؟ يمكن إرجاعها.')) send({ action: 'marketSet', off: { key: d.off, off: true } }, '✓ حُذفت'); }
+  else if (d.on) send({ action: 'marketSet', off: { key: d.on, off: false } }, '✓ رجعت');
 });
+$('app').addEventListener('input', e => { const d = e.target.dataset; if (d.f) (D[d.k] = D[d.k] || {})[d.f] = e.target.value; else if (d.n) N[d.n] = e.target.value; });
 load();
 setInterval(() => { const typing = document.activeElement && document.activeElement.tagName === 'INPUT'; if (!document.hidden && !busy && !typing) load(); }, SHOW ? 20000 : 45000);
 </script>
