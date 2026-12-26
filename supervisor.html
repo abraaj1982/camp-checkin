@@ -894,7 +894,7 @@ function counterCard(c) {
   const pick = v => st.cPhone === v ? 'background:#A8D285;color:#2B3A1C;border:2px solid #7FA85E' : '';
   let act;
   if (c.state === 'withdrawn') act = `<div class="banner bad" style="margin-top:12px">${l.withdrawn}</div>`;
-  else if (c.counter) act = `<div class="banner ok" style="margin-top:12px">${esc(k.already(c.counter.at, c.counter.phone))}</div><div class="big2" style="margin-top:6px">${esc(goText(c))}</div>${photoOf(c.id) || c.hasPhoto ? '' : `<button class="btn alt full" style="margin-top:10px" onclick="photoOpen()">${k.addPhoto}</button>`}`;
+  else if (c.counter) act = `<div class="banner ok" style="margin-top:12px">${esc(k.already(c.counter.at, c.counter.phone))}</div>${busLine(c)}<div class="big2" style="margin-top:6px">${esc(goText(c))}</div>${photoOf(c.id) || c.hasPhoto ? '' : `<button class="btn alt full" style="margin-top:10px" onclick="photoOpen()">${k.addPhoto}</button>`}`;
   else act = `${c.mine ? '' : `<div class="banner warn" style="margin-top:12px">${esc(c.bus ? k.otherDesk(c.bus) : k.withG)}</div>`}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ${st.cPhoto || photoOk(c) ? 'alt' : ''}" style="flex:2" onclick="photoOpen()">${st.cPhoto || photoOf(c.id) ? k.retake : k.takePhoto}</button>${st.cPhoto || photoOf(c.id) ? '' : `<button class="btn alt" style="flex:1;${st.cNoPhoto ? 'background:#F3D9A4;border:2px solid #EBBA4E' : ''}" onclick="toggleNoPhoto()">${k.noPhoto}</button>`}</div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ${st.cPhone === 'yes' ? '' : 'alt'}" style="flex:1;${pick('yes')}" onclick="setCPhone('yes')">${k.phoneYes}</button><button class="btn ${st.cPhone === 'no' ? '' : 'alt'}" style="flex:1;${pick('no')}" onclick="setCPhone('no')">${k.phoneNo}</button></div>
@@ -964,7 +964,7 @@ function listCard(R, l) {
     const rows = (tab === 'all' ? pool : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? (b.counter.ts || 0) - (a.counter.ts || 0) : a.name.localeCompare(b.name, 'ar'));
     const chips = (R.buses || []).length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px"><button class="chip ${bf ? '' : 'on'}" onclick="setBusFilter('')">${st.lang === 'en' ? 'All buses' : 'كل الباصات'}</button>${R.buses.map(b => `<button class="chip ${String(b.bus) === bf ? 'on' : ''}" onclick="setBusFilter('${esc(b.bus)}')">${esc(l.bus(b.bus))}</button>`).join('')}</div>` : '';
     return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, pool.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>${chips}
-    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
+    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يركب' : '⏳ Not on bus'}</span>`}</span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
   }
   const miss = R.students.filter(s => ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1);
   const done = R.students.filter(s => s.state === 'boarded'), outs = outsOf();
@@ -1003,6 +1003,13 @@ function resState(s) {
   if (s.state === 'boarded') return s.out ? pill('bad', ar ? 'خرج مؤقتًا' : 'Stepped out') : pill('ok', ar ? '✓ ركب الباص' : '✓ On the bus');
   if (s.counter) return pill('', ar ? 'وصل الاستقبال' : 'At reception');
   return '';
+}
+// The reception desk must see at a glance whether the student it received has boarded his bus yet.
+function busLine(c) {
+  if (c.via === 'guardian' || (!c.bus && c.guardian)) return '';
+  const ar = L().dir === 'rtl', on = c.state === 'boarded';
+  const text = on ? (c.out ? (ar ? '🚪 ركب الباص ثم خرج مؤقتًا' : '🚪 Boarded, then stepped out') : (ar ? '🚌 ركب الباص' : '🚌 On the bus') + (c.at ? ' · ' + esc(c.at) : '')) : (ar ? '⏳ لم يركب الباص بعد' : '⏳ Not on the bus yet');
+  return `<div class="banner ${on && !c.out ? 'ok' : 'warn'}" style="margin-top:8px;font-weight:800;font-size:17px">${text}</div>`;
 }
 function resList() {
   const l = L(), q = st.q.trim().toLowerCase(); if (!q) return '';
