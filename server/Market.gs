@@ -8,7 +8,7 @@
 const MARKET_START_ = 26;
 const MARKET_STEPS_ = [[0, 300, 20], [300, 600, 50], [600, 1000, 100]]; // a coin every 20 points, then every 50, then every 100
 // key, icon, name, unit, price, later (1 = opens Thursday noon), the last number: under 20 = a rare item (one rare item for a team).
-// The quantity is typed by the market supervisor in the app; until then the item is not sold. He can also add items of his own.
+// A team takes as many as its coins allow. A quantity typed by the market supervisor is the camp stock; empty = no limit.
 const MARKET_ITEMS_ = [
   ['wood', '🪵', 'أخشاب للسور', '4 أخشاب', 8, 0, 20],
   ['fan', '🌀', 'مروحة', 'قطعة', 7, 0, 20],
@@ -77,7 +77,7 @@ function marketState_() {
       }) });
     });
   });
-  items.forEach(function(i) { i.sold = sold[i.key] || 0; i.left = Math.max(0, (i.stock || 0) - i.sold); });
+  items.forEach(function(i) { i.sold = sold[i.key] || 0; i.left = i.stock === null ? null : Math.max(0, i.stock - i.sold); });
   return { phase: cfg.phase, start: MARKET_START_, items: items, groups: groups, buys: buys };
 }
 function handleMarketState_(data) {
@@ -105,15 +105,8 @@ function handleMarketBuy_(data) {
       if (data.kit) { if (Object.keys(team.has).length) return { success: false, code: 'KIT_TAKEN', error: 'حقيبة البداية لفريق لم يشترِ بعد' }; }
       else {
         if (s.phase === 'wed' && list.some(function(x) { return item(x[0]).later; })) return { success: false, code: 'CLOSED', error: 'هذا الغرض يفتح يوم الخميس' };
-        if (s.phase !== 'surplus') {
-          const twice = list.filter(function(x) { return (team.has[x[0]] || 0) + x[1] > (x[0] === 'rope' ? 2 : 1); })[0];
-          if (twice) return { success: false, code: 'HAS_IT', error: 'أخذ الفريق هذا الغرض: ' + item(twice[0]).name };
-          const rare = list.filter(function(x) { return item(x[0]).rare; }).length;
-          if (rare && rare + (s.items.some(function(i) { return i.rare && team.has[i.key]; }) ? 1 : 0) > 1) return { success: false, code: 'RARE', error: 'لكل فريق غرض نادر واحد' };
-        }
       }
-      if (list.some(function(x) { return item(x[0]).stock === null; })) return { success: false, code: 'NO_QTY', error: 'لم يحدد مشرف السوق الكمية بعد' };
-      if (!list.every(function(x) { return item(x[0]).left >= x[1]; })) return { success: false, code: 'SOLD_OUT', error: 'نفدت الكمية' };
+      if (!list.every(function(x) { return item(x[0]).left === null || item(x[0]).left >= x[1]; })) return { success: false, code: 'SOLD_OUT', error: 'نفدت الكمية' };
       const lines = list.map(function(x) { return [x[0], x[1], item(x[0]).price]; });
       const total = data.kit ? MARKET_START_ : lines.reduce(function(n, l) { return n + l[1] * l[2]; }, 0); // the kit costs exactly the starting coins
       if (total > team.balance) return { success: false, code: 'NO_COINS', error: 'الرصيد لا يكفي، ينقصه ' + (total - team.balance) };

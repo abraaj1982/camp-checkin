@@ -24,8 +24,9 @@
 .tc svg,.big svg{width:100%;height:auto;display:block}.tc .lb{display:block;padding:8px}.tc b{display:block}.bal{font-size:24px;font-weight:800;color:#9A5F12}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .row input{width:64px;padding:6px;text-align:center}
-.it small{display:block;font-size:11.5px}.it.no{opacity:.5}.qty{display:flex;align-items:center;gap:8px;flex:none}.qty em{font-style:normal;font-weight:800;color:#9A5F12;min-width:22px;text-align:center}.qty span{min-width:20px;text-align:center;font-weight:800}
-.qty button{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit;font-size:20px;font-weight:800;cursor:pointer}.qty button:disabled{opacity:.3;cursor:default}
+.it{padding-inline:6px}.it small{display:block;font-size:12.5px}.it em{font-style:normal;font-weight:800;color:#9A5F12}.it.no{opacity:.5}.it.sel{background:#EBBA4E26;border-radius:10px}
+.qty{display:flex;align-items:center;gap:6px;flex:none}.qty span{min-width:34px;text-align:center;font-weight:800;font-size:22px}
+.qty button{width:48px;height:48px;border:2px solid #372A25;border-radius:50%;background:var(--card);color:inherit;font:inherit;font-size:28px;line-height:1;font-weight:800;cursor:pointer;touch-action:manipulation}.qty button.plus{background:#2E7D4C;border-color:#2E7D4C;color:#fff}.qty button:active{transform:scale(.92)}.qty button:disabled{opacity:.2;cursor:default}
 .big svg{max-height:170px}.sum{display:flex;justify-content:space-around;align-items:center;text-align:center;margin-bottom:8px}.sum span{font-size:12.5px}.sum b{display:block;font-size:22px}.sum i{font-style:normal;font-size:20px;opacity:.5}.picked{font-size:12.5px;margin-bottom:8px;text-align:center}.basket{margin:0;padding:12px;position:sticky;bottom:0;box-shadow:0 -4px 14px #0002}@media(min-width:760px){.shop{display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start}.basket{top:8px;bottom:auto}}
 body.show .hdr,body.show .hero{display:none}body.show .wrap{max-width:none}body.show .tents{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 </style>
@@ -94,15 +95,10 @@ const rankOf = (g, t) => (t.points || t.score ? 1 + g.teams.filter(o => o.score 
 let C = {}, LOG = false;
 const KIT = { wood: 1, rope: 2, ham: 1, led: 1, fan: 1 };
 const cartSum = () => Object.keys(C).reduce((n, k) => n + C[k] * ((itemOf(k) || {}).price || 0), 0);
-function why(t, i) { // why one more of this item cannot go in the basket ('' = it can)
+function why(t, i) { // why one more of this item cannot go in the basket ('' = it can): only the coins and the camp stock
   const q = C[i.key] || 0;
   if (i.later && S.phase === 'wed') return 'يفتح الخميس';
-  if (i.stock === null) return 'بلا كمية';
-  if (q >= i.left) return i.left ? 'المتوفر ' + i.left : 'نفد';
-  if (S.phase !== 'surplus') {
-    if ((t.has[i.key] || 0) + q >= (i.key === 'rope' ? 2 : 1)) return q ? 'في السلة' : 'أخذه';
-    if (i.rare && !q && S.items.some(x => x.rare && (t.has[x.key] || C[x.key]))) return 'نادر واحد فقط';
-  }
+  if (i.left !== null && q >= i.left) return i.left ? 'المتوفر ' + i.left : 'نفد';
   const need = i.price - (t.balance - cartSum());
   return need > 0 ? 'ينقصه ' + need : '';
 }
@@ -113,8 +109,8 @@ function villageView() {
 }
 function shopView() {
   const t = teamOf(T), total = cartSum(), lines = Object.keys(C).filter(k => itemOf(k));
-  const row = i => { const q = C[i.key] || 0, no = why(t, i); return `<div class="row it ${no && !q ? 'no' : ''}"><div><b>${i.icon} ${esc(i.name)}</b><small class="muted">${esc(i.unit)}${no ? ' · ' + no : ''}</small></div><div class="qty"><em>${i.price}</em><button data-plus="${i.key}" ${no || busy ? 'disabled' : ''} aria-label="زيادة ${esc(i.name)}">+</button><span>${q}</span><button data-minus="${i.key}" ${!q || busy ? 'disabled' : ''} aria-label="إنقاص ${esc(i.name)}">−</button></div></div>`; };
-  const kit = !Object.keys(t.has).length && Object.keys(KIT).every(k => itemOf(k) && !itemOf(k).off && itemOf(k).stock !== null && itemOf(k).left >= KIT[k]);
+  const row = i => { const q = C[i.key] || 0, no = why(t, i); return `<div class="row it ${q ? 'sel' : no ? 'no' : ''}"><div><b>${i.icon} ${esc(i.name)}</b><small><em>${i.price} عملة</em> <span class="muted">· ${esc(i.unit)}${no ? ' · ' + no : ''}</span></small></div><div class="qty"><button class="plus" data-plus="${i.key}" ${no || busy ? 'disabled' : ''} aria-label="زيادة ${esc(i.name)}">+</button><span>${q}</span><button data-minus="${i.key}" ${!q || busy ? 'disabled' : ''} aria-label="إنقاص ${esc(i.name)}">−</button></div></div>`; };
+  const kit = !Object.keys(t.has).length && Object.keys(KIT).every(k => itemOf(k) && !itemOf(k).off && (itemOf(k).left === null || itemOf(k).left >= KIT[k]));
   const kitCost = kit ? Object.keys(KIT).reduce((n, k) => n + KIT[k] * itemOf(k).price, 0) : 0;
   return `<div class="seg" style="margin-bottom:10px"><button data-back="1">→ القرية</button></div>
     <section class="card big">${tent(t.has, t.color, 0, t.name)}<div class="row"><b>${esc(t.name)}${t.cap ? ' · الفريق ' + esc(t.letter) + ' · ' + esc(t.cap[0]) : ''}</b><span><span class="bal">${t.balance}</span> عملة</span></div>
@@ -131,11 +127,9 @@ function logView() {
 }
 function headView() {
   if (!S.canManage) return '';
-  const none = S.items.filter(i => !i.off && i.stock === null).length;
   return `<section class="card"><button class="btn go full" data-prices="1">📦 الأدوات والكميات</button>
-    ${none ? `<div class="banner warn" style="margin-top:10px">${none} أداة بلا كمية، ولا تُباع حتى تكتب كميتها</div>` : ''}
     <h2 class="h2" style="margin-top:14px">مرحلة السوق</h2>
-    <div class="seg">${[['wed', 'الأربعاء (أدوات البداية)'], ['open', 'من الخميس (الكل)'], ['surplus', 'الفائض (بلا حدود)']].map(p => `<button class="${S.phase === p[0] ? 'on' : ''}" data-phase="${p[0]}">${p[1]}</button>`).join('')}</div>
+    <div class="seg">${[['wed', 'الأربعاء (أدوات البداية)'], ['open', 'من الخميس (الكل)']].map(p => `<button class="${(S.phase === 'wed' ? 'wed' : 'open') === p[0] ? 'on' : ''}" data-phase="${p[0]}">${p[1]}</button>`).join('')}</div>
     <div class="seg" style="margin-top:8px"><a class="btn alt" href="market.html?m=show" target="_blank">🖥 شاشة العرض</a></div></section>`;
 }
 // What he typed and has not saved yet (kept while the page refreshes by itself).
@@ -143,7 +137,7 @@ let D = {}, N = { name: '', price: '', stock: '' };
 const dig = v => String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
 const val = (i, f) => (D[i.key] && D[i.key][f] !== undefined ? D[i.key][f] : i[f] === null ? '' : i[f]);
 function itemsView() {
-  const row = i => `<div class="row"><span>${esc(i.icon)} <b>${esc(i.name)}</b><small class="muted" style="display:block">${esc(i.unit)}${i.stock === null ? ' · بلا كمية' : ' · بيع ' + i.sold + ' · باقي ' + i.left}</small></span><span style="display:flex;gap:6px;align-items:center;flex:none"><input inputmode="numeric" data-f="stock" data-k="${i.key}" value="${esc(val(i, 'stock'))}" placeholder="—" aria-label="كمية ${esc(i.name)}"><input inputmode="numeric" data-f="price" data-k="${i.key}" value="${esc(val(i, 'price'))}" aria-label="سعر ${esc(i.name)}"><button class="btn alt" style="padding:6px 10px" data-off="${i.key}" aria-label="حذف ${esc(i.name)}">✕</button></span></div>`;
+  const row = i => `<div class="row"><span>${esc(i.icon)} <b>${esc(i.name)}</b><small class="muted" style="display:block">${esc(i.unit)}${i.stock === null ? ' · بيع ' + i.sold + ' · بلا حد' : ' · بيع ' + i.sold + ' · باقي ' + i.left}</small></span><span style="display:flex;gap:6px;align-items:center;flex:none"><input inputmode="numeric" data-f="stock" data-k="${i.key}" value="${esc(val(i, 'stock'))}" placeholder="—" aria-label="كمية ${esc(i.name)}"><input inputmode="numeric" data-f="price" data-k="${i.key}" value="${esc(val(i, 'price'))}" aria-label="سعر ${esc(i.name)}"><button class="btn alt" style="padding:6px 10px" data-off="${i.key}" aria-label="حذف ${esc(i.name)}">✕</button></span></div>`;
   const on = S.items.filter(i => !i.off), off = S.items.filter(i => i.off);
   return `<div class="seg" style="margin-bottom:10px"><button data-back="1">→ السوق</button></div>
     <section class="card"><h2 class="h2">➕ إضافة أداة</h2><input type="text" data-n="name" maxlength="30" value="${esc(N.name)}" placeholder="اسم الأداة (مثل: بطانية)" style="width:100%">

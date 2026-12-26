@@ -1557,33 +1557,33 @@ assert(!post({action:'marketState',token:post({action:'login',username:'mktbus',
 {const R=book.PermissionsCatalog.rows,i=R.findIndex(x=>x[0]==='market'),old=i>0?R.splice(i,1)[0]:null;for(const k of Object.keys(cache))delete cache[k];const pk=post({action:'getCatalog',token:A}).permissions.filter(x=>x.key==='market');assert(pk.length===1,'a new permission shows even when the sheet does not have it yet');if(old)R.push(old);assert(post({action:'getCatalog',token:A}).permissions.filter(x=>x.key==='market').length===1,'and only once');}
 assert(post({action:'createUser',token:A,username:'mktsell',password:'ms-12345',fullName:'بائع السوق',role:'supervisor',permissions:['market'],committees:[]}).success,'the market permission can be given');{const tM=post({action:'login',username:'mktsell',password:'ms-12345'}).token,q=post({action:'marketState',token:tM});assert(q.success&&q.canManage&&q.items.every(i=>i.stock===null),'market supervisor opens the market; no quantity is invented');assert(!post({action:'actConfig',token:tM}).success,'market supervisor: no points');
 const MS=o=>post(Object.assign({action:'marketSet',token:tM},o)),st=()=>post({action:'marketState',token:tM});
-assert(post({action:'marketBuy',token:tS,team:t0.key,item:'fan',clientId:'q0'}).code==='NO_QTY','no quantity typed yet: not sold');
+assert(st().items.find(i=>i.key==='fan').left===null,'no quantity typed: no limit');
 assert(!MS({add:{name:'بطانية',price:3,stock:''}}).success&&!MS({add:{name:'',price:3,stock:1}}).success&&MS({add:{name:'بطانية <b>',price:3,stock:1}}).success,'he adds an item of his own');
 let it=st().items.find(i=>i.name==='بطانية b');assert(it&&it.price===3&&it.left===1&&!it.later,'it is in the list with its quantity');
 assert(post({action:'marketBuy',token:tS,team:t0.key,item:it.key,clientId:'q1'}).success&&post({action:'marketBuy',token:tS,team:t1.key,item:it.key,clientId:'q2'}).code==='SOLD_OUT','sold until the quantity ends');
 assert(MS({off:{key:it.key,off:true}}).success&&post({action:'marketBuy',token:tS,team:t1.key,item:it.key,clientId:'q3'}).code==='NOT_FOUND'&&st().items.find(i=>i.key===it.key).off,'a removed item is not sold');
 assert(!MS({list:[{key:'fan',price:7,stock:'x'}]}).success&&!MS({list:[{key:'nope',price:7,stock:1}]}).success,'wrong numbers refused');
 assert(!post({action:'marketSet',token:tS,list:[{key:'fan',price:7,stock:5}]}).success,'an activities supervisor sells only');
-assert(MS({list:st().items.filter(i=>!i.off).map(i=>({key:i.key,price:i.price,stock:20}))}).success&&st().items.filter(i=>!i.off).every(i=>i.left===20),'all quantities saved together');
+assert(MS({list:st().items.filter(i=>!i.off).map(i=>({key:i.key,price:i.price,stock:20}))}).success&&st().items.filter(i=>!i.off).every(i=>i.left<=20&&i.left>0),'all quantities saved together');
 book.MarketBuys.rows.length=1;}
 const B=(team,o,c)=>post(Object.assign({action:'marketBuy',token:tS,team,clientId:c},o));
 let r=B(t0.key,{item:'plant'},'k1');assert(!r.success&&r.code==='CLOSED','later items are closed on Wednesday');
 r=B(t0.key,{kit:true},'k2');assert(r.success&&r.balance===t0.balance-26,'the starting kit costs 26');
 assert(B(t0.key,{kit:true},'k2').repeated,'the same press twice is taken once');
 assert(B(t0.key,{kit:true},'k3').code==='KIT_TAKEN','one kit');
-assert(B(t1.key,{item:'wood'},'k4').success&&B(t1.key,{item:'wood'},'k5').code==='HAS_IT','one of each');
+assert(B(t1.key,{item:'wood'},'k4').success&&B(t1.key,{item:'wood'},'k5').success,'a team may take the same item again');
 assert(post({action:'marketSet',token:tS,phase:'open'}).success===false,'only the head changes the phase');
 assert(post({action:'marketSet',token:tB,phase:'open'}).success&&post({action:'marketSet',token:tB,list:[{key:'tri',price:1,stock:1}]}).success&&post({action:'marketSet',token:tB,list:[{key:'bug',price:1,stock:5}]}).success,'head: phase, price and quantity');
-assert(B(t1.key,{item:'tri'},'k6').success&&B(t1.key,{item:'bug'},'k7').code==='RARE','one rare item per team');
+assert(B(t1.key,{item:'tri'},'k6').success&&B(t1.key,{item:'bug'},'k7').success,'no limit on special items either');
 assert(B(m.groups[0].teams[2].key,{item:'tri'},'k8').code==='SOLD_OUT','sold out');
 assert(post({action:'marketSet',token:tB,list:[{key:'fan',price:999,stock:20}]}).success&&B(t1.key,{item:'fan'},'k9').code==='NO_COINS','not enough coins');
 m=post({action:'marketState',token:tS});const b=m.buys.find(x=>x.team===t1.key&&x.items[0][0]==='tri');const before=m.groups[0].teams[1].balance;
 assert(post({action:'marketVoid',token:tS,id:b.id}).success,'undo a purchase');
 {const t2=()=>post({action:'marketState',token:tS}).groups[1].teams[0],k=t2().key,bal=t2().balance,C=(cart,c)=>post({action:'marketBuy',token:tS,team:k,cart,clientId:c});
 assert(post({action:'marketSet',token:tB,list:[{key:'fan',price:7,stock:20},{key:'rope',price:2,stock:20}]}).success,'quantities for the basket');
-assert(C([['fan',1],['rope',3]],'c1').code==='HAS_IT'&&C([['fan',0]],'c2').code==='BAD_VALUE'&&C([['rope',1],['rope',1]],'c3').code==='BAD_VALUE'&&t2().balance===bal,'a bad basket sells nothing');
-const ok=C([['fan',1],['rope',2]],'c4');assert(ok.success&&t2().balance===bal-11&&t2().has.rope===2,'a basket is sold at once and charged once');
-assert(C([['fan',1],['rope',2]],'c4').repeated===true&&t2().balance===bal-11,'the same basket again is not charged twice');}
+assert(C([['fan',50]],'c1').code==='SOLD_OUT'&&C([['fan',0]],'c2').code==='BAD_VALUE'&&C([['rope',1],['rope',1]],'c3').code==='BAD_VALUE'&&t2().balance===bal,'a bad basket sells nothing');
+const ok=C([['fan',1],['rope',3]],'c4');assert(ok.success&&t2().balance===bal-13&&t2().has.rope===3,'a basket with any quantity is sold at once and charged once');
+assert(C([['fan',1],['rope',3]],'c4').repeated===true&&t2().balance===bal-13,'the same basket again is not charged twice');}
 m=post({action:'marketState',token:tS});assert(m.groups[0].teams[1].balance===before+1&&m.items.find(i=>i.key==='tri').left===1,'coins and stock come back');
 }
 { // between reception and the bus: excused, back, cleared by boarding
