@@ -116,6 +116,12 @@ function colIndexByName_(headers, name) {
 // A leading apostrophe makes Sheets store the value as plain text (it is not part of the value read back).
 function cellSafe_(v) { return (typeof v === 'string' && /^[=+\-@\t\r]/.test(v)) ? "'" + v : v; }
 function appendSafe_(sheet, row) { sheet.appendRow(row.map(cellSafe_)); }
+// Several rows in one write (call it under the lock). The grid grows first when it is full.
+function appendRows_(sheet, rows) {
+  const last = sheet.getLastRow(), room = sheet.getMaxRows() - last;
+  if (room < rows.length) sheet.insertRowsAfter(sheet.getMaxRows(), rows.length - room);
+  sheet.getRange(last + 1, 1, rows.length, rows[0].length).setValues(rows.map(function(r) { return r.map(cellSafe_); }));
+}
 
 function setCellByColumnName_(sheet, headers, rowNumber, columnName, value) {
   if (headers.indexOf('PasswordHash') !== -1) clearUsersCache_(); // a write to the Users tab

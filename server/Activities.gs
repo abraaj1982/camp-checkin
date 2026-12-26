@@ -180,7 +180,7 @@ function handleActConfig_(data) {
       return Object.assign({}, a, { groups: groups }, a.tent ? { crit: TENT_CRIT_ } : {});
     });
     return { success: true, activities: acts, teams: teams, caps: actCaps_(), cats: ACT_CAT_NAME_, placePts: ACT_PLACE_PTS_, roundPts: ACT_ROUND_PTS_,
-      weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') }, canPublish: hasPerm_(user, 'actpublish') };
+      weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') }, batch: true, canPublish: hasPerm_(user, 'actpublish') };
   });
 }
 // One activity in one group: its entries (newest first), the live table, its state, and (bridge) the budgets from the weakest link.
@@ -206,6 +206,8 @@ function handleActAdd_(data) {
     if (!teams) return { success: false, code: 'NOT_FOUND', error: 'النشاط غير موجود' };
     if (!actCanSee_(user, a)) return { success: false, code: 'FORBIDDEN', error: 'ليس من أنشطة لجنتك' };
     const isT = function(t) { return teams.indexOf(String(t)) !== -1; }, d = data.data || {}, clean = {};
+    const numOk = function(x) { const v = Number(x.value); return isT(x.team) && x.value !== '' && x.value !== null && isFinite(v) && Math.abs(v) <= 1e7 && !(a.bonus && (Math.abs(v) > ACT_BONUS_MAX_ || (v < 0 && !a.sum))); };
+    let many = null;
     if (a.type === 'match') {
       if (!isT(d.a) || !isT(d.b) || d.a === d.b) return { success: false, code: 'BAD_TEAMS', error: 'اختر فريقين مختلفين' };
       if (d.winner !== d.a && d.winner !== d.b) return { success: false, code: 'NO_WINNER', error: 'اختر الفائز' };
@@ -215,20 +217,23 @@ function handleActAdd_(data) {
       const o = (Array.isArray(d.order) ? d.order : []).map(String);
       if (o.length < 2 || o.length > 6 || !o.every(isT) || new Set(o).size !== o.length) return { success: false, code: 'BAD_ORDER', error: 'اضغط على فريقين على الأقل بالترتيب' };
       clean.order = o; clean.round = String(d.round || '').slice(0, 10);
+    } else if (Array.isArray(d.list) && !a.sum) { // all the teams of one screen in ONE request (one lock, one table)
+      const seen = {};
+      if (!d.list.length || d.list.length > 20 || !d.list.every(function(x) { const k = String((x || {}).team); if (seen[k] || !numOk(x || {})) return false; seen[k] = 1; return true; })) return { success: false, code: 'BAD_VALUE', error: a.bonus ? 'اكتب أرقامًا من 0 إلى ' + ACT_BONUS_MAX_ : 'اكتب أرقامًا صحيحة' };
+      many = d.list.map(function(x) { return { team: String(x.team), value: Number(x.value) }; });
     } else {
-      const val = Number(d.value);
-      if (!isT(d.team) || d.value === '' || d.value === null || !isFinite(val) || Math.abs(val) > 1e7) return { success: false, code: 'BAD_VALUE', error: 'اكتب رقمًا صحيحًا' };
-      if (a.bonus && (Math.abs(val) > ACT_BONUS_MAX_ || (val < 0 && !a.sum))) return { success: false, code: 'BAD_VALUE', error: 'اكتب رقمًا من 0 إلى ' + ACT_BONUS_MAX_ };
-      clean.team = String(d.team); clean.value = val;
+      if (!numOk(d)) return { success: false, code: 'BAD_VALUE', error: a.bonus ? 'اكتب رقمًا من 0 إلى ' + ACT_BONUS_MAX_ : 'اكتب رقمًا صحيحًا' };
+      const val = Number(d.value); clean.team = String(d.team); clean.value = val;
       if (a.sum) { clean.note = String(d.note || '').trim().slice(0, 80); if (clean.note.length < 2 || !val) return { success: false, code: 'NOTE_REQUIRED', error: 'اكتب النقاط والسبب' }; }
     }
     const clientId = String(data.clientId || '').slice(0, 60), lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
       const all = actReadEntries_();
-      if (clientId) { const dup = all.filter(function(e) { return e.clientId === clientId; })[0]; if (dup) return { success: true, repeated: true, id: dup.id }; }
-      const id = newId_('A');
-      appendSafe_(actEntriesSheet_(), [id, new Date(), a.id, cat, grp, JSON.stringify(clean), user.Username, 'ok', clientId]);
+      if (clientId) { const dup = all.filter(function(e) { return e.clientId === clientId || e.clientId.indexOf(clientId + '#') === 0; })[0]; if (dup) return { success: true, repeated: true, id: dup.id }; }
+      const id = newId_('A'), row = function(c, i, cid) { return [i, new Date(), a.id, cat, grp, JSON.stringify(c), user.Username, 'ok', cid]; };
+      if (many) appendRows_(actEntriesSheet_(), many.map(function(c, n) { return row(c, id + '-' + n, clientId ? clientId + '#' + c.team : ''); }));
+      else appendSafe_(actEntriesSheet_(), row(clean, id, clientId));
       actCountNow_(a, cat, grp, user); // there is no approval step: what is saved is on the screen
       return { success: true, id: id };
     } finally { lock.releaseLock(); }

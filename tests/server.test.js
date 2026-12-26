@@ -4,7 +4,7 @@ const book={};
 // any other string starting with = + - @ would become a FORMULA, which we record so tests can assert it never happens.
 const FORMULAS=[];
 function cellIn(v){if(typeof v!=='string')return v;if(v[0]==="'")return v.slice(1);if(/^[=+\-@]/.test(v)&&!/^[-+]?\d+(\.\d+)?$/.test(v))FORMULAS.push(v);return v;}
-function mkSheet(rows){return{rows,getDataRange:()=>({getValues:()=>rows.map(r=>r.slice())}),getLastRow:()=>rows.length,getLastColumn:()=>Math.max(...rows.map(r=>r.length),1),appendRow:(r)=>rows.push(r.map(cellIn)),
+function mkSheet(rows){return{rows,getDataRange:()=>({getValues:()=>rows.map(r=>r.slice())}),getLastRow:()=>rows.length,getMaxRows:()=>1e6,getLastColumn:()=>Math.max(...rows.map(r=>r.length),1),appendRow:(r)=>rows.push(r.map(cellIn)),
  getRange:(r,c,nr=1,nc=1)=>({setValue:(v)=>{rows[r-1]=rows[r-1]||[];rows[r-1][c-1]=cellIn(v);},setValues:(vs)=>vs.forEach((row,i)=>{rows[r-1+i]=rows[r-1+i]||[];row.forEach((v,j)=>rows[r-1+i][c-1+j]=cellIn(v));}),getValues:()=>{const o=[];for(let i=0;i<nr;i++){const row=[];for(let j=0;j<nc;j++)row.push((rows[r-1+i]||[])[c-1+j]??'');o.push(row);}return o;},clearContent:()=>{for(let i=0;i<nr;i++){const row=rows[r-1+i];if(row)for(let j=0;j<nc;j++)row[c-1+j]='';}while(rows.length>1&&rows[rows.length-1].every(v=>v===''||v===undefined||v===null))rows.pop();}})};}
 const COPIES=[];let copyFail=false;
 const ss={getSheetByName:n=>book[n]||null,insertSheet:n=>(book[n]=mkSheet([[]])),copy:n=>{if(copyFail)throw new Error('quota');const snap={};for(const k of Object.keys(book))snap[k]=mkSheet(book[k].rows.map(r=>r.slice()));COPIES.push({name:n,book:snap});return{getSheetByName:k=>snap[k]||null,getUrl:()=>'https://docs.google.com/spreadsheets/d/copy'};}};
@@ -1421,6 +1421,12 @@ assert(fd.activities.totals['7-9'].w===6&&fd.activities.totals['7-9'].rows.some(
 {const tA=post({action:'login',username:'Admin',password:'pw-12345'}).token;const sh=book.ActEntries,i=sh.rows[0].indexOf('Cat'),as={'7-9':new Date(Date.UTC(2026,6,8,20)),'10-11':new Date(Date.UTC(2026,9,10,20))};
 const before=post({action:'actTotals',token:tA}).totals;sh.rows.slice(1).forEach(r=>{r[i]=as[r[i]]||r[i];});
 const V=(t,v)=>post({action:'actAdd',clientId:'d'+t,token:tA,activity:'bridge',cat:'10-11',grp:'أ',data:{team:t,value:v}});const q1=V('A',95);V('B',90);
+{const L=(list,c)=>post({action:'actAdd',token:tA,activity:'bridge',cat:'10-11',grp:'أ',clientId:c,data:{list}}),n0=book.ActEntries.rows.length,p0=book.ActPublish.rows.length;
+assert(L([{team:'A',value:95},{team:'Z',value:1}],'L0').code==='BAD_VALUE'&&L([{team:'A',value:1},{team:'A',value:2}],'L0').code==='BAD_VALUE'&&L([],'L0').code==='BAD_VALUE'&&book.ActEntries.rows.length===n0,'a wrong list saves nothing');
+assert(L([{team:'A',value:95},{team:'B',value:90},{team:'C',value:1}],'L1').success&&book.ActEntries.rows.length===n0+3&&book.ActPublish.rows.length===p0+1,'all the teams in one request, one table');
+assert(L([{team:'A',value:95},{team:'B',value:90},{team:'C',value:1}],'L1').repeated&&book.ActEntries.rows.length===n0+3,'the same list twice is taken once');
+assert(post({action:'actVoid',token:tA,cref:'L1#C'}).success,'one team of the list can be undone');
+assert(post({action:'actConfig',token:tA}).batch===true,'the page knows it may send a list');}
 const now=post({action:'actTotals',token:tA}).totals['10-11'],a=now.find(x=>x.team==='A');
 assert(q1.success&&a.acts.indexOf('جسر التحمل')!==-1&&a.pts.indexOf(100)!==-1,'grades 10-11 count although the sheet turned the category into a date');
 const st=post({action:'actState',token:tA,activity:'league',cat:'7-9',grp:'أ'});assert(st.success&&st.entries.length>0,'the supervisor still sees the 7-9 entries');}

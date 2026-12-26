@@ -1,7 +1,7 @@
 // Builds an in-memory "book" with the REAL server code and FICTIONAL data only (300 students, 8 buses, ~25 users).
 const { makeCtx, vm } = require('./gasctx');
 // FICTIONAL data only: invented names (all end with 'التجريبي'), fake phone 99990000, in-memory sheets.
-function mkSheet(rows) { return { rows, getDataRange: () => ({ getValues: () => rows.map(r => r.slice()) }), getLastRow: () => rows.length, getLastColumn: () => Math.max(...rows.map(r => r.length), 1), appendRow: r => rows.push(r), getName: () => '', setFrozenRows() {},
+function mkSheet(rows) { return { rows, getDataRange: () => ({ getValues: () => rows.map(r => r.slice()) }), getLastRow: () => rows.length, getMaxRows: () => 1e6, getLastColumn: () => Math.max(...rows.map(r => r.length), 1), appendRow: r => rows.push(r), getName: () => '', setFrozenRows() {},
   getRange: (r, c, nr = 1, nc = 1) => ({ setValue: v => { rows[r - 1] = rows[r - 1] || []; rows[r - 1][c - 1] = v; }, setValues: vs => vs.forEach((row, i) => { rows[r - 1 + i] = rows[r - 1 + i] || []; row.forEach((v, j) => rows[r - 1 + i][c - 1 + j] = v); }), getValues: () => { const o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push((rows[r - 1 + i] || [])[c - 1 + j] ?? ''); o.push(row); } return o; }, getValue: () => (rows[r - 1] || [])[c - 1] ?? '' }) }; }
 function seed(opts) {
   opts = Object.assign({ students: 300, buses: 8, supervisors: 8, photoLen: 0 }, opts || {});

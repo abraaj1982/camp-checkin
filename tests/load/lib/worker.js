@@ -13,7 +13,7 @@ function rpc(op, a) {
   return m;
 }
 function sheetProxy(n) {
-  return { getDataRange: () => ({ getValues: () => rpc('read', [n]) }), getLastRow: () => rpc('lastRow', [n]), getLastColumn: () => rpc('lastCol', [n]),
+  return { getDataRange: () => ({ getValues: () => rpc('read', [n]) }), getLastRow: () => rpc('lastRow', [n]), getMaxRows: () => 1e6, getLastColumn: () => rpc('lastCol', [n]),
     appendRow: r => rpc('append', [n, r]), getName: () => n, setFrozenRows() {},
     getRange: (r, c, nr = 1, nc = 1) => ({ setValue: v => rpc('setValues', [n, r, c, [[v]]]), setValues: vs => rpc('setValues', [n, r, c, vs]), getValues: () => rpc('getRange', [n, r, c, nr, nc]), getValue: () => rpc('getRange', [n, r, c, 1, 1])[0][0], clearContent: () => rpc('clear', [n, r, c, nr, nc]) }) };
 }

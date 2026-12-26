@@ -95,7 +95,8 @@ function liveEntries() {
   const voided = new Set(pend.filter(x => x.body.action === 'actVoid').map(x => x.body.id || x.body.cref));
   const have = new Set(srv.map(e => e.clientId).filter(Boolean));
   const mine = pend.filter(x => x.body.action === 'actAdd' && x.body.activity === c.act.id && x.body.cat === c.cat && x.body.grp === c.grp && !have.has(x.body.clientId))
-    .map(x => ({ id: '', clientId: x.body.clientId, time: new Date(x.at).toISOString(), data: x.body.data, by: me(), pending: true }));
+    .flatMap(x => (x.body.data.list || [null]).map(d => ({ id: '', clientId: x.body.clientId + (d ? '#' + d.team : ''), time: new Date(x.at).toISOString(), data: d || x.body.data, by: me(), pending: true })))
+    .filter(e => !have.has(e.clientId));
   return mine.reverse().concat(srv).filter(e => !voided.has(e.id) && !voided.has(e.clientId));
 }
 // Same rules as the server (Activities.gs): match win = 3; places 3/2/1; number = latest value; place -> 100/85/70/...
@@ -192,7 +193,8 @@ function saveMatch() { const m = st.m; if (!m.w) return; add({ a: m.a, b: m.b, w
 function savePlaces() { if (st.order.length < 2) return; add({ order: st.order.slice(), round: String(liveEntries().length + 1) }, 'جولة'); say('ok', '✓ حُفظت الجولة: الأول ' + st.order[0]); st.order = []; render(); }
 function saveNumbers() { const a = st.cur.act, cur = {}; standings(a, teamsOf(st.cur.cat, st.cur.grp), liveEntries()).forEach(r => { cur[r.team] = r.value; });
   const ch = Object.keys(st.vals).filter(t => st.vals[t] !== '' && isFinite(+st.vals[t]) && +st.vals[t] !== cur[t]); if (!ch.length) return;
-  ch.forEach(t => add({ team: t, value: +st.vals[t] }, t + ': ' + st.vals[t])); st.vals = {}; say('ok', '✓ حُفظ ' + ch.length + (ch.length === 1 ? ' رقم' : ' أرقام')); render(); }
+  if (st.cfg.batch) add({ list: ch.map(t => ({ team: t, value: +st.vals[t] })) }, ch.length + ' فرق'); // one request for all the teams
+  else ch.forEach(t => add({ team: t, value: +st.vals[t] }, t + ': ' + st.vals[t])); st.vals = {}; say('ok', '✓ حُفظ ' + ch.length + (ch.length === 1 ? ' رقم' : ' أرقام')); render(); }
 function saveBonus() { const o = st.bo, n = Math.round(+String(o.n).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
   if (!o.team || !(n > 0 && n <= 100) || o.why.trim().length < 2) { say('bad', 'اختر الفريق، واكتب النقاط (من 1 إلى 100) والسبب'); return render(); }
   add({ team: o.team, value: n * o.sign, note: o.why.trim() }, o.team + ': ' + n * o.sign); say('ok', '✓ حُفظ للفريق ' + o.team); st.bo = { team: '', sign: 1, n: '', why: '' }; if (document.activeElement) document.activeElement.blur(); render(); }
