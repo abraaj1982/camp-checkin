@@ -27,8 +27,8 @@
 .wb .info{flex:1;min-width:0;line-height:1.05}
 .wb .num{font-weight:800;font-family:Tajawal,monospace;letter-spacing:.2mm}
 .wb .bus{font-weight:700}
-.wb .nm{font-size:2.6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wb .band{flex:none;align-self:stretch;width:9mm;border-radius:1mm;display:flex;align-items:center;justify-content:center;font-size:2.4mm;font-weight:800;color:#fff}
+.wb .nm{font-size:5mm;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wb .band{flex:none;align-self:stretch;min-width:9mm;max-width:40%;padding:0 3mm;border:.3mm solid #888;border-radius:1mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:4mm;line-height:1.3;font-weight:800;color:#fff}
 /* item tag (small QR + name): the same QR as the wristband, so every scanner screen reads it */
 .tg{display:flex;flex-direction:column;border:.3mm dashed #888;margin:0 0 2mm;margin-inline-end:2mm;background:#fff;color:#000;overflow:hidden;break-inside:avoid;page-break-inside:avoid;box-sizing:border-box}
 .tg .tb{flex:none;height:4mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -75,10 +75,11 @@
   <section class="card noprint">
     <div class="ctl">
       <div><label for="mode">ماذا تريد أن تطبع؟</label><select id="mode"><option value="wb">أساور الطلاب (QR)</option><option value="tag">تاجات الأغراض (QR صغير مع الاسم)</option><option value="list">كشف حضور ورقي لكل باص</option><option value="qrs">ورقة QR احتياطية لكل باص</option></select></div>
+      <div><label for="trip">الرحلة</label><select id="trip"><option value="">كل الطلاب (باص الذهاب)</option><option value="go|7|11">الأربعاء · ذهاب 7–11</option><option value="go|4|6">الجمعة · ذهاب 4–6</option><option value="back|4|6">السبت · رجوع 4–6</option><option value="back|7|11">السبت · رجوع 7–11</option></select></div>
       <div><label for="bus">الباص</label><select id="bus"><option value="">كل الباصات</option></select></div>
       <div data-m="wb"><label for="w">عرض السوار (مم)</label><input id="w" type="number" min="60" max="300" value="250"></div>
       <div data-m="wb"><label for="h">ارتفاع السوار (مم)</label><input id="h" type="number" min="15" max="60" value="25"></div>
-      <div data-m="wb"><label for="nm">اسم الطالب على السوار</label><select id="nm"><option value="0">لا</option><option value="1">نعم</option></select></div>
+      <div data-m="wb"><label for="nm">اسم الطالب على السوار</label><select id="nm"><option value="1">نعم</option><option value="0">لا</option></select></div>
       <div data-m="wb"><label for="cp">عدد النسخ لكل طالب</label><input id="cp" type="number" min="1" max="3" value="1"></div>
       <div data-m="tag"><label for="tw">عرض التاج (مم)</label><input id="tw" type="number" min="20" max="120" value="60"></div>
       <div data-m="tag"><label for="th">ارتفاع التاج (مم)</label><input id="th" type="number" min="15" max="120" value="40"></div>
@@ -140,12 +141,20 @@ function buildTeams() {
   $('teams').querySelectorAll('input').forEach(i => i.oninput = () => { colors[i.dataset.team] = i.value; try { localStorage.setItem('mk_team_colors2', JSON.stringify(colors)); } catch (e) {} draw(); });
 }
 function pick() {
-  let list = ALL.slice();
+  // the chosen trip decides the grades and which bus is printed (arrival or return)
+  const tr = $('trip').value.split('|'), back = tr[0] === 'back';
+  let list = ALL.map(s => { const b = back ? s.busBack : s.busGo; return Object.assign({}, s, { bus: b === undefined ? s.bus : b }); });
+  if (tr[1]) list = list.filter(s => { const g = parseInt(s.cls, 10); return isNaN(g) || (g >= Number(tr[1]) && g <= Number(tr[2])); });
   const bus = $('bus').value; if (bus) list = list.filter(s => s.bus === bus);
-  list.sort((a, b) => (Number(a.bus) - Number(b.bus)) || (Number(a.cls) - Number(b.cls) || 0) || String(a.name).localeCompare(String(b.name), 'ar')); // paper is searched by eye: by class, then alphabetically
+  list.sort((a, b) => ((Number(a.bus) || 999) - (Number(b.bus) || 999)) || (Number(a.cls) - Number(b.cls) || 0) || String(a.name).localeCompare(String(b.name), 'ar')); // paper is searched by eye: by class, then alphabetically
   const lim = Number($('lim').value); if (lim) list = list.slice(0, lim);
   return list;
 }
+const busTxt = b => (/^\d+$/.test(String(b)) ? 'باص ' + b : b || 'بلا باص'); // a number, or «ولي الأمر»
+const legTxt = s => (s.busBack !== undefined && s.busBack !== s.busGo ? 'ذهاب: ' + busTxt(s.busGo) + ' · رجوع: ' + busTxt(s.busBack) : busTxt(s.bus));
+const teamTxt = t => { const m = /(\d+-\d+)\D+?(\d+)\s*$/.exec(String(t || '')); return m ? 'فريق ' + m[2] + ' (' + m[1] + ')' : String(t || ''); };
+const capTxt = t => { const c = window.capOf && capOf(t); return c ? c.name : ''; };
+const tripTxt = () => ($('trip').value ? $('trip').selectedOptions[0].textContent + ' · ' : '');
 function head(title) { return `<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">${esc(document.getElementById('campT') ? document.getElementById('campT').textContent : '')}</div><h2>${esc(title)}</h2></div><div class="w">${esc(new Date().toLocaleString('ar'))}</div></div>`; }
 function draw() {
   const mode = $('mode').value, list = pick();
@@ -158,7 +167,7 @@ function draw() {
     const w = Math.max(20, Number($('tw').value) || 60), h = Math.max(15, Number($('th').value) || 40), q = Math.max(12, Math.min(Number($('tq').value) || 22, h - 7, w - 8));
     list.forEach(s => { for (let c = 0; c < tc; c++) {
       const d = document.createElement('div'); d.className = 'tg'; d.style.width = w + 'mm'; d.style.height = h + 'mm';
-      d.innerHTML = `<div class="tb" style="background:${colorOf(s.team)}"></div><div class="tr"><div class="qr" style="width:${q}mm;height:${q}mm"></div><div class="info"><div class="nm" style="font-size:${Math.max(2.8, Math.min(4.2, h / 9))}mm">${esc(s.name)}</div><div class="num" style="font-size:${Math.max(3.6, Math.min(6, h / 6))}mm">${esc(s.id)}</div><div class="bus" style="font-size:${Math.max(2.6, Math.min(3.8, h / 10))}mm">باص ${esc(s.bus)}${s.team ? ' · ' + esc(s.team) : ''}</div></div></div>`;
+      d.innerHTML = `<div class="tb" style="background:${colorOf(s.team)}"></div><div class="tr"><div class="qr" style="width:${q}mm;height:${q}mm"></div><div class="info"><div class="nm" style="font-size:${Math.max(2.8, Math.min(4.2, h / 9))}mm">${esc(s.name)}</div><div class="num" style="font-size:${Math.max(3.6, Math.min(6, h / 6))}mm">${esc(s.id)}</div><div class="bus" style="font-size:${Math.max(2.6, Math.min(3.8, h / 10))}mm">${esc(busTxt(s.bus))}${s.team ? ' · ' + esc(teamTxt(s.team)) + ' ' + esc(capTxt(s.team)) : ''}</div></div></div>`;
       sheet.appendChild(d); qrInto(d.querySelector('.qr'), 'MKH:' + s.id, mm2px(q));
     } });
   } else if (mode === 'wb') {
@@ -166,22 +175,22 @@ function draw() {
     const q = Math.max(20, h - 4); // QR side in mm (>= 20mm)
     list.forEach(s => { for (let c = 0; c < copies; c++) {
       const d = document.createElement('div'); d.className = 'wb'; d.style.width = w + 'mm'; d.style.minHeight = h + 'mm';
-      d.innerHTML = `<div class="qr" style="width:${q}mm;height:${q}mm"></div><div class="info"><div class="num" style="font-size:${Math.max(7, q * .38)}mm">${esc(s.id)}</div><div class="bus" style="font-size:${Math.max(5, q * .25)}mm">باص ${esc(s.bus)}</div>${showName ? `<div class="nm">${esc(s.name)}</div>` : ''}</div><div class="band" style="background:${colorOf(s.team)};color:${lum(colorOf(s.team)) > 0.62 ? '#372A25' : '#fff'}">${esc((s.team || '').slice(0, 8))}</div>`;
+      d.innerHTML = `<div class="qr" style="width:${q}mm;height:${q}mm"></div><div class="info"><div class="num" style="font-size:${Math.max(8, q * .45)}mm">${esc(s.id)}</div>${showName ? `<div class="nm">${esc(s.name)}</div>` : ''}<div class="bus" style="font-size:3.6mm">${esc(legTxt(s))}</div></div><div class="band" style="background:${colorOf(s.team)};color:${lum(colorOf(s.team)) > 0.62 ? '#372A25' : '#fff'}"><span>${esc(teamTxt(s.team))}</span><span>${esc(capTxt(s.team))}</span></div>`;
       sheet.appendChild(d); qrInto(d.querySelector('.qr'), 'MKH:' + s.id, mm2px(q));
     } });
   } else {
     const byBus = {}; list.forEach(s => { (byBus[s.bus] = byBus[s.bus] || []).push(s); });
-    Object.keys(byBus).sort((a, b) => a - b).forEach(bus => {
+    Object.keys(byBus).sort((a, b) => (Number(a) || 999) - (Number(b) || 999)).forEach(bus => {
       const d = document.createElement('div'); d.className = 'pl';
-      if (mode === 'list') d.innerHTML = `${head('كشف حضور · باص ' + bus + ' · ' + byBus[bus].length + ' طالباً')}<table><thead><tr><th>#</th><th>رقم الطالب</th><th>الاسم</th><th>الفريق</th><th>الصف</th><th>حضر</th></tr></thead><tbody>${byBus[bus].map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.id)}</b></td><td>${esc(s.name)}</td><td>${esc(s.team)}</td><td>${esc(s.cls)}</td><td><span class="box"></span></td></tr>`).join('')}</tbody></table>`;
-      else { d.innerHTML = `${head('ورقة QR احتياطية · باص ' + bus)}<div class="qrgrid">${byBus[bus].map(s => `<div class="qrc"><div class="q" data-id="${esc(s.id)}"></div><b>${esc(s.id)}</b><br>${esc(s.name)}</div>`).join('')}</div>`; }
+      if (mode === 'list') d.innerHTML = `${head('كشف حضور · ' + tripTxt() + busTxt(bus) + ' · ' + byBus[bus].length + ' طالباً')}<table><thead><tr><th>#</th><th>رقم الطالب</th><th>الاسم</th><th>الفريق</th><th>اللون</th><th>الصف</th><th>حضر</th></tr></thead><tbody>${byBus[bus].map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.id)}</b></td><td>${esc(s.name)}</td><td>${esc(teamTxt(s.team))}</td><td>${esc(capTxt(s.team))}</td><td>${esc(s.cls)}</td><td><span class="box"></span></td></tr>`).join('')}</tbody></table>`;
+      else { d.innerHTML = `${head('ورقة QR احتياطية · ' + tripTxt() + busTxt(bus))}<div class="qrgrid">${byBus[bus].map(s => `<div class="qrc"><div class="q" data-id="${esc(s.id)}"></div><b>${esc(s.id)}</b><br>${esc(s.name)}</div>`).join('')}</div>`; }
       d.insertAdjacentHTML('beforeend', '<div class="pr-ft"></div>');
       sheet.appendChild(d);
       d.querySelectorAll('.q').forEach(el => qrInto(el, 'MKH:' + el.dataset.id, 110));
     });
   }
 }
-['mode', 'bus', 'w', 'h', 'nm', 'cp', 'lim', 'tw', 'th', 'tq', 'tc'].forEach(id => $(id).addEventListener('input', draw));
+['mode', 'trip', 'bus', 'w', 'h', 'nm', 'cp', 'lim', 'tw', 'th', 'tq', 'tc'].forEach(id => $(id).addEventListener('input', draw));
 $('printBtn').onclick = () => window.print();
 (async function init() {
   try {
@@ -189,7 +198,7 @@ $('printBtn').onclick = () => window.print();
     const r = await res.json();
     if (!r.success) { if (/EXPIRED|IDLE|REVOKED|SIGNATURE|MALFORMED|NOT_FOUND|DISABLED/.test(r.code || '')) { sessionStorage.clear(); location.href = 'login.html'; return; } $('netmsg').innerHTML = '<div class="banner bad">' + esc(r.error || 'خطأ') + '</div>'; return; }
     ALL = r.students;
-    const buses = Array.from(new Set(ALL.map(s => s.bus).filter(Boolean))).sort((a, b) => a - b);
+    const buses = Array.from(new Set(ALL.reduce((a, s) => a.concat(s.busGo === undefined ? s.bus : [s.busGo, s.busBack]), []).filter(b => /^\d+$/.test(String(b))))).sort((a, b) => a - b);
     $('bus').innerHTML = '<option value="">كل الباصات</option>' + buses.map(b => `<option value="${esc(b)}">باص ${esc(b)}</option>`).join('');
     buildTeams(); draw();
   } catch (e) { $('netmsg').innerHTML = '<div class="banner warn">تعذّر الاتصال بالخادم.</div>'; }

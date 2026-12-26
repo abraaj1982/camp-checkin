@@ -1487,4 +1487,35 @@ const TA=post({action:'login',username:'Admin',password:'pw-12345',deviceId:'adm
 let r=post({action:'dayProgram',token:TA});assert(r.success&&Array.isArray(r.program),'the programme is readable by those who hold dashboard/admin');
 const ts=post({action:'login',username:'devLbl',password:'dl-12345',deviceId:'dv1'}).token;r=post({action:'dayProgram',token:ts});assert(!r.success,'a bus supervisor cannot read it');
 }
+{ // go bus / return bus, teaching number, and the administrator's «change bus / with guardian»
+const TA=post({action:'login',username:'Admin',password:'pw-12345',deviceId:'adm4'}).token,ts=post({action:'login',username:'devLbl',password:'dl-12345',deviceId:'dv1'}).token;
+const clr=()=>{for(const k of Object.keys(cache))delete cache[k];},B=book.Bus.rows,H=B[0],n0=H.length,saved=book.Bus.rows.map(r=>r.slice()),leg=v=>{run('setSetting_')('BusLeg',v);clr();};
+const cId=H.indexOf('Student ID'),cBus=H.indexOf('Bus number');
+B.push(['7','طالب عادي','1','9703','','99990079'],['7','طالب باصين','1','9701','G7-9 Team 04','99990077'],['7','طالب ولي','2','9702','','99990078']);
+for(const r of B)while(r.length<n0+2)r.push('');H[n0]='Return Bus';H[n0+1]='رقم التدريس';
+const R=id=>B.find(r=>String(r[cId])===id);R('9701')[n0]=2;R('9701')[n0+1]='s1234';R('9702')[n0]='ولي الأمر';clr();
+const see=(id,q)=>{const x=post({action:'lookup',token:TA,q:q||id}).results;return x.find(s=>s.id===id);};
+leg('go');let a=see('9701');assert(a.bus==='1'&&a.back==='2'&&a.tid==='s1234','arrival: bus 1, the card says he returns on bus 2, teaching number shown');
+assert(see('9701','S1234'),'found by his teaching number');assert(see('9702').back==='ولي الأمر'&&!see('9702').guardian,'comes by bus, returns with his guardian');
+assert(see('9703').bus==='1'&&see('9703').back==='','an empty Return Bus = the same bus');
+let ro=post({action:'roster',token:ts}).students.map(s=>s.id);assert(ro.includes('9701'),'arrival: on the roster of bus 1');
+leg('back');a=see('9701');assert(a.bus==='2'&&a.back==='','return: bus 2');assert(see('9702').bus===''&&see('9702').guardian,'return: with his guardian, no bus');
+ro=post({action:'roster',token:ts}).students.map(s=>s.id);assert(!ro.includes('9701'),'return: no longer on the roster of bus 1');
+assert(!JSON.stringify(post({action:'roster',token:ts})).includes('9999'),'still no phone numbers');
+leg('');{const S=run('readStages_')();assert(run('busLeg_')()===((S||[]).some(x=>x.dir==='out'&&!x.tripOnly&&x.startMs&&Date.now()>=Math.floor((x.startMs+144e5)/864e5)*864e5-144e5)?'back':'go'),'with no setting the date decides');}
+{const RealNow=Date.now,keep=run('readStages_');ctx.readStages_=()=>[{dir:'in',startMs:Date.UTC(2026,11,30,10)},{dir:'out',tripOnly:true,startMs:Date.UTC(2027,0,1,4)},{dir:'out',startMs:Date.UTC(2027,0,2,5,30)}];
+ Date.now=()=>Date.UTC(2027,0,1,19,59);assert(run('busLeg_')()==='go','Friday 23:59 Muscat: still the arrival buses (the trip exit does not count)');
+ Date.now=()=>Date.UTC(2027,0,1,20,0);assert(run('busLeg_')()==='back','Saturday 00:00 Muscat: the return buses');Date.now=RealNow;ctx.readStages_=keep;clr();}
+leg('go');
+for(const x of ['busMove','busMoveFind'])assert(!post({action:x,token:ts,studentId:'9701',leg:'go',to:'2',q:'7'}).success,'a bus supervisor cannot use '+x);
+let m=post({action:'busMove',token:TA,studentId:'9701',leg:'go',to:'2',reason:'طلب الأهل',clientId:'mv1'});assert(m.success&&m.note.includes('من باص 1 إلى باص 2')&&String(R('9701')[cBus])==='2','moved: written in the sheet with from / to');
+assert(see('9701').bus==='2'&&see('9701').moved.includes('طلب الأهل'),'his card shows the move at once');
+assert(post({action:'busMove',token:TA,studentId:'9701',leg:'go',to:'1',clientId:'mv1'}).repeated&&String(R('9701')[cBus])==='2','a repeated request changes nothing');
+assert(post({action:'busMove',token:TA,studentId:'9701',leg:'go',to:'2'}).code==='SAME','the same bus is refused');assert(!post({action:'busMove',token:TA,studentId:'9701',leg:'go',to:'77'}).success,'an unknown bus is refused');
+m=post({action:'busMove',token:TA,studentId:'9703',leg:'back',to:'guardian'});assert(m.success&&R('9703')[n0]==='ولي الأمر'&&String(R('9703')[cBus])==='1','only the return is changed to «with his guardian»');
+const f=post({action:'busMoveFind',token:TA,q:''});assert(f.hasBack&&f.withGuardian.some(s=>s.id==='9703')&&f.withGuardian.some(s=>s.id==='9702')&&!JSON.stringify(f).includes('9999'),'the list of those with a guardian, without phones');
+assert(post({action:'checkStudentSheet',token:TA}).report.notes.some(n=>n.includes('باص الرجوع')),'the sheet check reports the return buses');
+const pl=post({action:'printList',token:TA}).students.find(s=>s.id==='9701');assert(pl.busGo==='2'&&pl.busBack==='2'&&pl.tid==='s1234','the print list carries both buses');
+book.Bus.rows.length=0;saved.forEach(r=>book.Bus.rows.push(r));leg('');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

@@ -133,7 +133,7 @@ function handleReceptionList_(data) {
 function requireAddStudent_(user) { return hasPerm_(user, 'addstudent') && !String(user.AssignedBus || '').trim(); }
 function handleStudentAddList_(data) {
   return withAuth_(data, requireAddStudent_, function() {
-    const added = readExtraStudents_().map(function(s) { return { id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus, shirt: s.shirt, trip: s.trip, note: s.note, addedAt: s.addedAt, addedBy: repUserName_(s.addedBy) }; }).sort(function(a, b) { return a.addedAt < b.addedAt ? 1 : -1; });
+    const added = readExtraStudents_().map(function(s) { return { id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus === GUARDIAN_CELL_ ? '' : s.bus, shirt: s.shirt, trip: s.trip, note: s.note, addedAt: s.addedAt, addedBy: repUserName_(s.addedBy) }; }).sort(function(a, b) { return a.addedAt < b.addedAt ? 1 : -1; });
     const all = readStudents_().students, uniq = function(k) { const m = {}; all.forEach(function(s) { if (s[k]) m[s[k]] = 1; }); return Object.keys(m).sort(repNum_); };
     return { success: true, added: added, teams: uniq('team'), buses: uniq('bus'), classes: uniq('cls') };
   });

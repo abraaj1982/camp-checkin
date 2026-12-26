@@ -69,6 +69,8 @@ const ACTIONS_ = {
   resetEventData: function(d) { return handleResetEventData_(d); },
   setResetPin: function(d) { return handleSetResetPin_(d); },
   tempExit: function(d) { return handleTempExit_(d); },
+  busMoveFind: function(d) { return handleBusMoveFind_(d); },
+  busMove: function(d) { return handleBusMove_(d); },
   busState: function(d) { return handleBusState_(d); },
   busStatus: function(d) { return handleBusStatus_(d); },
   bag: function(d) { return handleBag_(d); },
@@ -195,11 +197,13 @@ function withAuth_(data, checkFn, fn) {
 
 // ---------------- Students: read by COLUMN NAME ----------------
 const STUDENT_HEADERS_ = {
-  id: ['student id', 'studentid', 'id', 'رقم الطالب'],
+  id: ['student id', 'studentid', 'id', 'رقم الطالب', 'الرقم'],
   name: ['name', 'student name', 'الاسم', 'اسم الطالب'],
   team: ['team name', 'team', 'الفريق'],
   bus: ['bus number', 'bus', 'الباص', 'رقم الباص'],
-  contact: ['contact number', 'contact', 'phone', 'رقم التواصل'],
+  back: ['return bus', 'باص الرجوع', 'باص العودة'], // the bus he goes HOME with; no such column = the same bus both ways
+  tid: ['رقم التدريس', 'teaching id'],
+  contact: ['contact number', 'contact', 'phone', 'رقم التواصل', 'هاتف ولي الأمر'],
   cls: ['class', 'grade', 'الصف'],
   photo: ['photo url', 'photo', 'الصورة'],
   shirt: ['shirt size', 'shirt', 'size', 'مقاس القميص', 'المقاس'],
@@ -255,7 +259,29 @@ function dobText_(v) { const b = parseDob_(v); return b ? b.y + '-' + (b.m < 10 
 // fresh=true skips the cache (used inside the lock when a new student number is chosen).
 // «ولي الأمر» in the Bus column = he comes and leaves with his guardian: no bus on purpose (an EMPTY cell is still reported as a mistake).
 const WITH_GUARDIAN_RE_ = /ولي|أهل|اهل|guardian|parent/i;
+// Every screen reads s.bus = the bus that matters NOW: the arrival bus until the day of the departures, then the return bus.
+const GUARDIAN_CELL_ = 'ولي الأمر';
+function busLeg_() {
+  const set = String(getSetting_('BusLeg') || '').trim().toLowerCase(); // 'go' / 'back' in Settings forces it (for a rehearsal); empty = by the date
+  if (set === 'go' || set === 'back') return set;
+  const out = (readStages_() || []).filter(function(x) { return x.dir === 'out' && !x.tripOnly && x.startMs; }).map(function(x) { return x.startMs; });
+  if (!out.length) return 'go';
+  const first = Math.min.apply(null, out), day = Math.floor((first + MUSCAT_MS_) / 86400000) * 86400000 - MUSCAT_MS_; // from midnight (Muscat) of that day
+  return Date.now() >= day ? 'back' : 'go';
+}
 function readStudents_(fresh) {
+  const r = readStudentRows_(fresh), leg = busLeg_();
+  r.leg = leg;
+  r.students.forEach(function(s) {
+    s.busGo = s.bus; if (s.busBack === undefined) s.busBack = s.bus;
+    const cell = leg === 'back' ? s.busBack : s.busGo;
+    s.byGuardian = cell === GUARDIAN_CELL_; s.bus = s.byGuardian ? '' : cell;
+  });
+  return r;
+}
+function busCell_(v) { const t = String(v === undefined || v === null ? '' : v).trim(); return WITH_GUARDIAN_RE_.test(t) ? GUARDIAN_CELL_ : t; }
+// The sheet as it is (cached): bus / busBack hold a number, «ولي الأمر» or ''.
+function readStudentRows_(fresh) {
   const cache = CacheService.getScriptCache();
   if (!fresh) { const hit = cache.get('students_v2'); if (hit) { try { return JSON.parse(hit); } catch (e) { /* fall through */ } } }
   const startedAt = Date.now();
@@ -273,7 +299,9 @@ function readStudents_(fresh) {
       id: String(cell(data[i], 'id')).trim(),
       name: String(cell(data[i], 'name')).trim(),
       team: String(cell(data[i], 'team') || '').trim(),
-      bus: WITH_GUARDIAN_RE_.test(String(cell(data[i], 'bus') || '')) ? '' : String(cell(data[i], 'bus') || '').trim(),
+      bus: busCell_(cell(data[i], 'bus')),
+      busBack: cols.back === -1 ? undefined : (busCell_(cell(data[i], 'back')) || busCell_(cell(data[i], 'bus'))), // an empty cell = the same bus
+      tid: String(cell(data[i], 'tid') || '').trim(),
       cls: String(cell(data[i], 'cls') || '').trim(),
       photo: String(cell(data[i], 'photo') || '').trim(),
       shirt: String(cell(data[i], 'shirt') || '').trim(),
@@ -285,7 +313,6 @@ function readStudents_(fresh) {
       trip: isYes_(cell(data[i], 'trip')),
       _row: i + 1
     });
-    if (WITH_GUARDIAN_RE_.test(String(cell(data[i], 'bus') || ''))) students[students.length - 1].byGuardian = true;
   }
   readExtraStudents_().forEach(function(x) { if (!students.some(function(s) { return s.id === x.id; })) students.push(x); }); // students added by hand
   const result = { students: students, cols: cols };
@@ -349,7 +376,7 @@ function scanStates_() {
   stages.forEach(function(x) { byId[x.id] = x; });
   const started = stages.filter(function(x) { return x.startMs; });
   const orderAt = function(t) { let o = 0; started.forEach(function(x) { if (x.startMs <= t && x.order > o) o = x.order; }); return o; };
-  const hist = {}, wd = {}, clients = {}, ctr = {}, outs = {};
+  const hist = {}, wd = {}, clients = {}, ctr = {}, outs = {}, moved = {};
   for (let r = 1; r < data.length; r++) {
     const id = String(data[r][iS]).trim();
     if (!id) continue;
@@ -372,12 +399,13 @@ function scanStates_() {
     else if (act === 'counter_undo') delete ctr[id];
     else if (act === 'tempout') outs[id] = { at: when, by: String(data[r][iU]) };
     else if (act === 'tempback') delete outs[id];
+    else if (act === 'busmove') moved[id] = String(data[r][iN] || ''); // the last change of bus, shown on his card
   }
   const states = {};
   Object.keys(hist).forEach(function(id) { stateOf_(states, hist, wd, id); });
   Object.keys(wd).forEach(function(id) { stateOf_(states, hist, wd, id); });
   Object.keys(outs).forEach(function(id) { if (!states[id] || states[id].state !== 'boarded') delete outs[id]; }); // only someone on the bus can be "out for a moment"
-  return { states: states, clients: clients, hist: hist, wd: wd, counter: ctr, out: outs };
+  return { states: states, clients: clients, hist: hist, wd: wd, counter: ctr, out: outs, moved: moved };
 }
 // Keep each student's movements sorted by (stage order, arrival order); the last one is where he is now.
 function addMove_(hist, id, rec) {
@@ -425,7 +453,8 @@ function counterInUse_() {
 function overrideOk_(user, data) { const why = String(data.overrideReason || '').trim().slice(0, 80); return data.override === true && why && hasPerm_(user, 'override') ? why : ''; }
 
 function publicStudent_(s, st, withSup) {
-  const out = { id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus,
+  const out = { id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus, tid: s.tid || '', guardian: !!s.byGuardian,
+    back: s.bus !== s.busBack && !(s.byGuardian && s.busBack === GUARDIAN_CELL_) ? s.busBack : '', // the return bus, only when it is different from the one shown
     state: st ? st.state : 'none', at: st && st.at ? fmtTime_(st.at) : '', via: st && st.via ? st.via : '' };
   if (withSup) out.supervisor = busSupervisorName_(s.bus);
   return out;
@@ -447,7 +476,7 @@ function buildRoster_(user, data) {
     if (data.mode === 'counter' && hasPerm_(user, 'counter')) {
       const sc0 = scanStates_(), states0 = sc0.states;
       const pids0 = photoIds_();
-      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.out = outView_(sc0, s.id); o.hasPhoto = !!pids0[s.id]; return o; });
+      const list0 = students.map(function(s) { const o = publicStudent_(s, states0[s.id], false); o.photo = s.photo; o.counter = counterView_(sc0, s.id); o.moved = sc0.moved[s.id] || ''; o.out = outView_(sc0, s.id); o.hasPhoto = !!pids0[s.id]; return o; });
       return { success: true, desk: true, students: list0, total: list0.length, boarded: list0.filter(function(x) { return x.state === 'boarded'; }).length, buses: busList(), counterOn: counterInUse_(), photoEpoch: photoEpoch_() };
     }
     if (bus && !students.some(function(s) { return s.bus === bus; })) return { success: true, busMissing: true, bus: bus, students: [], total: 0, boarded: 0, counterOn: counterInUse_() }; // his bus is not in the student sheet: say so instead of an empty list
@@ -460,7 +489,7 @@ function buildRoster_(user, data) {
     const stages = readStages_(), nowMs = Date.now(), open = stages ? openStages_(stages, nowMs) : [];
     const pids = photoIds_();
     const list = students.filter(function(s) { return s.bus === bus; }).map(function(s) {
-      const o = publicStudent_(s, states[s.id], false); o.photo = s.photo; o.bagsExpected = s.bags; o.counter = counterView_(sc, s.id); o.out = outView_(sc, s.id); o.hasPhoto = !!pids[s.id];
+      const o = publicStudent_(s, states[s.id], false); o.photo = s.photo; o.bagsExpected = s.bags; o.counter = counterView_(sc, s.id); o.moved = sc.moved[s.id] || ''; o.out = outView_(sc, s.id); o.hasPhoto = !!pids[s.id];
       if (stages) { o.inStage = open.some(function(x) { return stageIncludes_(x, s); }); o.stageDone = open.some(function(x) { return !!stageRec_(sc, s.id, x); }); o.stagesOk = stagesOf_(stages, s); o.stagesDone = stages.filter(function(x) { return !!stageRec_(sc, s.id, x); }).map(function(x) { return x.id; }); }
       return o;
     });
@@ -486,8 +515,8 @@ function handleLookup_(data) {
     if (q.length < 1 || q.length > 60) return { success: true, results: [] };
     const students = readStudents_().students;
     const sc = scanStates_(), states = sc.states, stages = readStages_(), pids = photoIds_();
-    const res = students.filter(function(s) { return s.id.toLowerCase() === q || s.id.indexOf(q) === 0 || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); })
-      .slice(0, 8).map(function(s) { const o = publicStudent_(s, states[s.id], true); if (stages) o.stagesOk = stagesOf_(stages, s); o.counter = counterView_(sc, s.id); o.out = outView_(sc, s.id); o.hasPhoto = !!pids[s.id]; return o; });
+    const res = students.filter(function(s) { return s.id.toLowerCase() === q || s.id.indexOf(q) === 0 || String(s.tid || '').toLowerCase() === q || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); })
+      .slice(0, 8).map(function(s) { const o = publicStudent_(s, states[s.id], true); if (stages) o.stagesOk = stagesOf_(stages, s); o.counter = counterView_(sc, s.id); o.moved = sc.moved[s.id] || ''; o.out = outView_(sc, s.id); o.hasPhoto = !!pids[s.id]; return o; });
     return { success: true, results: res };
   });
 }
@@ -1554,14 +1583,61 @@ function handleHistory_(data) {
   });
 }
 
+// ---------------- Change a student's bus, or mark «with his guardian», for the arrival or the return (administrator only) ----------------
+// Written straight into the student sheet (it stays the only source); the Scans log keeps «from … to …», who, when and why.
+function handleBusMoveFind_(data) {
+  return withAuth_(data, isAdmin_, function() {
+    const q = String(data.q || '').trim().toLowerCase(), r = readStudents_(), t = {};
+    r.students.forEach(function(s) { [s.busGo, s.busBack].forEach(function(b) { if (b && b !== GUARDIAN_CELL_) t[b] = 1; }); });
+    const moved = scanStates_().moved, view = function(s) { return { id: s.id, name: s.name, cls: s.cls, team: s.team, tid: s.tid || '', go: s.busGo, back: s.busBack, manual: !!s.manual, moved: moved[s.id] || '' }; };
+    const count = {}; r.students.forEach(function(s) { const g = gradeOf_(s.cls), k = g !== null && g <= 6 ? '4-6' : '7-11'; [['go', s.busGo], ['back', s.busBack]].forEach(function(x) { const key = x[0] + '|' + k + '|' + x[1]; count[key] = (count[key] || 0) + 1; }); });
+    return { success: true, leg: r.leg, hasBack: r.cols.back !== -1, buses: Object.keys(t).sort(function(a, b) { return Number(a) - Number(b); }), count: count,
+      withGuardian: r.students.filter(function(s) { return s.busGo === GUARDIAN_CELL_ || s.busBack === GUARDIAN_CELL_; }).map(view),
+      results: q ? r.students.filter(function(s) { return s.id.toLowerCase().indexOf(q) === 0 || String(s.tid || '').toLowerCase() === q || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); }).slice(0, 12).map(view) : [] };
+  });
+}
+function handleBusMove_(data) {
+  return withAuth_(data, isAdmin_, function(user) {
+    const legs = data.leg === 'both' ? ['go', 'back'] : ['go', 'back'].indexOf(data.leg) !== -1 ? [data.leg] : [];
+    const to = data.to === 'guardian' ? GUARDIAN_CELL_ : String(data.to || '').trim(), why = String(data.reason || '').replace(/\s+/g, ' ').trim().slice(0, 80), clientId = String(data.clientId || '').slice(0, 60);
+    if (!legs.length) return { success: false, code: 'BAD_REQUEST', error: 'اختر الذهاب أو الرجوع' };
+    const lock = LockService.getScriptLock(); lock.waitLock(10000);
+    try {
+      const sc = scanStates_(); if (clientId && sc.clients[clientId]) return { success: true, repeated: true };
+      const r = readStudents_(true), s = r.students.filter(function(x) { return x.id === String(data.studentId || '').trim(); })[0];
+      if (!s) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+      if (to !== GUARDIAN_CELL_ && !r.students.some(function(x) { return x.busGo === to || x.busBack === to; })) return { success: false, code: 'BAD_REQUEST', error: 'باص غير موجود' };
+      if (s.manual && legs.length === 1) return { success: false, code: 'BAD_REQUEST', error: 'الطالب المضاف يدويًا له باص واحد للذهاب والرجوع: اختر الاثنين' };
+      if (!s.manual && legs.indexOf('back') !== -1 && r.cols.back === -1) return { success: false, code: 'NO_COLUMN', error: 'أضف عمود Return Bus في شيت الطلاب أولًا' };
+      const say = function(b) { return b === GUARDIAN_CELL_ ? 'مع ولي الأمر' : b ? 'باص ' + b : 'بلا باص'; };
+      const change = legs.filter(function(k) { return (k === 'go' ? s.busGo : s.busBack) !== to; });
+      if (!change.length) return { success: false, code: 'SAME', error: 'هو أصلًا ' + say(to) };
+      if (s.manual) {
+        const sh = extraSheet_(), v = sh.getDataRange().getValues(), h = v[0];
+        for (let i = 1; i < v.length; i++) if (String(v[i][h.indexOf('Id')]).trim() === s.id) sh.getRange(i + 1, h.indexOf('Bus') + 1).setValue(cellSafe_(to));
+      } else {
+        const sh = SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(SHEET_NAME);
+        // the row is checked again right before writing: somebody may have sorted the sheet meanwhile
+        if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== s.id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب الشيت. حاول مرة أخرى' };
+        change.forEach(function(k) { sh.getRange(s._row, (k === 'go' ? r.cols.bus : r.cols.back) + 1).setValue(cellSafe_(/^\d+$/.test(to) ? Number(to) : to)); });
+      }
+      clearStudentsCache_();
+      const note = change.map(function(k) { return (k === 'go' ? 'الذهاب' : 'الرجوع') + ': نُقل من ' + say(k === 'go' ? s.busGo : s.busBack) + ' إلى ' + say(to); }).join(' · ') + (why ? ' (' + why + ')' : '');
+      appendSafe_(scansSheet_(), [new Date(), s.id, 'busmove', to === GUARDIAN_CELL_ ? '' : to, user.Username, 'admin', clientId, note]);
+      writeAudit_(user.Username, 'BUS_MOVE', s.id, note);
+      return { success: true, note: note };
+    } finally { lock.releaseLock(); }
+  });
+}
+
 // ---------------- Print data (wristbands + paper lists): no phone numbers ----------------
 function handlePrintList_(data) {
   return withAuth_(data, requireAnyPerm_(['manage', 'print']), function(user) {
     const students = readStudents_().students.map(function(s) {
-      return { id: s.id, name: s.name, team: s.team, bus: s.bus, cls: s.cls };
+      return { id: s.id, name: s.name, team: s.team, bus: s.bus, cls: s.cls, tid: s.tid || '', guardian: !!s.byGuardian, busGo: s.busGo, busBack: s.busBack };
     });
     writeAudit_(user.Username, 'PRINT_LIST', '', 'count=' + students.length);
-    return { success: true, students: students };
+    return { success: true, students: students, leg: busLeg_() };
   });
 }
 
@@ -1592,7 +1668,8 @@ function checkStudentSheet_() {
   if (sameName.length) report.notes.push('أسماء متشابهة (غالبًا طالبان مختلفان، تأكد من التسجيل): ' + sameName.slice(0, 15).join('، ') + (sameName.length > 15 ? ' …' : ''));
   if (noBus.length) { report.ok = false; report.problems.push('طلاب بلا باص: ' + noBus.join(', ')); }
   const byG = result.students.filter(function(st) { return st.byGuardian; }).length;
-  if (byG) report.notes.push('يأتون ويغادرون مع ولي الأمر (بلا باص): ' + byG);
+  if (byG) report.notes.push((result.leg === 'back' ? 'يرجعون' : 'يأتون') + ' مع ولي الأمر (بلا باص): ' + byG);
+  if (result.cols.back !== -1) report.notes.push('باص الرجوع يختلف عن الذهاب: ' + result.students.filter(function(st) { return st.busBack !== st.busGo; }).length + ' (منهم مع ولي الأمر: ' + result.students.filter(function(st) { return st.busBack === GUARDIAN_CELL_; }).length + ') · المعروض الآن: ' + (result.leg === 'back' ? 'الرجوع' : 'الذهاب'));
   if (result.cols.cls === -1) report.notes.push('عمود Class غير موجود (اختياري)');
   if (result.cols.photo === -1) report.notes.push('عمود Photo URL غير موجود (لازم للتعرف على الوجه)');
   if (result.cols.team === -1) report.notes.push('عمود Team name غير موجود (لازم للأساور)');
@@ -1918,7 +1995,7 @@ function handleReadiness_(data) {
 // For the administration (permission «activity»). NO student names, NO medical or custody details: only the person, the kind
 // of operation and the time. «Last seen» comes from LastActivityAt, which is stamped at most every 5 minutes, so «online»
 // means «seen in the last 10 minutes».
-const ACT_LABELS_ = { board: 'سجّل صعود طالب', exit: 'سجّل خروج طالب', undo: 'تراجع عن تسجيل', counter: 'نقطة الاستلام', counter_undo: 'تراجع في الاستلام', temp_exit: 'خروج مؤقت من الباص', temp_return: 'عودة من خروج مؤقت' };
+const ACT_LABELS_ = { board: 'سجّل صعود طالب', exit: 'سجّل خروج طالب', undo: 'تراجع عن تسجيل', counter: 'نقطة الاستلام', counter_undo: 'تراجع في الاستلام', temp_exit: 'خروج مؤقت من الباص', temp_return: 'عودة من خروج مؤقت', busmove: 'غيّر باص طالب' };
 const ACT_AUDIT_LABELS_ = { LOGIN_SUCCESS: 'سجّل الدخول', LOGIN_PASSKEY: 'دخل بالوجه', CALL_SENT: 'أرسل نداءً', PUSH_ON: 'فعّل التنبيهات', PASSKEY_ADDED: 'فعّل الدخول بالوجه', ROUND_SAVED: 'سجّل جولة تحقق', CREATE_USER: 'أنشأ حسابًا', USER_PROFILE_UPDATED: 'عدّل حسابًا' };
 function handleStaffActivity_(data) {
   return withAuth_(data, requirePerm_('activity'), function() {

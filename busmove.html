@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نقل باص — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="ui.js" defer></script>
+<style>
+.stu2{display:flex;gap:12px;align-items:center}.stu2 .av{width:54px;height:54px;border-radius:16px;background:var(--soft);display:grid;place-items:center;font-size:26px;flex:none}
+.banner.go{background:var(--okbg);color:var(--ok)}
+.fgrid{display:grid;grid-template-columns:1fr;gap:10px}@media(min-width:520px){.fgrid.two{grid-template-columns:1fr 1fr}}
+.arow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.arow:last-child{border:0}
+.arow .g{font-size:13px;color:var(--muted)}
+.btn.go{background:#1F7A45;min-height:58px;font-size:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" href="hub.html" id="homeBtn"></a><button class="tool" id="langBtn"></button><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/sparkle-dark.png" alt=""></div><div><h1 id="hT"></h1><p id="hS"></p></div></section>
+  <main id="app"></main>
+</div>
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = [];
+try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
+if (!token) location.href = 'login.html'; else if (!can('*') && sessionStorage.getItem('mukhayyam_role') !== 'admin') location.href = 'hub.html';
+const pref = { get(k, d) { try { return localStorage.getItem('mk_pref_' + k) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('mk_pref_' + k, v); } catch (e) {} } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+const T = {
+ ar: { dir: 'rtl', title: 'نقل باص / مع ولي الأمر', sub: 'للأدمن فقط · يُحفظ في شيت الطلاب مباشرة', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
+  find: 'ابحث بالاسم أو رقم الطالب أو رقم التدريس', none: 'لا نتائج', cls: 'الصف', bus: n => 'باص ' + n, g: 'مع ولي الأمر', noBus: 'بلا باص', go: 'الذهاب', back: 'الرجوع', both: 'الذهاب والرجوع', leg: 'التغيير في', to: 'إلى', why: 'السبب (اختياري)',
+  save: 'احفظ التغيير', cancel: 'إلغاء', done: 'تم الحفظ', list: 'يأتون أو يرجعون مع ولي الأمر', empty: 'لا أحد', counts: 'عدد الطلاب في كل باص', noBack: 'لا يوجد عمود Return Bus في الشيت: باص واحد للذهاب والرجوع.',
+  error: 'تعذّر الاتصال. لم يُحفظ شيء مؤكد، تحقق ثم أعد المحاولة.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.', tid: 'رقم التدريس' },
+ en: { dir: 'ltr', title: 'Change bus / with guardian', sub: 'Administrator only · saved in the student sheet', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
+  find: 'Search by name, student number or teaching number', none: 'No results', cls: 'Class', bus: n => 'Bus ' + n, g: 'With guardian', noBus: 'No bus', go: 'Arrival', back: 'Return', both: 'Both ways', leg: 'Change the', to: 'To', why: 'Reason (optional)',
+  save: 'Save the change', cancel: 'Cancel', done: 'Saved', list: 'Coming or leaving with a guardian', empty: 'Nobody', counts: 'Students on each bus', noBack: 'No Return Bus column in the sheet: one bus both ways.',
+  error: 'Connection problem. Check, then try again.', sessionEnd: 'Session expired. Please log in again.', tid: 'Teaching no.' }
+};
+const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), q: '', d: null, cur: null, leg: '', to: '', why: '', msg: null, busy: false, opId: '' };
+const L = () => T[st.lang];
+async function api(action, extra) {
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) })).json();
+  if (r && r.code && AUTH_ERR.test(r.code)) { st.msg = { cls: 'bad', t: L().sessionEnd }; render(); setTimeout(() => { sessionStorage.clear(); location.href = 'login.html'; }, 1500); throw new Error('auth'); }
+  return r;
+}
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+const isG = b => b && !/^\d+$/.test(b), say = b => (isG(b) ? L().g : b ? L().bus(b) : L().noBus);
+async function load() {
+  const q = st.q.trim();
+  try { const r = await api('busMoveFind', { q: q }); if (q !== st.q.trim()) return; if (r.success) st.d = r; else st.msg = { cls: 'bad', t: r.error || L().error }; } catch (e) { if (e.message !== 'auth') st.msg = { cls: 'bad', t: L().error }; }
+  render();
+}
+function pickStu(id) { const all = st.d.results.concat(st.d.withGuardian); st.cur = all.find(x => x.id === id) || null; st.leg = st.cur && (st.cur.manual || !st.d.hasBack) ? 'both' : ''; st.to = ''; st.why = ''; st.msg = null; st.opId = uid(); render(); window.scrollTo({ top: 0 }); }
+async function save() {
+  if (st.busy || !st.cur || !st.leg || !st.to) return; st.busy = true; st.msg = null; render();
+  try {
+    const r = await api('busMove', { studentId: st.cur.id, leg: !st.d.hasBack && !st.cur.manual ? 'go' : st.leg, to: st.to, reason: st.why, clientId: st.opId });
+    if (r.success) { st.msg = { cls: 'ok', t: '✓ ' + L().done + ': ' + st.cur.name + (r.note ? ' · ' + r.note : '') }; st.cur = null; st.busy = false; await load(); return; }
+    st.msg = { cls: 'bad', t: r.error || L().error };
+  } catch (e) { if (e.message !== 'auth') st.msg = { cls: 'bad', t: L().error }; }
+  st.busy = false; render();
+}
+const chip = (k, v, t) => `<button class="chip ${st[k] === v ? 'on' : ''}" data-set="${k}" data-v="${esc(v)}">${esc(t)}</button>`;
+const row = s => `<button class="res" data-stu="${esc(s.id)}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="muted" style="font-size:13px">${esc(L().cls + ' ' + s.cls)} · ${esc(L().go + ': ' + say(s.go))} · ${esc(L().back + ': ' + say(s.back))}</span></span></button>`;
+function view() {
+  const l = L(), d = st.d, c = st.cur, msg = st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '';
+  if (!d) return msg || '<div class="card muted">…</div>';
+  if (c) return `${msg}<section class="card" style="border-color:var(--brand)"><div class="big2">${esc(c.name)}</div><div class="muted">${esc(c.id)}${c.tid ? ' · ' + l.tid + ' <bdi>' + esc(c.tid) + '</bdi>' : ''} · ${l.cls} ${esc(c.cls)} · ${esc(c.team)}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="pill">${l.go}: ${esc(say(c.go))}</span><span class="pill">${l.back}: ${esc(say(c.back))}</span></div>${c.moved ? `<div class="banner warn">🔁 ${esc(c.moved)}</div>` : ''}
+    ${d.hasBack ? `<div class="lbl">${l.leg}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${(c.manual ? ['both'] : ['go', 'back', 'both']).map(k => chip('leg', k, l[k])).join('')}</div>` : `<div class="banner warn">${l.noBack}</div>`}
+    <div class="lbl" style="margin-top:12px">${l.to}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${d.buses.map(b => chip('to', b, l.bus(b))).join('')}${chip('to', 'guardian', '🚗 ' + l.g)}</div>
+    <label class="lbl" for="why" style="margin-top:12px">${l.why}</label><input id="why" type="text" maxlength="80" value="${esc(st.why)}" autocomplete="off">
+    <button class="btn full" style="margin-top:14px" data-save="1" ${st.leg && st.to && !st.busy ? '' : 'disabled'}>${st.busy ? '…' : l.save}</button><button class="btn alt full" style="margin-top:8px" data-cancel="1">${l.cancel}</button></section>`;
+  const cnt = (leg, g) => d.buses.map(b => [b, d.count[leg + '|' + g + '|' + b] || 0]).filter(x => x[1]).map(x => `<span class="pill">${esc(l.bus(x[0]))} <b>(${x[1]})</b></span>`).join(' ');
+  return `${msg}<section class="card"><label class="lbl" for="q">${l.find}</label><input id="q" type="text" value="${esc(st.q)}" autocomplete="off">${st.q.trim() ? (d.results.map(row).join('') || `<div class="muted" style="margin-top:8px">${l.none}</div>`) : ''}</section>
+  <section class="card"><h2 class="h2">${l.list} (${d.withGuardian.length})</h2>${d.withGuardian.map(row).join('') || `<div class="muted">${l.empty}</div>`}</section>
+  <section class="card"><h2 class="h2">${l.counts}</h2>${[['go', '7-11'], ['go', '4-6'], ['back', '4-6'], ['back', '7-11']].map(x => `<div style="margin-top:10px"><div class="lbl">${l[x[0]]} · <bdi>${x[1]}</bdi></div><div style="display:flex;gap:6px;flex-wrap:wrap">${cnt(x[0], x[1])}</div></div>`).join('')}</section>`;
+}
+function render() {
+  const l = L(); document.documentElement.lang = st.lang; document.documentElement.dir = l.dir; document.documentElement.dataset.theme = st.theme; document.title = l.title + ' — MUKHAYYAM';
+  $('hT').textContent = l.title; $('hS').textContent = l.sub; $('homeBtn').textContent = l.home; $('langBtn').textContent = l.lang; $('themeBtn').textContent = st.theme === 'light' ? l.dark : l.light;
+  const ae = document.activeElement, keep = ae && ae.id ? { id: ae.id, pos: ae.selectionStart } : null;
+  $('app').innerHTML = view();
+  if (keep && $(keep.id) && $(keep.id).tagName === 'INPUT') { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
+}
+let tm = null;
+document.addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; else if (e.target.id === 'q') { st.q = e.target.value; clearTimeout(tm); tm = setTimeout(load, 350); } });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return;
+  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
+$('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
+$('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
+render(); load();
+</script>
+</body></html>
