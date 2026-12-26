@@ -1020,7 +1020,7 @@ function modeSwitch() {
 function resState(s) {
   const ar = L().dir === 'rtl', pill = (cls, t) => `<span class="pill ${cls}">${t}</span>`;
   if (s.via === 'guardian') return pill('', ar ? '🚗 مع ولي الأمر' : '🚗 With guardian');
-  if (s.state === 'boarded') return s.out ? pill('bad', (ar ? 'نزل من الباص' : 'Off the bus') + (['toilet', 'guardian', 'other'].indexOf(s.outWhy) === -1 ? '' : ': ' + excText(s.outWhy))) : pill('ok', ar ? '✓ ركب الباص' : '✓ On the bus');
+  if (s.state === 'boarded') return s.out ? pill('bad', (ar ? 'نزل من الباص' : 'Off the bus') + (!s.outWhy || s.outWhy === 'temp' ? '' : ': ' + excText(s.outWhy))) : pill('ok', ar ? '✓ ركب الباص' : '✓ On the bus');
   if (s.counter) return pill('warn', ar ? 'تجاوز النقطة 1 · لم يركب' : 'Passed point 1, not on bus');
   return '';
 }
@@ -1035,7 +1035,7 @@ function busLine(c) {
 const TOILET_MIN = 10; // a washroom break longer than this turns red
 const lateMin = () => Number(store.get('lateMin', 30)) || 30; // after reception there are bags to hand in: the supervisor picks what counts as late
 function setLateMin(v) { store.set('lateMin', Number(v)); render(); }
-const isLate = s => { const e = s.counter.excused; return e ? e.reason === 'toilet' && waitMins(s) >= TOILET_MIN : waitMins(s) >= lateMin(); };
+const isLate = s => { const e = s.counter.excused; return e ? e.reason !== 'guardian' && waitMins(s) >= TOILET_MIN : waitMins(s) >= lateMin(); };
 const outMins = s => s.outTs ? Math.max(0, Math.floor((Date.now() - s.outTs) / 60000)) : 0;
 const outBtns = id => ['toilet', 'guardian', 'other'].map(r => `<button class="btn alt full" style="margin-top:8px;min-height:46px" data-outgo="${r}|${esc(id)}">${L().dir === 'rtl' ? '⬇️ نزل: ' : '⬇️ Off: '}${excText(r)}</button>`).join('');
 // Who got off the bus: photo, why, for how long, and one tap when back. «The bus is leaving» waits for all of them.
@@ -1044,19 +1044,21 @@ function outGrid() {
   const w = outsOf().slice().sort((a, b) => outMins(b) - outMins(a)); if (!w.length) return '';
   const ar = L().dir === 'rtl';
   return `<section class="card" style="border:3px solid ${WAIT_TONE.ex[0]}"><div style="font-weight:800;color:${WAIT_TONE.ex[0]}">${ar ? '⬇️ نزلوا من الباص الآن' : '⬇️ Off the bus now'} (${w.length})</div>${w.map(s => { const red = s.outWhy !== 'guardian' && outMins(s) >= TOILET_MIN, tone = red ? WAIT_TONE.late : WAIT_TONE.ex, u = photoOf(s.id);
-    return `<div style="display:flex;gap:10px;align-items:center;margin-top:8px;padding:8px;border-radius:12px;border:3px solid ${tone[0]};background:${tone[1]};color:#1c130f">${u ? `<img src="${esc(u)}" alt="" style="width:52px;height:65px;object-fit:cover;border-radius:9px;flex:none">` : ''}<div style="flex:1;min-width:0"><div style="font-weight:800">${esc(s.name)}</div><div style="font-size:13px;font-weight:700;color:${tone[0]}">${red ? (ar ? 'تأخر · ' : 'Late · ') : ''}${['toilet', 'guardian', 'other'].indexOf(s.outWhy) === -1 ? '' : excText(s.outWhy) + ' · '}${ar ? 'منذ ' + outMins(s) + ' د' : outMins(s) + ' min'}</div></div><button class="btn" style="width:auto;min-height:46px;padding:0 18px" data-outback="${esc(s.id)}">${ar ? 'رجع ✓' : 'Back ✓'}</button></div>`; }).join('')}</section>`;
+    return `<div style="display:flex;gap:10px;align-items:center;margin-top:8px;padding:8px;border-radius:12px;border:3px solid ${tone[0]};background:${tone[1]};color:#1c130f">${u ? `<img src="${esc(u)}" alt="" style="width:52px;height:65px;object-fit:cover;border-radius:9px;flex:none">` : ''}<div style="flex:1;min-width:0"><div style="font-weight:800">${esc(s.name)}</div><div style="font-size:13px;font-weight:700;color:${tone[0]}">${red ? (ar ? 'تأخر · ' : 'Late · ') : ''}${!s.outWhy || s.outWhy === 'temp' ? '' : excText(s.outWhy) + ' · '}${ar ? 'منذ ' + outMins(s) + ' د' : outMins(s) + ' min'}</div></div><button class="btn" style="width:auto;min-height:46px;padding:0 18px" data-outback="${esc(s.id)}">${ar ? 'رجع ✓' : 'Back ✓'}</button></div>`; }).join('')}</section>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-outask],[data-outgo],[data-outback]'); if (!b) return;
   if (b.dataset.outask) { st.outFor = b.dataset.outask; render(); }
   else if (b.dataset.outback) tempBack(b.dataset.outback);
-  else { const [r, id] = b.dataset.outgo.split('|'); if (fHit) faceTemp(id, r); else tempOut(id, r); }
+  else { const [r, id] = b.dataset.outgo.split('|'); const why = askReason(r); if (why === null) return; if (fHit) faceTemp(id, why); else tempOut(id, why); }
 });
 setInterval(() => { const a = document.activeElement; if (st.roster && !st.cur && !st.tripAsking && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) render(); }, 60000); // keeps the minutes on screen true
 const WAIT_TONE = { late: ['#C0272D', '#FBE3E4'], way: ['#B86E00', '#FDF0DA'], ex: ['#1F63B5', '#E0EDFB'] }; // strong band + light fill: readable in sunlight
 function notOnBus() { return st.roster ? st.roster.students.filter(s => s.counter && ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1) : []; }
 function waitMins(s) { const c = s.counter, t = c.excused ? c.excused.ts : c.ts; return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
-function excText(r) { const ar = L().dir === 'rtl'; return r === 'toilet' ? (ar ? '🚻 دورة المياه' : '🚻 Washroom') : r === 'guardian' ? (ar ? '👨 مع ولي الأمر' : '👨 With guardian') : (ar ? 'سبب آخر' : 'Other'); }
+function excText(r) { const ar = L().dir === 'rtl'; return r === 'toilet' ? (ar ? '🚻 دورة المياه' : '🚻 Washroom') : r === 'guardian' ? (ar ? '👨 مع ولي الأمر' : '👨 With guardian') : r === 'other' || !r || r === 'temp' ? (ar ? '✍️ سبب آخر' : '✍️ Other') : '✍️ ' + String(r).replace(/[<>&"'`]/g, ''); }
+// «Other»: the supervisor types a few words. Cancel = nothing is recorded; empty = just «other».
+function askReason(r) { if (r !== 'other') return r; const t = prompt(L().dir === 'rtl' ? 'اكتب السبب' : 'Write the reason', ''); return t === null ? null : String(t).replace(/[<>&"'`]/g, '').trim().slice(0, 40) || 'other'; }
 function excuse(id, op, reason) {
   const s = rosterFind(id); st.excFor = ''; if (!s || !s.counter) return;
   s.counter.excused = op === 'go' ? { reason: reason, ts: Date.now() } : null; store.set('roster', st.roster);
@@ -1065,7 +1067,7 @@ function excuse(id, op, reason) {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-excask],[data-excgo],[data-excback]'); if (!b) return;
   if (b.dataset.excask) { st.excFor = b.dataset.excask; render(); }
-  else if (b.dataset.excgo) { const [r, id] = b.dataset.excgo.split('|'); excuse(id, 'go', r); }
+  else if (b.dataset.excgo) { const [r, id] = b.dataset.excgo.split('|'); const why = askReason(r); if (why !== null) excuse(id, 'go', why); }
   else excuse(b.dataset.excback, 'back');
 });
 function resList() {

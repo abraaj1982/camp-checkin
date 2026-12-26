@@ -1155,11 +1155,14 @@ function handleCounter_(data) {
   });
 }
 
+// Why a student stepped away: 'toilet', 'guardian', 'other' or a few words typed by the supervisor (no markup characters).
+function cleanReason_(v) { return String(v || '').replace(/[<>&"'`]/g, '').trim().slice(0, 40); }
+
 // Between reception and boarding: the student asked to step away (washroom, his guardian). Recorded so nobody has to guess where he is.
 function handleExcuse_(data) {
   return withAuth_(data, requireAnyPerm_(['checkin', 'counter']), function(user) {
-    const op = String(data.op), reason = String(data.reason || '');
-    if (['go', 'back'].indexOf(op) === -1 || (op === 'go' && ['toilet', 'guardian', 'other'].indexOf(reason) === -1)) return { success: false, code: 'BAD_REQUEST', error: 'Invalid request' };
+    const op = String(data.op), reason = cleanReason_(data.reason);
+    if (['go', 'back'].indexOf(op) === -1 || (op === 'go' && !reason)) return { success: false, code: 'BAD_REQUEST', error: 'Invalid request' };
     const student = findStudent_(data.studentId);
     if (!student) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
     const clientId = String(data.clientId || '').slice(0, 60), lock = LockService.getScriptLock();
@@ -1195,7 +1198,7 @@ function handleTempExit_(data) {
         if (sc.out[student.id]) return { success: true, already: true, out: outView_(sc, student.id) };
       } else if (!sc.out[student.id]) return { success: true, already: true, out: '' };
       const now = new Date();
-      appendSafe_(sheet, [now, student.id, op === 'out' ? 'tempout' : 'tempback', student.bus, user.Username, op === 'out' && ['toilet', 'guardian', 'other'].indexOf(String(data.reason)) !== -1 ? String(data.reason) : 'temp', clientId, '']);
+      appendSafe_(sheet, [now, student.id, op === 'out' ? 'tempout' : 'tempback', student.bus, user.Username, op === 'out' && cleanReason_(data.reason) || 'temp', clientId, '']);
       return { success: true, out: op === 'out' ? fmtTime_(now) : '' };
     } finally {
       lock.releaseLock();
