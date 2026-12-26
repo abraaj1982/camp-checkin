@@ -1564,4 +1564,13 @@ post({action:'counter',token:tk,op:'arrive',studentId:'9801',phone:'yes',passpor
 assert(post({action:'scan',token:tk,op:'board',studentId:'9801'}).success,'boards');
 assert(post({action:'tempExit',token:tk,op:'out',studentId:'9801',reason:'toilet'}).success&&view().outWhy==='toilet'&&view().outTs>0,'off the bus: the reason and since when');
 }
+{ // the admin marks a bus arrived when the automatic arrival did not show
+for(const k of Object.keys(cache))delete cache[k];
+const A=post({action:'login',username:'Admin',password:'pw-12345'}).token;
+const tk=post({action:'login',username:'exdesk',password:'ex-12345'}).token;
+assert(post({action:'markArrived',token:tk,bus:'1'}).success===false,'arrived by hand: admin only');
+assert(post({action:'markArrived',token:A,bus:'99'}).success===false,'arrived by hand: unknown bus refused');
+assert(post({action:'markArrived',token:A,bus:'1'}).success,'arrived by hand');
+assert(post({action:'busStatus',token:tk}).trip.status==='arrived','the supervisor sees the arrival');
+}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

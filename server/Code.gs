@@ -74,6 +74,7 @@ const ACTIONS_ = {
   busMove: function(d) { return handleBusMove_(d); },
   busState: function(d) { return handleBusState_(d); },
   busStatus: function(d) { return handleBusStatus_(d); },
+  markArrived: function(d) { return handleMarkArrived_(d); },
   bag: function(d) { return handleBag_(d); },
   busLive: function(d) { return handleBusLive_(d); },
   trackPing: function(d) { return handleTrackPing_(d); },
@@ -846,6 +847,25 @@ function distMeters_(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
+// The admin's fallback when the automatic arrival did not show (no location on the supervisor's phone).
+function handleMarkArrived_(data) {
+  return withAuth_(data, function(u) { return u.Role === 'admin'; }, function(user) {
+    const bus = String(data.bus || '').trim();
+    if (!bus || !readStudents_().students.some(function(s) { return s.bus === bus; })) return { success: false, code: 'BAD_REQUEST', error: 'Invalid bus' };
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const sheet = busLiveSheet_(), vals = sheet.getDataRange().getValues(), h = vals[0];
+      let row = -1;
+      for (let r = 1; r < vals.length; r++) if (String(vals[r][h.indexOf('Bus')]) === bus) { row = r + 1; break; }
+      if (row === -1) appendSafe_(sheet, h.map(function(n) { return n === 'Bus' ? bus : n === 'Status' ? 'arrived' : n === 'UpdatedAt' ? new Date() : ''; }));
+      else sheet.getRange(row, h.indexOf('Status') + 1).setValue('arrived');
+      writeAudit_(user.Username, 'BUS_ARRIVED_MANUAL', bus, '');
+      return { success: true };
+    } finally { lock.releaseLock(); }
+  });
+}
+
 function handleBusStatus_(data) {
   return withAuth_(data, requirePerm_('checkin'), function(user) {
     const bus = workBus_(user, data);
@@ -1085,6 +1105,7 @@ function handleLeaderAll_(data) {
       out.extra = ex;
     }
     out.canSetCamp = hasPerm_(user, 'manage');
+    out.canMarkArrived = user.Role === 'admin';
     if (hasPerm_(user, 'dashboard')) out.health = serverHealth_();
     return out;
   });

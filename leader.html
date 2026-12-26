@@ -129,8 +129,8 @@ async function poll() {
     if (r && r.code && AUTH_ERR.test(r.code)) { if (window.mkWipeLocal) mkWipeLocal(); sessionStorage.clear(); location.href = 'login.html'; return; }
     if (r && r.success) {
       if (r.summary) st.sum = r.summary; if (r.buses) st.live = r.buses; if (r.cases) st.cases = r.cases;
-      st.extra = r.extra || null; st.camp = r.camp || null; st.canSetCamp = !!r.canSetCamp; st.health = r.health || null;
-      st.err = ''; st.stale = false;
+      st.extra = r.extra || null; st.camp = r.camp || null; st.canSetCamp = !!r.canSetCamp; st.canMarkArrived = !!r.canMarkArrived; st.health = r.health || null;
+      st.err = ''; st.stale = false; arrivalBell();
       try { localStorage.setItem(CK, JSON.stringify({ sum: st.sum, live: st.live, cases: st.cases, extra: st.extra, camp: st.camp, at: Date.now() })); } catch (e) {}
       ding();
     } else st.err = L_().err + (r && (r.code || r.error) ? ' (' + String(r.code || r.error).slice(0, 40) + ')' : '');
@@ -279,6 +279,27 @@ function ding() {
   seenBad = bad;
 }
 
+/* ---------- arrival: a bell and a line at the top, once for each bus (the sound needs one tap on the page first) ---------- */
+let arrCtx = null, arrSeen = null;
+document.addEventListener('click', () => { try { arrCtx = arrCtx || new (window.AudioContext || window.webkitAudioContext)(); if (arrCtx.state === 'suspended') arrCtx.resume(); } catch (e) {} });
+function arrivalBell() {
+  const now = st.live.filter(b => b.status === 'arrived').map(b => String(b.bus));
+  if (arrSeen && arrCtx && now.some(b => arrSeen.indexOf(b) === -1)) {
+    try { [0, .3].forEach(t => [1175, 2350].forEach((f, i) => { const o = arrCtx.createOscillator(), g = arrCtx.createGain(), t0 = arrCtx.currentTime + t; o.frequency.value = f; g.gain.setValueAtTime(i ? .08 : .3, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .5); o.connect(g); g.connect(arrCtx.destination); o.start(t0); o.stop(t0 + .5); })); navigator.vibrate && navigator.vibrate(120); } catch (e) {}
+  }
+  arrSeen = now;
+}
+function arrivedBanner() {
+  const a = st.live.filter(b => b.status === 'arrived').map(b => String(b.bus)).sort((x, y) => Number(x) - Number(y));
+  return a.length ? `<div class="banner ok" role="status" style="font-weight:800;font-size:16px;margin-top:0">✅ ${st.lang === 'en' ? 'Arrived at camp: bus ' : 'وصل المخيم: باص '}${a.map(esc).join(st.lang === 'en' ? ', ' : '، ')}</div>` : '';
+}
+async function markArrived(bus) {
+  if (!confirm(st.lang === 'en' ? 'Record that bus ' + bus + ' has arrived at the camp?' : 'تسجيل أن باص ' + bus + ' وصل إلى المخيم؟')) return;
+  try { const r = await api('markArrived', { bus: bus }); st.msg = r && r.success ? '' : (st.lang === 'en' ? 'Not recorded' : 'لم يُسجَّل، حاول مرة أخرى'); } catch (e) { st.msg = st.lang === 'en' ? 'Not recorded' : 'لم يُسجَّل، حاول مرة أخرى'; }
+  await poll(); render();
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-arr]'); if (b) markArrived(b.dataset.arr); });
+
 /* ---------- map (kept alive across refreshes: no flicker, zoom is preserved) ---------- */
 let map = null, markers = {}, campMarker = null, campCircle = null;
 function drawMap() {
@@ -370,7 +391,7 @@ function render() {
       <div class="meta"><span><b style="color:var(--ink)">${b.boarded}</b> ${l.of} ${b.total}${b.guardian ? ` · 🚗${b.guardian}` : ''}</span>${b.out ? `<span style="color:var(--bad);font-weight:700">${st.lang === 'en' ? b.out + ' out for a moment' : 'خارج مؤقتًا ' + b.out}</span>` : ''}${b.counter ? `<span>${st.lang === 'en' ? 'received ' + b.counter : 'استُلم ' + b.counter}</span>` : ''}${sp ? `<span>${esc(sp.name)}</span>` : (b.supervisor ? `<span>${esc(b.supervisor)}</span>` : '')}${seen}${b.speed && b.status !== 'arrived' ? `<span>${l.speed(Math.round(b.speed * 3.6))}</span>` : ''}</div>
       ${etaText(b) ? `<div style="margin-top:6px">${etaText(b)}</div>` : ''}
       ${(ex.rounds || {})[b.bus] ? (rd => `<div style="margin-top:6px"><span class="pill ${rd.absent ? 'bad' : 'ok'}">${rd.absent ? x.roundBad(new Date(rd.at).toTimeString().slice(0, 5), rd.checked, rd.total, rd.absent) : x.roundOk(new Date(rd.at).toTimeString().slice(0, 5), rd.checked, rd.total)}</span></div>`)(ex.rounds[b.bus]) : ''}
-      <div class="acts">${sp && sp.phone ? `<a class="mini call" href="tel:${esc(sp.phone)}">${l.call}</a>` : ''}${needsTracking(b) ? (st.pinged[b.bus] && Date.now() - st.pinged[b.bus] < 60000 ? `<span class="pill ok">${l.pinged}</span>` : `<button class="mini" data-ping="${esc(b.bus)}">${l.ping}</button>`) + (sp && waNum(sp.phone) ? `<a class="mini" target="_blank" rel="noopener" href="https://wa.me/${waNum(sp.phone)}?text=${encodeURIComponent(l.waMsg(b.bus, new URL('supervisor.html', location.href).href))}">${l.wa}</a>` : '') : ''}${ex.missingByBus ? (b.missing > 0 ? `<button class="mini" data-open="${esc(b.bus)}">${l.missingBtn(b.missing)}</button>` : (b.total ? `<span class="pill ok">${l.allIn}</span>` : '')) : ''}</div>
+      <div class="acts">${st.canMarkArrived && b.status !== 'arrived' ? `<button class="mini" data-arr="${esc(b.bus)}">${st.lang === 'en' ? 'Mark arrived' : 'سجّل الوصول'}</button>` : ''}${sp && sp.phone ? `<a class="mini call" href="tel:${esc(sp.phone)}">${l.call}</a>` : ''}${needsTracking(b) ? (st.pinged[b.bus] && Date.now() - st.pinged[b.bus] < 60000 ? `<span class="pill ok">${l.pinged}</span>` : `<button class="mini" data-ping="${esc(b.bus)}">${l.ping}</button>`) + (sp && waNum(sp.phone) ? `<a class="mini" target="_blank" rel="noopener" href="https://wa.me/${waNum(sp.phone)}?text=${encodeURIComponent(l.waMsg(b.bus, new URL('supervisor.html', location.href).href))}">${l.wa}</a>` : '') : ''}${ex.missingByBus ? (b.missing > 0 ? `<button class="mini" data-open="${esc(b.bus)}">${l.missingBtn(b.missing)}</button>` : (b.total ? `<span class="pill ok">${l.allIn}</span>` : '')) : ''}</div>
       ${open && miss.length ? `<div class="names">${miss.map(m => `<div><span>${esc(m.name)}</span><span class="muted">${esc(m.id)} · ${esc(m.team)}</span></div>`).join('')}</div>` : ''}</div>`;
   }).join('');
   const teamsReal = (ex.byTeam || []).filter(t => t.team && t.team !== '—');
@@ -382,7 +403,7 @@ function render() {
   const wds = st.extra ? `<section class="card feed"><h2 class="h2" style="margin-bottom:6px">${l.withdrawals}</h2>${(ex.withdrawals || []).length ? ex.withdrawals.map(w => `<div><span>${esc(w.name)}${w.bus ? ' · ' + l.bus(esc(w.bus)) : ''} <span class="muted">· ${l.receiver}: ${esc(w.guardian)}</span></span><span style="display:flex;gap:6px;align-items:center"><span class="pill ${w.status === 'open' ? 'warn' : 'bad'}">${w.status === 'open' ? l.wdOpen : l.wdClosed}</span><span class="muted">${esc(new Date(w.time).toTimeString().slice(0, 5))}</span></span></div>`).join('') : `<div class="muted">${l.noWd}</div>`}</section>` : '';
   const feed = st.extra ? `<section class="card feed"><h2 class="h2" style="margin-bottom:6px">${l.feed}</h2>${(ex.feed || []).length ? ex.feed.map(f => `<div><span>${f.action === 'board' ? '🟢' : f.action === 'undo' ? '↩️' : '🚪'} ${esc(f.name)} · ${f.via === 'guardian' && f.action === 'board' ? l.withGuardian : (l.actions[f.action] || esc(f.action)) + ' · ' + l.bus(esc(f.bus))}</span><span class="muted">${esc(new Date(f.time).toTimeString().slice(0, 5))}</span></div>`).join('') : `<div class="muted">${l.noFeed}</div>`}</section>` : '';
   const casesHtml = st.cases.length ? st.cases.map(c => `<div class="bus" style="margin-bottom:8px"><div class="top"><b>${esc(x.ty[c.type] || c.type)}${c.bus ? ' · ' + l.bus(esc(c.bus)) : ''}</b><span class="pill ${c.status === 'open' ? 'bad' : c.status === 'ack' ? 'warn' : 'ok'}">${esc(x.stt[c.status] || c.status)}</span></div><div class="muted" style="font-size:12.5px;margin-top:4px">🕒 ${caseTime(c.time)}${c.byName ? (st.lang === 'en' ? ' · reported by ' : ' · بلّغ: ') + esc(c.byName) : ''}</div><div style="margin:6px 0">${esc(c.text)}</div>${c.status !== 'closed' ? `<div style="display:flex;gap:8px">${c.status === 'open' ? `<button class="btn" data-case="${esc(c.id)}" data-st="ack">${x.ack}</button>` : ''}<button class="btn" data-case="${esc(c.id)}" data-st="closed">${x.close}</button></div>` : ''}</div>`).join('') : `<div class="muted">${x.noCases}</div>`;
-  $('app').innerHTML = `${healthBar()}${st.stale ? `<div class="banner warn" style="margin-top:0">${l.stale}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
+  $('app').innerHTML = `${healthBar()}${arrivedBanner()}${st.stale ? `<div class="banner warn" style="margin-top:0">${l.stale}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
   <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button></div>
   ${ev}
   <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="h2" style="margin:0">${alHidden && nAlerts ? `<span style="color:var(--${nBad ? 'bad' : 'warn'})">●</span> ${x.alCount(nAlerts)}` : x.alerts}</h2>${nAlerts ? `<button class="mini" id="alBtn">${alHidden ? x.alShow : x.alHide}</button>` : ''}</div>${alHidden && nAlerts ? '' : `<div style="margin-top:8px">${alertsHtml}</div>`}</section>

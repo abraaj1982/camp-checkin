@@ -666,7 +666,7 @@ async function postStatus(status, withGeo, ovr) {
   const body = { action: 'busStatus' }; if (status) body.status = status; if (ovr) { body.override = true; body.overrideReason = ovr; }
   if (status === 'departed' && st.leftBehind) body.leftBehind = st.leftBehind;
   if (withGeo && lastPos) { body.lat = lastPos.latitude; body.lng = lastPos.longitude; body.acc = lastPos.accuracy; }
-  try { const r = await api(body); if (r.success) { if (withGeo) st.lastSent = new Date().toTimeString().slice(0, 5); if (r.trip) st.trip = r.trip; } return r; } catch (e) { return { success: false }; }
+  try { const r = await api(body); if (r.success) { if (withGeo) st.lastSent = new Date().toTimeString().slice(0, 5); if (r.trip) setTrip(r.trip); } return r; } catch (e) { return { success: false }; }
 }
 function hhmm(iso) { const d = new Date(iso); return !iso || isNaN(d) ? '' : d.toTimeString().slice(0, 5); }
 function tripAskOpen() { st.tripAsking = true; st.leftBehind = ''; render(); if (!notOnBus().length) setTimeout(() => { if (st.tripAsking && !notOnBus().length) { st.tripAsking = false; render(); } }, 8000); }
@@ -683,12 +683,19 @@ async function tripGo(ovr) {
   if (r && r.code === 'STUDENT_OUT') await refreshRoster(true);
   render();
 }
-async function tripUndo() { if (!confirm(L().tripUndoAsk)) return; const r = await postStatus('boarding', true); if (!(r && r.success)) st.banner = { cls: 'bad', msg: L().tripFail }; else st.trip = r.trip; render(); }
+async function tripUndo() { if (!confirm(L().tripUndoAsk)) return; const r = await postStatus('boarding', true); if (!(r && r.success)) st.banner = { cls: 'bad', msg: L().tripFail }; else setTrip(r.trip); render(); }
 // The trip card is deliberately small and needs a second tap: a supervisor must not send the bus off by touching the first thing he sees.
+// «The bus has arrived» (camp area, or marked by the admin): said aloud with the bell, once.
+function setTrip(t) {
+  const before = st.trip && st.trip.status; st.trip = t;
+  if (before && before !== 'arrived' && t.status === 'arrived') { st.banner = { cls: 'ok', msg: L().dir === 'rtl' ? '✅ وصل الباص إلى المخيم' : '✅ The bus has arrived at the camp' }; feedback('ok'); }
+}
+// While on the road the phone asks every minute, so an arrival marked by the admin shows without location sharing.
+setInterval(() => { if (MODE === 'bus' && !canPick && navigator.onLine && st.trip && (st.trip.status === 'departed' || st.trip.status === 'onway')) postStatus('', false).then(render); }, 60000);
 function tripCard() {
   const l = L(), t = st.trip || {}, left = counts().t - counts().b, tm = hhmm(t.departedAt);
   const dot = c => `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};margin-inline-end:7px;vertical-align:middle"></span>`;
-  if (t.status === 'arrived') return `<section class="card" style="padding:10px 14px"><b>${dot('var(--muted)')}${l.tripArrived}</b></section>`;
+  if (t.status === 'arrived' && !st.tripAsking) return `<section class="card" style="padding:12px 14px;border:3px solid #1F7A45"><div class="banner ok" style="margin:0;font-weight:800;font-size:17px">${l.tripArrived}</div><div style="margin-top:6px;font-weight:700">${l.dir === 'rtl' ? 'تأكد أن الباص فارغ: ' + counts().b + ' طالباً عليهم النزول' : 'Check the bus is empty: ' + counts().b + ' students must get off'}</div><button class="btn alt full" style="margin-top:10px;min-height:42px" onclick="tripAskOpen()">${l.tripGo}</button></section>`;
   if (t.status === 'departed' || t.status === 'onway') return `<section class="card" style="padding:12px 14px;background:#A8D285;border-color:#7FA85E;color:#372A25"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${dot('#372A25')}${l.tripMoving(tm)}</b><button class="tlink" onclick="tripUndo()">${l.tripUndo}</button></div>${t.missing ? `<div style="font-size:13px;margin-top:4px;opacity:.85">${esc(l.tripMissed(t.missing))}</div>` : ''}${t.auto ? `<div class="banner warn" style="margin-top:8px">${l.tripAuto}</div><button class="btn" style="margin-top:8px;min-height:44px" onclick="tripGo()">${l.tripConfirm}</button>` : ''}</section>`;
   const outs = outsOf();
   if (outs.length) { const k = LK(); return `<section class="card" style="padding:12px 14px;border:2px solid var(--bad)"><div class="banner bad" style="margin:0">${esc(k.cantGo(outs.map(s => s.name).join('، ')))}</div><button class="btn alt full" style="margin-top:10px;min-height:44px" disabled>${l.tripGo}</button>${canOverride() ? `<div style="display:flex;gap:8px;margin-top:10px;align-items:center"><select id="ovDep" style="flex:1">${k.ovDepReasons.map(r => `<option>${esc(r)}</option>`).join('')}</select><button class="btn alt" style="min-height:44px;width:auto;padding:0 14px" onclick="tripGo(document.getElementById('ovDep').value)">${k.ovDepGo}</button></div>` : ''}</section>`; }
