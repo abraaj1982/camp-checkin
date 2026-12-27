@@ -39,6 +39,16 @@ function handleReportOptions_(data) {
 function handleDirectory_(data) {
   return withAuth_(data, requirePerm_('directory'), function(user) {
     const list = readStudents_().students.map(function(s) { const p = publicStudent_(s, null); return { id: p.id, name: p.name, team: p.team, cls: p.cls, bus: p.bus, back: p.back, guardian: p.guardian }; });
+    // who was moved before (bus or team): shown when his name is pressed. Administrator only, the reason may be private.
+    if (isAdmin_(user)) {
+      const v = scansSheet_().getDataRange().getValues(), h = v[0] || [], by = {};
+      for (let i = 1; i < v.length; i++) {
+        const act = String(v[i][h.indexOf('Action')]); if (act !== 'busmove' && act !== 'teammove') continue;
+        const id = String(v[i][h.indexOf('StudentID')]).trim();
+        (by[id] = by[id] || []).unshift({ note: String(v[i][h.indexOf('Notes')] || ''), by: repUserName_(v[i][h.indexOf('Supervisor')]), at: isoOf_(v[i][h.indexOf('Time')]) });
+      }
+      list.forEach(function(s) { if (by[s.id]) s.moves = by[s.id].slice(0, 6); });
+    }
     writeAudit_(user.Username, 'DIRECTORY_VIEW', '', 'n=' + list.length);
     return { success: true, students: list };
   });

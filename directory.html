@@ -28,6 +28,9 @@
 .bc h3{margin:0;background:#372A25;color:#FBF3D7;padding:12px 14px;font-size:19px;display:flex;justify-content:space-between;align-items:center;gap:8px}.bc h3 span{font-size:13.5px;background:#EBBA4E;color:#372A25;border-radius:999px;padding:2px 12px}
 .tm{padding:7px 14px;background:var(--soft);font-weight:800;font-size:14px;display:flex;align-items:center}.tm span{margin-inline-start:auto;color:var(--muted);font-weight:700}
 .nm{display:flex;gap:10px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.nm:last-child{border:0}.nm i{font-style:normal;font-size:12px;color:var(--muted);min-width:20px}.nm span{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.nm b{font-size:14.5px}.nm small{font-size:12px;color:var(--muted);text-align:end;flex:none;max-width:45%}.bc h3 em{display:block;font-style:normal;font-size:12.5px;font-weight:600;opacity:.8}
+.mvd{border-bottom:1px solid var(--line)}.mvd:last-child{border:0}.mvd summary{list-style:none;cursor:pointer;background:var(--warnbg);border:0}.mvd summary::-webkit-details-marker{display:none}
+.nm u{text-decoration:none;font-size:11.5px;font-weight:800;background:#EBBA4E;color:#372A25;border-radius:999px;padding:2px 8px;flex:none}
+.info{padding:8px 14px 12px;font-size:13px;line-height:1.8}.info .one{margin-top:6px;border-inline-start:3px solid #EBBA4E;padding-inline-start:8px}.info small{display:block;color:var(--muted)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-inline-end:6px;border:1px solid var(--line)}
 .mtabs{display:flex;gap:8px;margin:12px 16px 0}.mtabs a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:12px;font-weight:800}.mtabs a.on{background:#EBBA4E;border-color:#EBBA4E;color:#372A25}
 </style>
@@ -60,6 +63,7 @@ const admin = perms.indexOf('*') !== -1 || sessionStorage.getItem('mukhayyam_rol
 if (admin) $('tabs').hidden = false;
 // The names live in this page's memory only: nothing is saved on the phone.
 let all = [], q = '', group = 'bus';
+const open = new Set(); // the moved students whose details are shown
 const F = [['team', 'الفريق'], ['bus', 'الباص'], ['cls', 'الصف']], pick = { team: new Set(), bus: new Set(), cls: new Set() };
 const latin = t => String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660);
 const norm = t => latin(t).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
@@ -90,7 +94,11 @@ function results() {
   document.querySelectorAll('[data-group]').forEach(b => b.classList.toggle('on', b.dataset.group === group));
   const name = (x, i) => { const small = [byBus ? 'صف ' + x.cls : 'صف ' + x.cls + ' · ' + label('bus', busKey(x)), x.back ? 'الرجوع: ' + label('bus', x.back) : ''].filter(Boolean).join(' · '),
     body = `<i>${i + 1}</i><span><b>${esc(x.name)}</b><small>${esc(small)}</small></span>`;
-    return `<div class="nm">${body}</div>`; };
+    if (!x.moves) return `<div class="nm">${body}</div>`;
+    const when = t => (t ? new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+    return `<details class="mvd" data-id="${esc(x.id)}" ${open.has(x.id) ? 'open' : ''}><summary class="nm">${body}<u>منقول ▾</u></summary><div class="info">
+      <div><b>الآن:</b> ${esc([x.team, label('bus', busKey(x)), x.back ? 'الرجوع: ' + label('bus', x.back) : '', 'صف ' + x.cls, 'رقمه ' + x.id].filter(Boolean).join(' · '))}</div>
+      ${x.moves.map(m => `<div class="one">${esc(m.note)}<small>${esc(m.by)} · <span dir="ltr">${esc(when(m.at))}</span></small></div>`).join('')}</div></details>`; };
   // the same bus number is two journeys: grades 7-11 on Wednesday, grades 4-6 on Friday, so each has its own card
   const small4 = x => { const n = parseInt(latin(x.cls), 10); return n >= 4 && n <= 6; };
   const cards = byBus ? [['صفوف 7–11', false], ['صفوف 4–6', true]].flatMap(([day, young]) => keys.map(k => [k, rows.filter(x => val(x, 'bus') === k && small4(x) === young), day])) : keys.map(k => [k, rows.filter(x => val(x, 'team') === k), '']);
@@ -98,6 +106,7 @@ function results() {
     const parts = byBus ? order.filter(t => l.some(x => val(x, 'team') === t)).map(t => `<div class="tm">${dot(t)}${esc(t)} <span>${l.filter(x => val(x, 'team') === t).length}</span></div>` + l.filter(x => val(x, 'team') === t).map(name).join('')).join('') : l.map(name).join('');
     return `<section class="bc"><h3><div>${byBus ? '🚌 ' + esc(label('bus', k)) : dot(k) + esc(k)}${day ? `<em>${day}</em>` : ''}</div><span>العدد ${l.length}</span></h3>${parts}</section>`; }).join('') : '<div class="card muted">لا توجد نتيجة.</div>';
 }
+document.addEventListener('toggle', e => { const d = e.target.dataset || {}; if (e.target.classList.contains('mvd')) { if (e.target.open) open.add(d.id); else open.delete(d.id); } }, true);
 document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; results(); } });
 document.addEventListener('change', e => { const d = e.target.dataset || {};
   if (d.k) { if (e.target.checked) pick[d.k].add(e.target.value); else pick[d.k].delete(e.target.value); results(); }

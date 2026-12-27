@@ -1781,6 +1781,7 @@ const sh=m.students.filter(s=>!s.manual&&s.go&&s.go!=='ولي الأمر'&&s.ban
 assert(!M({token:post({action:'login',username:'tent1',password:'te-12345'}).token}).success,'move: administrator only');
 assert(M({ids:[a.id,'no-such']}).code==='NOT_FOUND'&&L().students.find(s=>s.id===a.id).go===a.go,'move: one bad student, nobody moves');
 let r=M({clientId:'mv1',reason:'طلب إداري'});m=L();assert(r.success&&r.moved===1&&m.students.find(s=>s.id===a.id).go===to&&m.log[0].note.indexOf('طلب إداري')!==-1,'move: bus changed and logged');
+{const d=post({action:'directory',token:A}).students;assert(d.find(s=>s.id===a.id).moves[0].note.indexOf('طلب إداري')!==-1&&d.filter(s=>s.moves).length===1,'directory: only the moved student carries his move');}
 assert(M({clientId:'mv1'}).repeated&&M({}).code==='CHANGED','move: a retry is recorded once, a stale list is refused');
 assert(M({from:to,to:a.go}).success,'move: back again');
 {const h=book.Bus.rows[0],id=m.students.find(s=>s.id!==a.id&&s.team===a.team&&!s.manual).id;book.Bus.rows.find(r=>String(r[h.indexOf('Student ID')])===id)[h.indexOf('Team name')]='فريق ثان';for(const k of Object.keys(cache))if(/^students/.test(k))delete cache[k];}
