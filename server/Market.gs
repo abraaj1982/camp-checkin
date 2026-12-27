@@ -6,6 +6,7 @@
 // ---------------- Village market: points become coins, a team buys camp items with them ----------------
 // Coins are never stored: balance = start + coins(published activity points) - purchases. A mistake is voided, not erased.
 const MARKET_START_ = 26;
+const MARKET_CATS_ = ['7-9', '10-11']; // the market starts on Wednesday: grades 4-6 arrive on Friday and are not part of it
 const MARKET_STEPS_ = [[0, 300, 20], [300, 600, 50], [600, 1000, 100]]; // a coin every 20 points, then every 50, then every 100
 // key, icon, name, unit, price, later (1 = opens Thursday noon), the last number: under 20 = a rare item (one rare item for a team).
 // A team takes as many as its coins allow. A quantity typed by the market supervisor is the camp stock; empty = no limit.
@@ -66,7 +67,7 @@ function marketReadBuys_() {
 function marketState_() {
   const cfg = marketCfg_(), pub = actReadPub_(), buys = marketReadBuys_(), items = marketItems_(cfg), teams = actTeams_(), sold = {}, groups = [];
   buys.forEach(function(b) { b.items.forEach(function(i) { sold[i[0]] = (sold[i[0]] || 0) + i[1]; }); });
-  ACT_CATS_.forEach(function(cat) {
+  MARKET_CATS_.forEach(function(cat) {
     const totals = actTotals_(cat, pub);
     Object.keys(teams[cat] || {}).forEach(function(grp) {
       groups.push({ cat: cat, grp: grp, name: ACT_CAT_NAME_[cat] + (Object.keys(teams[cat]).length > 1 ? ' · المجموعة ' + grp : ''), teams: teams[cat][grp].map(function(t) {

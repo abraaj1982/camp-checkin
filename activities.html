@@ -88,6 +88,7 @@ async function loadState() {
 }
 const actOf = id => (st.cfg.activities || []).find(a => a.id === id);
 const teamsOf = (cat, grp) => ((st.cfg.teams[cat] || {})[grp]) || [];
+const grpName = (cat, grp) => Object.keys((st.cfg.teams || {})[cat] || {}).length > 1 ? ' · المجموعة ' + esc(grp) : '';
 const keyOf = c => c.act.id + '|' + c.cat + '|' + c.grp;
 
 /* ---------- the entries the screen shows = server entries + saves still on their way (outbox) - undone ones ---------- */
@@ -121,7 +122,7 @@ function homeView(extra) {
   if (!acts.length) return `<div class="card muted">${extra ? 'لا توجد نقاط إضافية لحسابك.' : 'لا توجد أنشطة لحسابك. جرّب «إضافية».'}</div>`;
   return acts.map(a => `<section class="card">
     <div class="act"><div class="aic">${a.icon}</div><div><b>${esc(a.name)}</b>${a.tentative ? ' <span class="pl draft">مبدئي</span>' : ''}<div class="muted" style="font-size:12.5px">${a.sum ? 'أي نقاط أخرى أو خصم، مع السبب' : a.bonus ? 'نقاط إضافية تُجمع كما هي (حتى 100)' : (a.day ? a.day + ' · ' : '') + TYPE_HINT[a.type]}</div></div></div>
-    <div class="gchips">${a.groups.map(g => `<button class="gchip" data-open="${esc(a.id)}|${esc(g.cat)}|${esc(g.grp)}"><b>${esc(st.cfg.cats[g.cat])} · المجموعة ${esc(g.grp)}</b><span class="pl ${g.entries ? 'published' : 'draft'}">${g.entries ? 'في الشاشة ✓' : 'لم تُدخل'}</span> <span class="muted">${g.entries ? g.entries + ' نتيجة' : ''}</span></button>`).join('')}</div></section>`).join('');
+    <div class="gchips">${a.groups.map(g => `<button class="gchip" data-open="${esc(a.id)}|${esc(g.cat)}|${esc(g.grp)}"><b>${esc(st.cfg.cats[g.cat])} ${grpName(g.cat, g.grp)}</b><span class="pl ${g.entries ? 'published' : 'draft'}">${g.entries ? 'في الشاشة ✓' : 'لم تُدخل'}</span> <span class="muted">${g.entries ? g.entries + ' نتيجة' : ''}</span></button>`).join('')}</div></section>`).join('');
 }
 function entryForm() {
   const c = st.cur, a = c.act, teams = teamsOf(c.cat, c.grp);
@@ -169,15 +170,15 @@ function entriesView() {
 function groupView() {
   const c = st.cur;
   return `<button class="chip" data-back="1">→ رجوع</button>
-    <section class="card"><div class="act"><div class="aic">${c.act.icon}</div><div><b>${esc(c.act.name)}</b><div class="muted">${esc(st.cfg.cats[c.cat])} · المجموعة ${esc(c.grp)}</div></div></div>
+    <section class="card"><div class="act"><div class="aic">${c.act.icon}</div><div><b>${esc(c.act.name)}</b><div class="muted">${esc(st.cfg.cats[c.cat])}${grpName(c.cat, c.grp)}</div></div></div>
     ${st.data ? `<div class="muted" style="margin-top:8px;font-size:12.5px">📺 ما تحفظه يظهر في شاشة العرض مباشرة</div><div style="margin-top:10px">${entryForm()}</div>` : '<div class="muted" style="margin-top:10px">...</div>'}</section>
     ${st.data ? tableView() + entriesView() : ''}`;
 }
 function totalsView() {
   if (!st.totals) return `<div class="card muted">...</div>`;
   return Object.keys(st.totals.totals).map(cat => { const rows = st.totals.totals[cat], mx = Math.max(1, ...rows.map(r => Math.max(r.max, r.score)));
-    return `<section class="card"><h2 class="h2">${esc(st.cfg.cats[cat])}</h2><div class="muted" style="font-size:12.5px;margin-bottom:6px">متوسط نقاط المراكز في الأنشطة المُدخلة × ${st.totals.weights[cat]} (من ${100 * st.totals.weights[cat]}) + النقاط الإضافية</div>
-      ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done || r.bonus ? i + 1 : 0)}</b><div>${sw(r.cap)}<b>${r.cap ? esc(r.cap[2]) + ' (' + esc(r.label) + ')' : esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.done} نشاط · متوسط ${r.avg}${r.bonus ? ' · إضافية <span dir="ltr">' + (r.bonus > 0 ? '+' : '') + r.bonus + '</span>' : ''}</span><div class="bar"><i style="width:${Math.max(0, Math.round(r.score / mx * 100))}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
+    return `<section class="card"><h2 class="h2">${esc(st.cfg.cats[cat])}</h2><div class="muted" style="font-size:12.5px;margin-bottom:6px">${st.totals.weights[cat] ? `متوسط نقاط المراكز في الأنشطة المُدخلة × ${st.totals.weights[cat]} (من ${100 * st.totals.weights[cat]}) + النقاط الإضافية` : 'مجموع تقييم الخيم والنقاط الإضافية'}</div>
+      ${rows.map((r, i) => `<div class="tot"><b>${medal(r.done || r.bonus ? i + 1 : 0)}</b><div>${sw(r.cap)}<b>${r.cap ? esc(r.cap[2]) + ' (' + esc(r.label) + ')' : esc(r.label)}</b> <span class="muted" style="font-size:12px">${r.max ? r.done + ' نشاط · متوسط ' + r.avg : ''}${r.bonus ? (r.max ? ' · ' : '') + 'إضافية <span dir="ltr">' + (r.bonus > 0 ? '+' : '') + r.bonus + '</span>' : ''}</span><div class="bar"><i style="width:${Math.max(0, Math.round(r.score / mx * 100))}%"></i></div></div><b style="text-align:center">${r.score}</b></div>`).join('')}</section>`; }).join('');
 }
 function render() {
   document.documentElement.dataset.theme = st.theme; $('themeBtn').textContent = st.theme === 'light' ? '🌙 داكن' : '☀️ فاتح';

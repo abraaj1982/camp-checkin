@@ -13,8 +13,8 @@
 // No student data anywhere here: teams are labels (A..F) inside a category and a group.
 // =============================================================
 
-const ACT_CATS_ = ['7-9', '10-11'];
-const ACT_CAT_NAME_ = { '7-9': 'الصفوف 7–9', '10-11': 'الصفوف 10–11' };
+const ACT_CATS_ = ['4-6', '7-9', '10-11']; // grades 4-6 come on Friday: tents and line-up of Friday and Saturday + other points, no competitions
+const ACT_CAT_NAME_ = { '4-6': 'الصفوف 4–6', '7-9': 'الصفوف 7–9', '10-11': 'الصفوف 10–11' };
 const ACT_TYPES_ = ['match', 'places', 'number'];
 // The names are those of the participants' guide. The supervisor types one number for each team, whatever the activity counts.
 // bonus: extra points outside the activities (fence, tent, assembly...): added AS THEY ARE to the team's total, not turned into a place.
@@ -37,28 +37,29 @@ const ACT_DEFAULTS_ = [
   ACT_N_('factory', 'المصنع', '🏭', 'cultural', '7-9', { day: 'السبت' }),
   ACT_N_('flyball', 'الكرة الطائشة', '🏐', 'sports', '7-9', { day: 'السبت' }),
   ACT_N_('x-tent-thu', 'تقييم الخيمة · الخميس', '⛺', 'tent', '', { bonus: true, tent: 'الخميس' }),
-  ACT_N_('x-tent-fri', 'تقييم الخيمة · الجمعة', '⛺', 'tent', '', { bonus: true, tent: 'الجمعة' }),
-  ACT_N_('x-tent-sat', 'تقييم الخيمة · السبت', '⛺', 'tent', '', { bonus: true, tent: 'السبت' }),
+  ACT_N_('x-tent-fri', 'تقييم الخيمة · الجمعة', '⛺', 'tent', '', { bonus: true, cats: ACT_CATS_, tent: 'الجمعة' }),
+  ACT_N_('x-tent-sat', 'تقييم الخيمة · السبت', '⛺', 'tent', '', { bonus: true, cats: ACT_CATS_, tent: 'السبت' }),
   ACT_N_('x-line-wed', 'حضور الطابور · الأربعاء', '⏰', 'all', '', { bonus: true }),
   ACT_N_('x-line-thu', 'حضور الطابور · الخميس', '⏰', 'all', '', { bonus: true }),
-  ACT_N_('x-line-fri', 'حضور الطابور · الجمعة', '⏰', 'all', '', { bonus: true }),
-  ACT_N_('x-line-sat', 'حضور الطابور · السبت', '⏰', 'all', '', { bonus: true }),
+  ACT_N_('x-line-fri', 'حضور الطابور · الجمعة', '⏰', 'all', '', { bonus: true, cats: ACT_CATS_ }),
+  ACT_N_('x-line-sat', 'حضور الطابور · السبت', '⏰', 'all', '', { bonus: true, cats: ACT_CATS_ }),
   ACT_N_('x-fence', 'تقييم السور', '🪵', 'all', '', { bonus: true }),
-  ACT_N_('x-other', 'نقاط أخرى', '⭐', 'all', '', { bonus: true, sum: true })
+  ACT_N_('x-other', 'نقاط أخرى', '⭐', 'all', '', { bonus: true, cats: ACT_CATS_, sum: true })
 ];
 // A team: its number, name and the colour of its caps (the camp's students sheet of 25 Dec). 7-9: group أ = teams 01-06, group ب = 07-12.
-const ACT_TEAMS_DEFAULT_ = { '7-9': { 'أ': ['01', '02', '03', '04', '05', '06'], 'ب': ['07', '08', '09', '10', '11', '12'] }, '10-11': { 'أ': ['01', '02', '03', '04', '05', '06', '07'] } };
+const ACT_TEAMS_DEFAULT_ = { '4-6': { 'أ': ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14'] }, '7-9': { 'أ': ['01', '02', '03', '04', '05', '06'], 'ب': ['07', '08', '09', '10', '11', '12'] }, '10-11': { 'أ': ['01', '02', '03', '04', '05', '06', '07'] } };
 const ACT_CAP_ = { lg: ['رمادي فاتح', '#D9D9D9'], mar: ['خمري', '#800000'], roy: ['أزرق ملكي', '#2F5FD0'], navy: ['كحلي', '#1F2A5A'], lb: ['أزرق فاتح', '#ADD8E6'], bor: ['برتقالي فاقع', '#FF5F00'], blk: ['أسود', '#000000'], kha: ['كاكي', '#C2B090'],
   dg: ['أخضر غامق', '#006400'], lem: ['أصفر ليموني', '#FFF466'], red: ['أحمر', '#E00000'], gray: ['رمادي', '#808080'], or: ['برتقالي', '#FFA500'], sky: ['سماوي', '#5DADE2'], lgr: ['أخضر فاتح', '#90EE90'], yel: ['أصفر', '#FFD500'] };
-const ACT_CAPS_BY_CAT_ = { '7-9': ['lg', 'mar', 'roy', 'navy', 'lb', 'bor', 'blk', 'kha', 'dg', 'lem', 'red', 'gray'], '10-11': ['lg', 'mar', 'roy', 'navy', 'or', 'sky', 'lgr'] };
-const ACT_NAMES_ = { '7-9': ['الإحسان', 'كظم الغيظ', 'التقوى', 'الإيثار', 'المودة', 'الصدق', 'الحياء', 'العفو', 'الحِلم', 'التسامح', 'التواضع', 'حسن الذكر'],
+const ACT_CAPS_BY_CAT_ = { '4-6': ['lg', 'mar', 'roy', 'navy', 'lb', 'bor', 'blk', 'kha', 'dg', 'lem', 'or', 'sky', 'lgr', 'yel'], '7-9': ['lg', 'mar', 'roy', 'navy', 'lb', 'bor', 'blk', 'kha', 'dg', 'lem', 'red', 'gray'], '10-11': ['lg', 'mar', 'roy', 'navy', 'or', 'sky', 'lgr'] };
+const ACT_NAMES_ = { '4-6': ['خاتم الأنبياء', 'سيد الأوصياء', 'الكوثر', 'معز المؤمنين', 'سفينة النجاة', 'ذو الثفنات', 'الشاكر', 'الفاضل', 'الصابر', 'أنيس النفوس', 'المنتجب', 'الناصح', 'السراج', 'المؤمّل'],
+  '7-9': ['الإحسان', 'كظم الغيظ', 'التقوى', 'الإيثار', 'المودة', 'الصدق', 'الحياء', 'العفو', 'الحِلم', 'التسامح', 'التواضع', 'حسن الذكر'],
   '10-11': ['جبل شمس', 'جبل سمحان', 'الجبل الأخضر', 'جبل حفيت', 'جبل الكور', 'جبل القرا', 'جبل مدر'] };
 // [colour name, colour, team name]
 function actCap_(cat, team) { const i = Number(team) - 1, k = (ACT_CAPS_BY_CAT_[cat] || [])[i]; return k ? ACT_CAP_[k].concat(ACT_NAMES_[cat][i]) : null; }
 function actCaps_() { const out = {}; Object.keys(ACT_CAPS_BY_CAT_).forEach(function(cat) { out[cat] = {}; ACT_CAPS_BY_CAT_[cat].forEach(function(k, i) { const t = (i < 9 ? '0' : '') + (i + 1); out[cat][t] = actCap_(cat, t); }); }); return out; }
 const ACT_PLACE_PTS_ = [100, 85, 70, 60, 50, 40, 30, 20, 10];
 const ACT_ROUND_PTS_ = [3, 2, 1];
-const ACT_WEIGHT_DEFAULT_ = { '7-9': 6, '10-11': 5 };
+const ACT_WEIGHT_DEFAULT_ = { '4-6': 0, '7-9': 6, '10-11': 5 };
 // Which staff committees see which activities (the others: everything). C07/C10 religious & cultural, C08 sports, C09 grades 10-11; com 'all' (the extra points): every activities supervisor; 'tent': the scouts' page and the head only.
 // Tent evaluation (tents.html): the scouts grade every team 1-5 in each of these, once a day. The total goes straight into the team's score; the head sees it and can correct it.
 const TENT_CRIT_ = ['نظافة الخيمة من الداخل', 'ترتيب الفرش والأغطية', 'ترتيب الحقائب والأغراض', 'ترتيب الأحذية', 'نظافة ما حول الخيمة'];
@@ -70,6 +71,7 @@ function actJsonSetting_(key, def) { try { const v = String(getSetting_(key) || 
 function actList_() { return actJsonSetting_('ActList', ACT_DEFAULTS_); }
 function actTeams_() { return actJsonSetting_('ActTeams', ACT_TEAMS_DEFAULT_); }
 function actWeight_(cat) { const w = Number(getSetting_('ActWeight_' + cat)); return w > 0 ? w : ACT_WEIGHT_DEFAULT_[cat]; }
+function actWeights_() { const o = {}; ACT_CATS_.forEach(function(c) { o[c] = actWeight_(c); }); return o; }
 function actById_(id) { return actList_().filter(function(a) { return a.id === id; })[0] || null; }
 
 // The two tabs make themselves the first time (nothing to run by hand).
@@ -89,7 +91,7 @@ function actPubSheet_() { return actSheet_('ActPublish', ACT_PUB_HEADERS_); }
 // +12h lands on the same calendar day whatever the sheet's time zone is.
 function actCatCell_(v) {
   if (Object.prototype.toString.call(v) !== '[object Date]') return String(v);
-  const d = new Date(v.getTime() + 12 * 3600e3); return (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
+  const d = new Date(v.getTime() + 12 * 3600e3); const m = d.getUTCMonth() + 1, n = d.getUTCDate(); return Math.min(m, n) + '-' + Math.max(m, n); // day-first or month-first sheet: the same
 }
 function actReadEntries_() {
   const v = actEntriesSheet_().getDataRange().getValues(), h = v[0] || [], out = [];
@@ -180,7 +182,7 @@ function handleActConfig_(data) {
       return Object.assign({}, a, { groups: groups }, a.tent ? { crit: TENT_CRIT_ } : {});
     });
     return { success: true, activities: acts, teams: teams, caps: actCaps_(), cats: ACT_CAT_NAME_, placePts: ACT_PLACE_PTS_, roundPts: ACT_ROUND_PTS_,
-      weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') }, batch: true, canPublish: hasPerm_(user, 'actpublish') };
+      weights: actWeights_(), batch: true, canPublish: hasPerm_(user, 'actpublish') };
   });
 }
 // One activity in one group: its entries (newest first), the live table, its state, and (bridge) the budgets from the weakest link.
@@ -273,7 +275,7 @@ function handleTentState_(data) {
     // the latest evaluation of each team and day
     actReadEntries_().filter(function(e) { return e.status === 'ok' && days.some(function(d) { return d.id === e.activity; }); }).sort(function(x, y) { return x.time < y.time ? -1 : x.time > y.time ? 1 : 0; })
       .forEach(function(e) { done[actKey_(e.activity, e.cat, e.grp) + '|' + e.data.team] = { scores: e.data.scores || null, total: e.data.value, note: e.data.note || '', by: repUserName_(e.by), time: e.time }; });
-    return { success: true, days: days.map(function(d) { return { id: d.id, name: d.tent }; }), criteria: TENT_CRIT_, grades: TENT_GRADES_, groups: groups, done: done };
+    return { success: true, days: days.map(function(d) { return { id: d.id, name: d.tent, cats: d.cats }; }), criteria: TENT_CRIT_, grades: TENT_GRADES_, groups: groups, done: done };
   });
 }
 // One team, one day: a grade for every criterion. A second save for the same team replaces the first.
@@ -296,7 +298,7 @@ function handleTentSave_(data) {
 }
 // The totals table (staff screen).
 function handleActTotals_(data) {
-  return withAuth_(data, actAnyPerm_, function() { const pub = actReadPub_(); return { success: true, totals: { '7-9': actTotals_('7-9', pub), '10-11': actTotals_('10-11', pub) }, weights: { '7-9': actWeight_('7-9'), '10-11': actWeight_('10-11') } }; });
+  return withAuth_(data, actAnyPerm_, function() { const pub = actReadPub_(), totals = {}; ACT_CATS_.forEach(function(c) { totals[c] = actTotals_(c, pub); }); return { success: true, totals: totals, weights: actWeights_() }; });
 }
 
 // For the big screen (public feed): PUBLISHED only, labels only. Cached a minute (the screens ask often).
@@ -306,7 +308,7 @@ function actFeed_() {
   let out = { totals: {}, latest: [] };
   try {
     const pub = actReadPub_(), teams = actTeams_();
-    ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0 || x.bonus; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), w: actWeight_(cat), rows: t.slice(0, 12) }; });
+    ACT_CATS_.forEach(function(cat) { const t = actTotals_(cat, pub); if (t.some(function(x) { return x.done > 0 || x.bonus; })) out.totals[cat] = { name: ACT_CAT_NAME_[cat], max: 100 * actWeight_(cat), w: actWeight_(cat), rows: t.slice(0, 14) }; });
     out.latest = Object.keys(pub).map(function(k) { return pub[k]; }).filter(function(p) { return p.status === 'published' && p.snapshot && p.snapshot.rows.some(function(x) { return x.place; }) && !(actById_(p.key.split('|')[0]) || {}).tent; }) // a tent grade joins the totals quietly
       .sort(function(x, y) { return x.publishedAt < y.publishedAt ? 1 : -1; }).slice(0, 4).map(function(p) {
         const parts = p.key.split('|'), a = actById_(parts[0]) || { name: parts[0], icon: '🏅' }, multi = Object.keys(teams[parts[1]] || {}).length > 1;

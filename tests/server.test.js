@@ -1363,6 +1363,16 @@ let r=post({action:'actConfig',token:tD});assert(!r.success,'without the activit
 // default teams: the numbers of the camp report with their cap colours
 {const c=post({action:'actConfig',token:tH});assert(c.teams['7-9']['أ'].join()==='01,02,03,04,05,06'&&c.teams['7-9']['ب'][0]==='07'&&c.teams['10-11']['أ'].length===7&&c.caps['10-11']['01'][2]==='جبل شمس'&&c.caps['7-9']['07'][2]==='الحياء'&&c.caps['7-9']['11'][0]==='أحمر'&&c.caps['10-11']['05'][0]==='برتقالي','teams by number and cap colour');
 const t=post({action:'actTotals',token:tH}).totals['7-9'];assert(t.length===12&&t.every(x=>x.cap&&x.label===x.team),'the ranking shows the number and colour');}
+// every team of the students register, in every screen: the server's names and cap colours = the pages' (ui.js), 14 + 12 + 7 = 33
+{const U={document:{readyState:'loading',addEventListener(){}},navigator:{},localStorage:{getItem(){return null;}},sessionStorage:{getItem(){return null;}},location:{}},uis=fs.readFileSync(__dirname+'/../ui.js','utf8');
+const caps=eval('('+uis.match(/TEAM_CAPS_ = (\{[^}]+\})/)[1]+')'),names=eval('('+uis.match(/TEAM_NAMES_ = (\{[^}]+\})/)[1]+')'),code={LG:'lg',MA:'mar',RB:'roy',NB:'navy',LB:'lb',BO:'bor',BK:'blk',KH:'kha',DG:'dg',LY:'lem',RD:'red',GR:'gray',OR:'or',SB:'sky',LN:'lgr',YE:'yel'},pl=x=>x.replace(/[\u064b-\u0652]/g,'');
+const got=run('({n:ACT_NAMES_,c:ACT_CAPS_BY_CAT_,t:ACT_TEAMS_DEFAULT_})');let n=0;for(const k of ['4-6','7-9','10-11']){const w=names[k].split('|');n+=w.length;assert(w.map(pl).join()===got.n[k].map(pl).join()&&caps[k].split(' ').slice(0,w.length).map(x=>code[x]).join()===got.c[k].join()&&Object.values(got.t[k]).flat().length===w.length,'teams '+k+': same names, colours and count on the server and the pages');}assert(n===33,'33 teams');
+const c=post({action:'actConfig',token:tH}),g=id=>c.activities.find(a=>a.id===id).cats.join();assert(g('x-tent-thu')==='7-9,10-11'&&g('x-tent-fri')==='4-6,7-9,10-11'&&g('racket')==='7-9'&&g('x-fence')==='7-9,10-11','grades 4-6: tents from Friday, no competitions');
+const sv=(act)=>post({action:'tentSave',token:tH,activity:act,cat:'4-6',grp:'أ',team:'14',scores:[5,5,4,4,4],clientId:'k46'+act});assert(!sv('x-tent-thu').success&&sv('x-tent-fri').total===22,'4-6: refused on Thursday, saved on Friday');
+const T=post({action:'actTotals',token:tH}).totals['4-6'];assert(T.length===14&&T[0].cap[2]==='المؤمّل'&&T[0].score===22,'4-6 totals');
+assert(!post({action:'marketState',token:tH}).groups.some(x=>x.cat==='4-6'),'the market stays for 7-11');
+assert(run('actCatCell_')(new Date(Date.UTC(2026,3,5,20)))==='4-6'&&run('actCatCell_')(new Date(Date.UTC(2026,5,3,20)))==='4-6','4-6 turned into a date is read back');
+const E=book.ActEntries.rows,P=book.ActPublish.rows;E.pop();P.pop();for(const k of Object.keys(cache))if(/^act_/.test(k))delete cache[k];}
 book.Settings.rows.push(['ActTeams',JSON.stringify({'7-9':{'أ':['A','B','C','D','E','F'],'ب':['A','B','C','D','E','F']},'10-11':{'أ':['A','B','C','D','E','F','G','H']}})]);for(const k of Object.keys(cache))if(/^settings|^act_/.test(k))delete cache[k]; // the rest uses letter teams
 // the default list = the participants' guide + the extra points
 r=post({action:'actConfig',token:tH});assert(r.activities.filter(a=>!a.bonus&&a.cats[0]==='7-9').length===10&&r.activities.filter(a=>!a.bonus&&a.cats[0]==='10-11').length===5&&r.activities.filter(a=>a.bonus).length===9,'guide: 10 activities for 7-9, 5 for 10-11, 9 kinds of extra points');
@@ -1370,7 +1380,7 @@ r=post({action:'actConfig',token:tH});assert(r.activities.filter(a=>!a.bonus&&a.
 V('bowling','A',30);V('bowling','B',20);
 post({action:'createUser',token:tA,username:'tent1',password:'te-12345',fullName:'كشفي',role:'supervisor',permissions:['tenteval'],committees:[]});
 const tT=post({action:'login',username:'tent1',password:'te-12345'}).token,E=(team,scores,c,tk)=>post({action:'tentSave',token:tk||tT,activity:'x-tent-thu',cat:'10-11',grp:'أ',team,scores,clientId:c});
-let ts=post({action:'tentState',token:tT});assert(ts.success&&ts.days.length===3&&ts.criteria.length===5&&ts.groups.length===3&&ts.groups[2].teams.length===8,'tents: 3 days, 5 criteria, all the teams');
+let ts=post({action:'tentState',token:tT});assert(ts.success&&ts.days.length===3&&ts.criteria.length===5&&ts.groups.length===3&&ts.groups[2].teams.length===8&&ts.days[0].cats.join()==='7-9,10-11'&&ts.days[1].cats.join()==='4-6,7-9,10-11','tents: 3 days, 5 criteria, all the teams');
 assert(E('B',[5,5,5,5],'e0').code==='INCOMPLETE'&&E('B',[5,5,5,5,9],'e0').code==='INCOMPLETE'&&!E('Z',[5,5,5,5,5],'e0').success,'every criterion needs a grade 1-5');
 assert(E('B',[4,4,4,4,4],'e1').total===20&&E('B',[4,4,4,4,4],'e1').repeated&&E('H',[1,1,1,1,1],'e2').total===5,'graded, a resend counts once');
 assert(tot().find(x=>x.team==='B').score===445&&tot().find(x=>x.team==='H').bonus===5,'the grade counts at once, without publishing');
@@ -1759,6 +1769,6 @@ assert(/^1:\d\/5 2:\d\/2 4:\d\/1$/.test(tot()),'no Stages tab: counted by the nu
 {const src=fs.readFileSync(__dirname+'/../ui.js','utf8'),a=src.indexOf('var CAPS_'),b=src.indexOf('function capOf('),e=src.indexOf('\n}',b)+2;
  const cx={window:{}};vm.createContext(cx);vm.runInContext(src.slice(a,e),cx);const cap=t=>{const c=cx.capOf(t);return c&&c.name;};
  const AN=run('ACT_NAMES_'),AC=run('actCaps_()');let ok=0,n=0;Object.keys(AN).forEach(cat=>AN[cat].forEach((t,i)=>{n++;if(cap(t)&&cap(t)===cap(cat+' · '+(i+1)))ok++;}));
- assert(n===19&&ok===19,'every 7-9 and 10-11 team name of the activities gets the cap of its number ('+ok+'/19)');
+ assert(n===33&&ok===33,'every team name (4-6, 7-9, 10-11) of the activities gets the cap of its number ('+ok+'/33)');
  assert(cap('المؤمّل')===cap('4-6 · 14')&&cap('خاتم الأنبياء')===cap('4-6 · 1')&&cap('الحِلم')===cap('7-9 · 9')&&cap('فريق آخر')===null&&cap('')===null,'4-6 names, a name with or without tashkeel, an unknown name has no colour');}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
