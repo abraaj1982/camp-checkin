@@ -425,6 +425,9 @@ function renderTiles() {
     const a = document.createElement('a'); a.className = 'tile'; a.href = 'busmove.html';
     a.innerHTML = '<div class="i">🔁</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Change bus / withdrew' : 'نقل باص / انسحاب';
     box.appendChild(a);
+    const m = document.createElement('a'); m.className = 'tile'; m.href = 'move.html';
+    m.innerHTML = '<div class="i">⇄</div><div class="t"></div>'; m.querySelector('.t').textContent = hlang === 'en' ? 'Move students (from → to)' : 'نقل الطلاب (من ← إلى)';
+    box.appendChild(m);
   }
   if (can('market') || can('actenter') || can('actpublish')) { // the village market: its own tile, so it can be dropped without touching the activity screens
     const a = document.createElement('a'); a.className = 'tile'; a.href = 'market.html';

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نقل الطلاب — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="ui.js" defer></script>
+<style>
+.seg{display:flex;gap:8px;margin-bottom:10px}.seg button{flex:1;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:10px 6px;font:inherit;font-weight:800;cursor:pointer}
+.seg button.on{background:#372A25;color:#FBF3D7}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:6px}
+.pn{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:6px}.pn h4{margin:2px 4px 6px;font-size:15px}.pn select{width:100%;font-size:15px;font-weight:800}
+.cnt{text-align:center;font-size:12.5px;color:var(--muted);padding:6px 0}
+.ls{max-height:56vh;overflow:auto}
+.n{display:block;width:100%;text-align:start;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 6px;font-size:13.5px;font-weight:700;line-height:1.45;cursor:pointer}
+.n small{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}div.n{cursor:default}.n.t{background:var(--okbg);border-radius:10px}
+.go{align-self:center;border:0;border-radius:12px;background:#EBBA4E;color:#372A25;font-size:24px;font-weight:800;padding:16px 0;cursor:pointer}.go:disabled{opacity:.35}
+.lg{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}.lg:last-child{border:0}.lg small{display:block;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic" aria-hidden="true">⇄</div><div><h1>نقل الطلاب</h1><p>حدّد من «من» ثم اضغط السهم. كل نقل يُسجَّل</p></div></section>
+  <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
+</div>
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+if (!token) location.href = 'login.html'; else if (perms.indexOf('*') === -1 && sessionStorage.getItem('mukhayyam_role') !== 'admin') location.href = 'hub.html';
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+(function themeInit() {
+  let th = 'light'; try { th = localStorage.getItem('mk_pref_theme') || 'light'; } catch (e) {}
+  const btn = $('themeBtn'), paint = () => { document.documentElement.dataset.theme = th; btn.textContent = th === 'light' ? '🌙 داكن' : '☀ فاتح'; };
+  btn.addEventListener('click', () => { th = th === 'light' ? 'dark' : 'light'; try { localStorage.setItem('mk_pref_theme', th); } catch (e) {} paint(); });
+  paint();
+})();
+// The names live in this page's memory only: nothing is saved on the phone.
+const st = { d: null, kind: 'bus', leg: '', from: '', to: '', cls: '', sel: new Set(), moved: [], msg: null, why: '', busy: false, opId: '' };
+const api = async (action, extra) => {
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) })).json();
+  if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
+  return r;
+};
+const at = s => st.kind === 'team' ? s.team : st.leg === 'back' ? s.back : s.go;
+const groups = () => st.kind === 'team' ? st.d.teams : st.d.buses;
+const title = v => st.kind === 'team' ? v : 'باص ' + v;
+const inside = v => st.d.students.filter(s => at(s) === v);
+function count(v) { const l = inside(v); if (st.kind === 'team') return l.length + ' طلاب';
+  const a = l.filter(s => s.band === '4-6').length; return `صفوف 7–11: ${l.length - a} من ${st.d.seats}<br>صفوف 4–6: ${a} من ${st.d.seats}`; }
+const line = s => `<b>${esc(s.name)}</b><small>${esc((st.kind === 'team' ? 'صف ' + s.cls : s.team + ' · صف ' + s.cls))}</small>`;
+const sorted = l => l.sort((a, b) => st.d.teams.indexOf(a.team) - st.d.teams.indexOf(b.team) || a.name.localeCompare(b.name, 'ar'));
+const num = c => Number(String(c).replace(/[٠-٩]/g, x => x.charCodeAt(0) - 0x660).replace(/\D/g, '')) || 0;
+function render() {
+  const d = st.d; if (!d) return;
+  if (!groups().includes(st.from)) { st.from = groups()[0] || ''; st.sel.clear(); }
+  if (!groups().includes(st.to) || st.to === st.from) st.to = groups().find(g => g !== st.from) || '';
+  const all = sorted(inside(st.from)), classes = [...new Set(all.map(s => s.cls))].sort((a, b) => num(a) - num(b));
+  if (st.cls && !classes.includes(st.cls)) st.cls = '';
+  const left = all.filter(s => !st.cls || s.cls === st.cls), right = sorted(inside(st.to)).sort((a, b) => st.moved.includes(b.id) - st.moved.includes(a.id));
+  [...st.sel].forEach(id => { if (!left.some(s => s.id === id)) st.sel.delete(id); }); // only what is on the screen can move
+  const opts = (sel, skip) => groups().filter(g => g !== skip).map(g => `<option value="${esc(g)}" ${g === sel ? 'selected' : ''}>${esc(title(g))}</option>`).join('');
+  const keep = document.querySelectorAll('.ls'), top = [...keep].map(x => x.scrollTop);
+  $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg[0]}" role="alert">${esc(st.msg[1])}</div>` : ''}
+    <div class="seg">${[['bus', '🚌 الباص'], ['team', '👥 الفريق']].map(x => `<button class="${st.kind === x[0] ? 'on' : ''}" data-kind="${x[0]}">${x[1]}</button>`).join('')}</div>
+    ${st.kind === 'bus' && d.hasBack ? `<div class="seg">${[['go', 'الذهاب'], ['back', 'الرجوع (السبت)']].map(x => `<button class="${st.leg === x[0] ? 'on' : ''}" data-leg="${x[0]}">${x[1]}</button>`).join('')}</div>` : ''}
+    <div class="two">
+      <div class="pn"><h4>من</h4><select id="from">${opts(st.from)}</select><div class="cnt">${count(st.from)}</div>
+        <select id="cls" style="font-weight:500;margin-bottom:4px"><option value="">كل الصفوف</option>${classes.map(c => `<option value="${esc(c)}" ${c === st.cls ? 'selected' : ''}>صف ${esc(c)}</option>`).join('')}</select>
+        <div class="ls">${left.map(s => `<button class="n ${st.sel.has(s.id) ? 't' : ''}" data-s="${esc(s.id)}" aria-pressed="${st.sel.has(s.id)}">${st.sel.has(s.id) ? '✓ ' : ''}${line(s)}</button>`).join('') || '<div class="cnt">لا أحد</div>'}</div></div>
+      <button class="go" data-go="1" aria-label="انقل" ${st.sel.size && st.to && !st.busy ? '' : 'disabled'}>${st.busy ? '…' : '←'}${st.sel.size ? `<div style="font-size:13px">${st.sel.size}</div>` : ''}</button>
+      <div class="pn"><h4>إلى</h4><select id="to">${opts(st.to, st.from)}</select><div class="cnt">${count(st.to)}</div>
+        <div class="ls">${right.map(s => `<div class="n ${st.moved.includes(s.id) ? 't' : ''}">${line(s)}</div>`).join('') || '<div class="cnt">لا أحد</div>'}</div></div>
+    </div>
+    <input id="why" type="text" maxlength="80" placeholder="سبب النقل (اختياري)، مثل: طلب إداري" value="${esc(st.why)}" style="width:100%;margin-top:10px">
+    <section class="card"><h2 class="h2" style="margin-bottom:6px">📋 سجل التغييرات</h2>${d.log.length ? d.log.map(x => `<div class="lg"><b>${esc(x.name)}</b> · ${esc(x.note)}<small>${esc(x.by)} · <span dir="ltr">${esc(x.at ? new Date(x.at).toLocaleString('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')}</span></small></div>`).join('') : '<div class="muted">لا يوجد نقل بعد.</div>'}</section>`;
+  document.querySelectorAll('.ls').forEach((x, i) => { x.scrollTop = top[i] || 0; });
+}
+async function load() {
+  try {
+    const r = await api('moveList');
+    if (!r.success) { if (r.code === 'FORBIDDEN') location.href = 'hub.html'; else { st.msg = ['bad', r.error || 'خطأ']; if (st.d) render(); else $('app').innerHTML = `<div class="banner bad">${esc(st.msg[1])}</div>`; } return; }
+    st.d = r; if (!st.leg) st.leg = r.leg; render();
+  } catch (e) { if (e.message !== 'auth' && !st.d) $('app').innerHTML = '<div class="banner warn">تعذّر الاتصال. اضغط «تحديث».</div>'; }
+}
+async function move() {
+  const picked = st.d.students.filter(s => st.sel.has(s.id)); if (!picked.length || st.busy) return;
+  const where = st.kind === 'bus' ? ' (' + (st.leg === 'back' ? 'الرجوع' : 'الذهاب') + ')' : '';
+  if (!confirm('نقل ' + picked.length + ' من ' + title(st.from) + ' إلى ' + title(st.to) + where + '؟\n\n' + picked.map(s => '• ' + s.name).join('\n'))) return;
+  const ids = picked.map(s => s.id), body = { kind: st.kind, leg: st.leg, from: st.from, to: st.to, ids: ids, reason: st.why };
+  const sig = JSON.stringify(body); if (st.sig !== sig) { st.sig = sig; st.opId = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2); } // a retry of the same move is recorded once
+  st.busy = true; st.msg = null; render();
+  try {
+    const r = await api('moveStudents', Object.assign(body, { clientId: st.opId }));
+    if (r.success) { st.msg = ['ok', '✓ نُقل ' + ids.length + ' إلى ' + title(st.to)]; st.moved = ids; st.sel.clear(); st.sig = ''; st.why = ''; }
+    else st.msg = ['bad', r.error || 'لم يتم النقل'];
+  } catch (e) { if (e.message === 'auth') return; st.msg = ['warn', 'تعذّر الاتصال. راجع القوائم ثم أعد المحاولة.']; }
+  await load(); st.busy = false; render(); window.scrollTo(0, 0);
+}
+$('app').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || st.busy) return; const x = b.dataset;
+  if (x.s) { if (st.sel.has(x.s)) st.sel.delete(x.s); else st.sel.add(x.s); }
+  else if (x.kind) { st.kind = x.kind; st.from = st.to = st.cls = ''; st.sel.clear(); st.moved = []; }
+  else if (x.leg) { st.leg = x.leg; st.sel.clear(); st.moved = []; }
+  else if (x.go) { move(); return; }
+  st.msg = null; render();
+});
+$('app').addEventListener('change', e => { const i = e.target.id; if (i === 'from' || i === 'to' || i === 'cls') { st[i] = e.target.value; if (i !== 'to') st.sel.clear(); st.moved = []; st.msg = null; render(); } });
+$('app').addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; });
+window.addEventListener('DOMContentLoaded', load);
+</script>
+</body></html>

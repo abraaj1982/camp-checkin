@@ -1775,4 +1775,16 @@ assert(/^1:\d\/5 2:\d\/2 4:\d\/1$/.test(tot()),'no Stages tab: counted by the nu
  assert(cap('المؤمّل')===cap('4-6 · 14')&&cap('خاتم الأنبياء')===cap('4-6 · 1')&&cap('الحِلم')===cap('7-9 · 9')&&cap('فريق آخر')===null&&cap('')===null,'4-6 names, a name with or without tashkeel, an unknown name has no colour');}
 {const A=post({action:'login',username:'Admin',password:'pw-12345'}).token,r=post({action:'directory',token:A});assert(r.success&&r.students.length&&r.students.every(x=>Object.keys(x).join()==='id,name,team,cls,bus,back,guardian'),'directory: names, team, class and bus only (no phone, no health)');
 assert(!post({action:'directory',token:'x'}).success,'directory: signed in only');}
+// move «from -> to»: buses and teams, several at once, administrator only, all or nothing
+{const A=post({action:'login',username:'Admin',password:'pw-12345'}).token,L=()=>post({action:'moveList',token:A});let m=L();assert(m.success&&m.students.length&&m.buses.length>1&&m.teams.length,'move: the lists');
+const sh=m.students.filter(s=>!s.manual&&s.go&&s.go!=='ولي الأمر'&&s.band),a=sh[0],to=m.buses.find(b=>b!==a.go),M=(o)=>post(Object.assign({action:'moveStudents',token:A,kind:'bus',leg:'go',from:a.go,to,ids:[a.id]},o));
+assert(!M({token:post({action:'login',username:'tent1',password:'te-12345'}).token}).success,'move: administrator only');
+assert(M({ids:[a.id,'no-such']}).code==='NOT_FOUND'&&L().students.find(s=>s.id===a.id).go===a.go,'move: one bad student, nobody moves');
+let r=M({clientId:'mv1',reason:'طلب إداري'});m=L();assert(r.success&&r.moved===1&&m.students.find(s=>s.id===a.id).go===to&&m.log[0].note.indexOf('طلب إداري')!==-1,'move: bus changed and logged');
+assert(M({clientId:'mv1'}).repeated&&M({}).code==='CHANGED','move: a retry is recorded once, a stale list is refused');
+assert(M({from:to,to:a.go}).success,'move: back again');
+{const h=book.Bus.rows[0],id=m.students.find(s=>s.id!==a.id&&s.team===a.team&&!s.manual).id;book.Bus.rows.find(r=>String(r[h.indexOf('Student ID')])===id)[h.indexOf('Team name')]='فريق ثان';for(const k of Object.keys(cache))if(/^students/.test(k))delete cache[k];}
+m=L();const other=m.students.find(s=>s.band===a.band&&s.team&&s.team!==a.team);
+if(other){const T=(o)=>post(Object.assign({action:'moveStudents',token:A,kind:'team',from:a.team,to:other.team,ids:[a.id]},o));assert(T({}).success&&L().students.find(s=>s.id===a.id).team===other.team&&/الفريق/.test(L().log[0].note),'move: team changed and logged');assert(T({from:other.team,to:a.team}).success,'move: team back');}else assert(false,'move: no second team in the test data');
+const far=m.students.find(s=>s.band&&s.band!==a.band&&s.team);if(far)assert(M({kind:'team',from:a.team,to:far.team}).code==='WRONG_BAND','move: not into a team of other grades');else assert(false,'move: no other grades in the test data');}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

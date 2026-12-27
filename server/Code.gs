@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-28.2';
+const BUILD = '2026-12-28.3';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -72,6 +72,8 @@ const ACTIONS_ = {
   tempExit: function(d) { return handleTempExit_(d); },
   busMoveFind: function(d) { return handleBusMoveFind_(d); },
   busMove: function(d) { return handleBusMove_(d); },
+  moveList: function(d) { return handleMoveList_(d); },
+  moveStudents: function(d) { return handleMoveStudents_(d); },
   studentStatus: function(d) { return handleStudentStatus_(d); },
   busState: function(d) { return handleBusState_(d); },
   busStatus: function(d) { return handleBusStatus_(d); },
@@ -186,7 +188,7 @@ function doPost(e) {
     if (AFTER_NOTIFY_.length) { try { flushNotify_(); } catch (e) { /* a notification never breaks the action */ } }
     if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
     if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness', 'dayProgram', 'marketState', 'tentState',
-      'actConfig', 'actState', 'actTotals', 'actAdd', 'actVoid', 'tentSave', 'tentDelete', 'directory', 'marketBuy', 'getMyAccess', 'bulletin', 'roster', 'lookup', 'myCases', 'medClearList', 'pwHelpList', 'busOptions', 'programList', 'receptionList'] /* they change nothing the leader sees */.indexOf(data.action) === -1) clearLeader_();
+      'actConfig', 'actState', 'actTotals', 'actAdd', 'actVoid', 'tentSave', 'tentDelete', 'directory', 'moveList', 'marketBuy', 'getMyAccess', 'bulletin', 'roster', 'lookup', 'myCases', 'medClearList', 'pwHelpList', 'busOptions', 'programList', 'receptionList'] /* they change nothing the leader sees */.indexOf(data.action) === -1) clearLeader_();
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
     return json_(out);
   } catch (error) {
@@ -1788,6 +1790,71 @@ function handleBusMove_(data) {
       appendSafe_(scansSheet_(), [new Date(), s.id, 'busmove', to === GUARDIAN_CELL_ ? '' : to, user.Username, 'admin', clientId, note]);
       writeAudit_(user.Username, 'BUS_MOVE', s.id, note);
       return { success: true, note: note };
+    } finally { unlock_(lock); }
+  });
+}
+
+// ---------------- Move students «from -> to»: several at once, between buses or between teams (administrator only) ----------------
+// Same rules as the single bus move: written into the student register, and every move is a row in the Scans log (from, to, who, when, why).
+const BUS_SEATS_ = 49; // 50 seats with the supervisor
+function moveBand_(s) { const g = gradeOf_(s.cls); return g === null ? '' : g <= 6 ? '4-6' : g <= 9 ? '7-9' : '10-11'; }
+function moveSay_(b) { return b === GUARDIAN_CELL_ ? 'مع ولي الأمر' : b ? 'باص ' + b : 'بلا باص'; }
+function handleMoveList_(data) {
+  return withAuth_(data, isAdmin_, function() {
+    const r = readStudents_(), buses = {}, teams = [], name = {};
+    r.students.concat(r.gone).forEach(function(s) { name[s.id] = s.name; });
+    r.students.forEach(function(s) { [s.busGo, s.busBack].forEach(function(b) { if (b && b !== GUARDIAN_CELL_) buses[b] = 1; }); if (s.team && teams.indexOf(s.team) === -1) teams.push(s.team); });
+    const v = scansSheet_().getDataRange().getValues(), h = v[0] || [], log = [];
+    for (let i = v.length - 1; i >= 1 && log.length < 30; i--) {
+      const act = String(v[i][h.indexOf('Action')]); if (act !== 'busmove' && act !== 'teammove') continue;
+      const id = String(v[i][h.indexOf('StudentID')]).trim();
+      log.push({ name: name[id] || id, note: String(v[i][h.indexOf('Notes')] || ''), by: repUserName_(v[i][h.indexOf('Supervisor')]), at: isoOf_(v[i][h.indexOf('Time')]) });
+    }
+    return { success: true, seats: BUS_SEATS_, leg: r.leg, hasBack: r.cols.back !== -1, buses: Object.keys(buses).sort(function(a, b) { return Number(a) - Number(b); }), teams: teams, log: log,
+      students: r.students.map(function(s) { return { id: s.id, name: s.name, cls: s.cls, team: s.team, band: moveBand_(s), go: s.busGo, back: s.busBack, manual: !!s.manual }; }) };
+  });
+}
+function handleMoveStudents_(data) {
+  return withAuth_(data, isAdmin_, function(user) {
+    const kind = data.kind === 'team' ? 'team' : data.kind === 'bus' ? 'bus' : '', leg = data.leg === 'back' ? 'back' : 'go';
+    const from = String(data.from || '').trim(), to = String(data.to || '').trim(), why = String(data.reason || '').replace(/\s+/g, ' ').trim().slice(0, 80), clientId = String(data.clientId || '').slice(0, 60);
+    const ids = (Array.isArray(data.ids) ? data.ids : []).map(function(x) { return String(x).trim(); }).filter(function(x, i, a) { return x && a.indexOf(x) === i; });
+    const bad = function(code, error) { return { success: false, code: code, error: error }; };
+    if (!kind || !from || !to || from === to || !ids.length || ids.length > 50) return bad('BAD_REQUEST', 'اختر «من» و«إلى» والطلاب');
+    const lock = LockService.getScriptLock(); lock.waitLock(10000);
+    try {
+      if (clientId && scanStates_().clients[clientId + '#0']) return { success: true, repeated: true, moved: ids.length };
+      const r = readStudents_(true), now = function(s) { return kind === 'team' ? s.team : leg === 'back' ? s.busBack : s.busGo; };
+      const list = ids.map(function(id) { return r.students.filter(function(s) { return s.id === id; })[0]; });
+      if (list.some(function(s) { return !s; })) return bad('NOT_FOUND', 'أحد الطلاب غير موجود. حدّث الصفحة');
+      if (list.some(function(s) { return now(s) !== from; })) return bad('CHANGED', 'تغيّرت القوائم. حدّث الصفحة ثم أعد الاختيار');
+      const col = kind === 'team' ? r.cols.team : leg === 'back' ? r.cols.back : r.cols.bus;
+      if (col === -1) return bad('NO_COLUMN', 'العمود غير موجود في سجل الطلاب');
+      if (list.some(function(s) { return s.manual; })) return bad('BAD_REQUEST', 'طالب مضاف يدويًا: عدّله من شاشة «طالب جديد»');
+      if (kind === 'bus') {
+        if (!r.students.some(function(s) { return s.busGo === to || s.busBack === to; }) || to === GUARDIAN_CELL_) return bad('BAD_REQUEST', 'باص غير موجود');
+        // grades 4-6 and 7-11 travel apart with the same bus numbers, so the seats are counted for each of them
+        const full = ['4-6', '7'].some(function(k) {
+          const same = function(s) { return (moveBand_(s) === '4-6') === (k === '4-6'); }, add = list.filter(same).length;
+          return add && r.students.filter(function(s) { return now(s) === to && same(s); }).length + add > BUS_SEATS_;
+        });
+        if (full) return bad('BUS_FULL', 'لا تكفي المقاعد في باص ' + to + ' (' + BUS_SEATS_ + ' طالبًا)');
+      } else {
+        const bands = {}; r.students.forEach(function(s) { if (s.team === to && moveBand_(s)) bands[moveBand_(s)] = 1; });
+        if (!Object.keys(bands).length) Object.keys(ACT_NAMES_).forEach(function(c) { if (ACT_NAMES_[c].indexOf(to) !== -1) bands[c] = 1; }); // a camp team that has just been emptied
+        if (!Object.keys(bands).length) return bad('BAD_REQUEST', 'فريق غير موجود');
+        if (list.some(function(s) { return !bands[moveBand_(s)]; })) return bad('WRONG_BAND', 'الفريق «' + to + '» لصفوف ' + Object.keys(bands).join('، ') + ' فقط');
+      }
+      const sh = SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(SHEET_NAME);
+      // every row is checked before the first write: somebody may have sorted the register meanwhile
+      if (list.some(function(s) { return String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== s.id; })) return bad('RETRY', 'تغيّر ترتيب سجل الطلاب. حاول مرة أخرى');
+      const value = kind === 'bus' && /^\d+$/.test(to) ? Number(to) : to;
+      list.forEach(function(s) { sh.getRange(s._row, col + 1).setValue(cellSafe_(value)); });
+      clearStudentsCache_();
+      const note = (kind === 'team' ? 'الفريق: نُقل من ' + from + ' إلى ' + to : (leg === 'back' ? 'الرجوع' : 'الذهاب') + ': نُقل من ' + moveSay_(from) + ' إلى ' + moveSay_(to)) + (why ? ' (' + why + ')' : '');
+      appendRows_(scansSheet_(), list.map(function(s, i) { return [new Date(), s.id, kind === 'team' ? 'teammove' : 'busmove', kind === 'bus' ? to : '', user.Username, 'admin', clientId ? clientId + '#' + i : '', note]; }));
+      list.forEach(function(s) { writeAudit_(user.Username, kind === 'team' ? 'TEAM_MOVE' : 'BUS_MOVE', s.id, note); });
+      return { success: true, moved: list.length, note: note };
     } finally { unlock_(lock); }
   });
 }
