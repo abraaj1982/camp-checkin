@@ -24,6 +24,7 @@
 .n small{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}div.n{cursor:default}.n.t{background:var(--okbg);border-radius:10px}
 .go{align-self:center;border:0;border-radius:12px;background:#EBBA4E;color:#372A25;font-size:14px;font-weight:800;padding:18px 0;cursor:pointer}.go:disabled{opacity:.35}
 .lg{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}.lg:last-child{border:0}.lg small{display:block;color:var(--muted)}
+.found{margin-bottom:8px}.found:empty{display:none}.found .n{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:4px}
 .mtabs{display:flex;gap:8px;margin:12px 16px 0}.mtabs a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:12px;font-weight:800}.mtabs a.on{background:#EBBA4E;border-color:#EBBA4E;color:#372A25}
 </style>
 </head>
@@ -52,7 +53,7 @@ const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_
   paint();
 })();
 // The names live in this page's memory only: nothing is saved on the phone.
-const st = { d: null, kind: 'bus', leg: '', from: '', to: '', cls: '', sel: new Set(), moved: [], msg: null, why: '', busy: false, opId: '' };
+const st = { d: null, kind: 'bus', leg: '', from: '', to: '', cls: '', sel: new Set(), moved: [], msg: null, why: '', q: '', busy: false, opId: '' };
 const api = async (action, extra) => {
   const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) })).json();
   if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
@@ -65,7 +66,24 @@ const inside = v => st.d.students.filter(s => at(s) === v);
 function count(v) { const l = inside(v); if (st.kind === 'team') return l.length + ' طلاب';
   const a = l.filter(s => s.band === '4-6').length; return `صفوف 7–11: ${l.length - a} من ${st.d.seats}<br>صفوف 4–6: ${a} من ${st.d.seats}`; }
 const line = s => `<b>${esc(s.name)}</b><small>${esc((st.kind === 'team' ? 'صف ' + s.cls : s.team + ' · صف ' + s.cls))}</small>`;
-const sorted = l => l.sort((a, b) => st.d.teams.indexOf(a.team) - st.d.teams.indexOf(b.team) || a.name.localeCompare(b.name, 'ar'));
+const sorted = l => l.sort((a, b) => a.name.localeCompare(b.name, 'ar')); // alphabetical
+// Search by name: press a result and it opens in «من», already ticked.
+const norm = t => String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+const busName = b => b ? (/^\d+$/.test(b) ? 'باص ' + b : b) : 'بلا باص';
+function found() {
+  const words = norm(st.q).split(' ').filter(Boolean); if (!words.length) return '';
+  const l = sorted(st.d.students.filter(s => words.every(w => norm(s.name + ' ' + s.id).includes(w))));
+  if (!l.length) return '<div class="cnt">لا توجد نتيجة</div>';
+  return l.slice(0, 12).map(s => `<button class="n" data-found="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc([s.team, 'صف ' + s.cls, 'الذهاب: ' + busName(s.go), st.d.hasBack ? 'الرجوع: ' + busName(s.back) : ''].filter(Boolean).join(' · '))}</small></button>`).join('') + (l.length > 12 ? '<div class="cnt">اكتب أكثر لتقليل النتائج</div>' : '');
+}
+function pick(id) {
+  const s = st.d.students.find(x => x.id === id); if (!s) return;
+  if (s.manual) { st.msg = ['warn', s.name + ': أُضيف يدويًا في ورقة منفصلة، ويُعدَّل من «طالب جديد»']; }
+  else if (!at(s) || !groups().includes(at(s))) { st.msg = ['warn', s.name + ': ليس له ' + (st.kind === 'team' ? 'فريق' : 'باص') + ' في هذه القائمة (ربما مع ولي الأمر). غيّره من «نقل باص / انسحاب»']; }
+  else { if (st.from !== at(s)) { st.from = at(s); st.sel.clear(); st.moved = []; } st.cls = ''; st.sel.add(s.id); st.msg = null; st.q = ''; }
+  render();
+  const el = [...document.querySelectorAll('[data-s]')].find(x => x.dataset.s === id); if (el) el.closest('.ls').scrollTop = el.offsetTop - el.closest('.ls').offsetTop;
+}
 const num = c => Number(String(c).replace(/[٠-٩]/g, x => x.charCodeAt(0) - 0x660).replace(/\D/g, '')) || 0;
 function render() {
   const d = st.d; if (!d) return;
@@ -80,6 +98,8 @@ function render() {
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg[0]}" role="alert">${esc(st.msg[1])}</div>` : ''}
     <div class="seg">${[['bus', '🚌 الباص'], ['team', '👥 الفريق']].map(x => `<button class="${st.kind === x[0] ? 'on' : ''}" data-kind="${x[0]}">${x[1]}</button>`).join('')}</div>
     ${st.kind === 'bus' && d.hasBack ? `<div class="seg">${[['go', 'الذهاب'], ['back', 'الرجوع (السبت)']].map(x => `<button class="${st.leg === x[0] ? 'on' : ''}" data-leg="${x[0]}">${x[1]}</button>`).join('')}</div>` : ''}
+    <input id="q" type="search" autocomplete="off" placeholder="🔍 ابحث باسم الطالب ثم اضغط عليه" value="${esc(st.q)}" style="width:100%;margin-bottom:6px">
+    <div id="found" class="found">${found()}</div>
     <div class="two">
       <div class="pn"><h4>من</h4><select id="from">${opts(st.from)}</select><div class="cnt">${count(st.from)}</div>
         <select id="cls" style="font-weight:500;margin-bottom:4px"><option value="">كل الصفوف</option>${classes.map(c => `<option value="${esc(c)}" ${c === st.cls ? 'selected' : ''}>صف ${esc(c)}</option>`).join('')}</select>
@@ -116,6 +136,7 @@ async function move() {
 }
 $('app').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled || st.busy) return; const x = b.dataset;
+  if (x.found) { pick(x.found); return; }
   if (x.s) { if (st.sel.has(x.s)) st.sel.delete(x.s); else st.sel.add(x.s); }
   else if (x.kind) { st.kind = x.kind; st.from = st.to = st.cls = ''; st.sel.clear(); st.moved = []; }
   else if (x.leg) { st.leg = x.leg; st.sel.clear(); st.moved = []; }
@@ -123,7 +144,7 @@ $('app').addEventListener('click', e => {
   st.msg = null; render();
 });
 $('app').addEventListener('change', e => { const i = e.target.id; if (i === 'from' || i === 'to' || i === 'cls') { st[i] = e.target.value; if (i !== 'to') st.sel.clear(); st.moved = []; st.msg = null; render(); } });
-$('app').addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; });
+$('app').addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; if (e.target.id === 'q') { st.q = e.target.value; $('found').innerHTML = found(); } }); // only the results are redrawn: the keyboard stays open
 window.addEventListener('DOMContentLoaded', load);
 </script>
 </body></html>
