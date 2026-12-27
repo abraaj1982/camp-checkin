@@ -90,7 +90,8 @@ function results() {
   const words = norm(q).split(' ').filter(Boolean), order = options('team');
   const rows = all.filter(s => F.every(([k]) => !pick[k].size || pick[k].has(val(s, k))) && words.every(w => norm(s.name + ' ' + s.id).includes(w)))
     .sort((a, b) => order.indexOf(val(a, 'team')) - order.indexOf(val(b, 'team')) || a.name.localeCompare(b.name, 'ar'));
-  $('n').textContent = 'العدد: ' + rows.length + (rows.length === all.length ? '' : ' من ' + all.length);
+  const only = F.filter(([k]) => pick[k].size).map(([k, n]) => (k === 'cls' ? 'صف ' : '') + [...pick[k]].map(v => label(k, v)).join('، '));
+  $('n').textContent = rows.length === all.length ? 'العدد: ' + all.length : 'معروض ' + rows.length + ' من ' + all.length + (only.length ? ' (' + only.join(' · ') + ' فقط)' : '');
   $('clear').hidden = !q && F.every(([k]) => !pick[k].size);
   // one card for every bus (its names by team), or for every team
   const byBus = group !== 'team', col = byBus ? group : 'team';
@@ -98,10 +99,10 @@ function results() {
   document.querySelectorAll('[data-group]').forEach(b => b.classList.toggle('on', b.dataset.group === group));
   const heads = '<div class="hd"><i></i><span>الاسم</span><s>الذهاب</s><s>الرجوع</s></div>';
   const name = (x, i) => { const small = 'صف ' + x.cls + (byBus ? '' : ' · ' + x.id),
-    body = `<i>${i + 1}</i><span><b>${esc(x.name)}</b><small>${esc(small)}</small></span><s>${esc(label('bus', busKey(x)))}</s><s class="${retKey(x) === busKey(x) ? '' : 'other'}">${esc(label('ret', retKey(x)))}</s>`;
+    body = `<i>${i + 1}</i><span><b>${esc(x.name)}</b><small>${esc(small)}${x.moves ? ' <u>منقول ▾</u>' : ''}</small></span><s>${esc(label('bus', busKey(x)))}</s><s class="${retKey(x) === busKey(x) ? '' : 'other'}">${esc(label('ret', retKey(x)))}</s>`;
     if (!x.moves) return `<div class="nm">${body}</div>`;
     const when = t => (t ? new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
-    return `<details class="mvd" data-id="${esc(x.id)}" ${open.has(x.id) ? 'open' : ''}><summary class="nm">${body}<u>منقول ▾</u></summary><div class="info">
+    return `<details class="mvd" data-id="${esc(x.id)}" ${open.has(x.id) ? 'open' : ''}><summary class="nm">${body}</summary><div class="info">
       <div><b>الآن:</b> ${esc([x.team, 'الذهاب: ' + label('bus', busKey(x)), 'الرجوع: ' + label('ret', retKey(x)), 'صف ' + x.cls, 'رقمه ' + x.id].filter(Boolean).join(' · '))}</div>
       ${x.moves.map(m => `<div class="one">${esc(m.note)}<small>${esc(m.by)} · <span dir="ltr">${esc(when(m.at))}</span></small></div>`).join('')}</div></details>`; };
   // the same bus number is two journeys: grades 7-11 on Wednesday, grades 4-6 on Friday, so each has its own card
@@ -109,7 +110,8 @@ function results() {
   const cards = byBus ? [['صفوف 7–11', false], ['صفوف 4–6', true]].flatMap(([day, young]) => keys.map(k => [k, rows.filter(x => val(x, col) === k && small4(x) === young), day])) : keys.map(k => [k, rows.filter(x => val(x, 'team') === k), '']);
   $('list').innerHTML = rows.length ? cards.map(([k, l, day]) => { if (!l.length) return '';
     const parts = byBus ? order.filter(t => l.some(x => val(x, 'team') === t)).map(t => `<div class="tm">${dot(t)}${esc(t)} <span>${l.filter(x => val(x, 'team') === t).length}</span></div>` + l.filter(x => val(x, 'team') === t).map(name).join('')).join('') : l.map(name).join('');
-    return `<section class="bc"><h3><div>${byBus ? '🚌 ' + (col === 'ret' ? 'الرجوع: ' : 'الذهاب: ') + esc(label(col, k)) : dot(k) + esc(k)}${day ? `<em>${day}</em>` : ''}</div><span>العدد ${l.length}</span></h3>${heads}${parts}</section>`; }).join('') : '<div class="card muted">لا توجد نتيجة.</div>';
+    const whole = all.filter(x => val(x, col) === k && (!byBus || small4(x) === (day === 'صفوف 4–6'))).length; // a filter is on: «4 of 9», so a part is never read as the whole
+    return `<section class="bc"><h3><div>${byBus ? '🚌 ' + (col === 'ret' ? 'الرجوع: ' : 'الذهاب: ') + esc(label(col, k)) : dot(k) + esc(k)}${day ? `<em>${day}</em>` : ''}</div><span>${l.length === whole ? 'العدد ' + whole : 'معروض ' + l.length + ' من ' + whole}</span></h3>${heads}${parts}</section>`; }).join('') : '<div class="card muted">لا توجد نتيجة.</div>';
 }
 document.addEventListener('toggle', e => { const d = e.target.dataset || {}; if (e.target.classList.contains('mvd')) { if (e.target.open) open.add(d.id); else open.delete(d.id); } }, true);
 document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; results(); } });
