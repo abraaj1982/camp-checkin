@@ -48,7 +48,7 @@ const T = {
  ar: { dir: 'rtl', title: 'طالب جديد', sub: 'للطلبة غير المسجّلين مسبقًا في الكشف', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
   notice: 'هذه الخانة مخصصة للطلبة غير المسجّلين مسبقًا. إذا كان الطالب مسجّلًا فابحث عنه في «الوصول المباشر» ولا تُضِفه هنا. لا يُقبل أي اسم مكرر.',
   name: 'اسم الطالب (كاملًا)', cls: 'الصف', team: 'الفريق', busLbl: 'الباص', noBus: 'بلا باص', shirt: 'مقاس القميص', note: 'ملاحظة', trip: 'مسجّل في الرحلة', yes: 'نعم', no: 'لا',
-  idL: 'رقم الطالب', idPh: 'اتركه فارغًا لتعطيه المنصة', contact: 'رقم ولي الأمر', back: 'باص الرجوع', sameBus: 'نفس باص الذهاب', guardian: 'مع ولي الأمر (بلا باص)', tid: 'رقم التدريس', pasteT: 'تعبئة سريعة', pasteH: 'انسخ سطر الطالب من جوجل شيت أو من أي ملف إكسل والصقه هنا (والأفضل مع سطر العناوين). ما لا تتعرف عليه الشاشة لا تكتبه، بل تخبرك به. تقدر تلصق أكثر من طالب.', pastePh: 'الصق هنا', filled: n => 'عُبّئت ' + n + ' خانات. راجعها ثم اضغط «إضافة الطالب».', next: (i, n) => 'الطالب ' + i + ' من ' + n + '.', skip: 'تخطَّ هذا الطالب', check: 'لم أتعرف على', mapT: 'طابق البيانات مع الخانات', mapH: 'كل سطر: قيمة من الذي نسخته، وأمامها اختر خانتها. ما لا تريده اتركه «تجاهل».', apply: 'املأ الخانات', skipV: '— تجاهل —', remap: 'صحّح مطابقة البيانات', mapMsg: 'ترتيب الأعمدة غير معروف لي. طابقها في القائمة أسفل ثم اضغط «املأ الخانات».', pickName: 'اختر أي قيمة هي «اسم الطالب»', noRead: 'لم أفهم النص، فلم أكتب شيئًا. انسخ سطر الطالب كاملًا، وانسخ معه سطر العناوين إن أمكن.', miss: 'اختر بنفسك', blank: 'فارغ في الجدول الذي نسخته', cutT: 'النص طويل وقُصّ، راجعه',
+  idL: 'رقم الطالب', idPh: 'اتركه فارغًا لتعطيه المنصة', contact: 'رقم ولي الأمر', back: 'باص الرجوع', sameBus: 'نفس باص الذهاب', guardian: 'مع ولي الأمر (بلا باص)', tid: 'رقم التدريس', pasteT: 'تعبئة سريعة', pasteH: 'انسخ سطر الطالب من جوجل شيت أو من أي ملف إكسل والصقه هنا (والأفضل مع سطر العناوين). ما لا تتعرف عليه الشاشة لا تكتبه، بل تخبرك به. تقدر تلصق أكثر من طالب.', pastePh: 'الصق هنا', filled: n => 'عُبّئت ' + n + ' خانات. راجعها ثم اضغط «إضافة الطالب».', next: (i, n) => 'الطالب ' + i + ' من ' + n + '.', skip: 'تخطَّ هذا الطالب', check: 'لم أتعرف على', mapT: 'أين أضع هذه؟', mapH: 'لم أتأكد من هذه القيم فقط. اختر مكان كل واحدة، أو اتركها.', gForm: 'خانات النظام', gInfo: 'معلومات لا تُحفظ في النظام', remap: 'اعرض كل ما قرأته', hideR: 'إخفاء', noRead: 'لم أفهم النص، فلم أكتب شيئًا. انسخ سطر الطالب كاملًا، وانسخ معه سطر العناوين إن أمكن.', miss: 'اختر بنفسك', blank: 'غير موجود فيما نسخته', cutT: 'النص طويل وقُصّ، راجعه',
   edit: 'تعديل', editing: n => 'تعديل بيانات: ' + n, save: 'حفظ التعديل', cancel: 'إلغاء', saved: n => 'حُفظ تعديل ' + n, keep: 'مكتوب. اتركه فارغًا لإبقائه', idFixed: 'رقمه لا يتغير', gone: 'انسحب', inSheetNote: 'يُحفظ الطالب في سجل الطلاب مباشرة، ويظهر في كل الشاشات فورًا.', by: 'أضافه', saving: 'جارٍ الحفظ…',
   dob: 'تاريخ الميلاد', food: 'الحساسية الغذائية', medical: 'الحالة الصحية', optional: 'اختياري', pick: 'اختر', bus: n => 'باص ' + n,
   add: 'إضافة الطالب', added: (id, n) => `تمت إضافة ${n}. رقمه: ${id}`, addedList: 'أُضيفوا يدويًا', noAdded: 'لم يُضف أحد بعد.',
@@ -57,7 +57,7 @@ const T = {
  en: { dir: 'ltr', title: 'New student', sub: 'For students not registered in advance', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
   notice: 'This screen is for students NOT registered in advance. If the student is registered, find him in “Direct Arrival” and do not add him here. No duplicate name is accepted.',
   name: 'Student full name', cls: 'Class', team: 'Team', busLbl: 'Bus', noBus: 'No bus', shirt: 'Shirt size', note: 'Note', trip: 'Registered for the trip', yes: 'Yes', no: 'No',
-  idL: 'Student number', idPh: 'Leave empty: the platform gives one', contact: 'Guardian phone', back: 'Return bus', sameBus: 'Same as arrival', guardian: 'With his guardian (no bus)', tid: 'Teaching number', pasteT: 'Quick fill', pasteH: 'Copy the student’s row from Google Sheets (first column to last) and paste it here: the fields fill by themselves. Several students can be pasted.', pastePh: 'Paste here', filled: n => n + ' fields filled. Check them, then press “Add student”.', next: (i, n) => 'Student ' + i + ' of ' + n + '.', skip: 'Skip this student', check: 'Not recognised', mapT: 'Match the values to the fields', mapH: 'Each line: a value you copied; choose its field. Leave «ignore» for the rest.', apply: 'Fill the fields', skipV: '— ignore —', remap: 'Correct the matching', mapMsg: 'I do not know this column order. Match the values below, then press «Fill the fields».', pickName: 'Choose which value is the student name', noRead: 'Could not read the text. Copy the whole row from Google Sheets.', miss: 'Choose yourself', blank: 'Empty in the copied row', cutT: 'Too long and was cut, check it',
+  idL: 'Student number', idPh: 'Leave empty: the platform gives one', contact: 'Guardian phone', back: 'Return bus', sameBus: 'Same as arrival', guardian: 'With his guardian (no bus)', tid: 'Teaching number', pasteT: 'Quick fill', pasteH: 'Copy the student’s row from Google Sheets (first column to last) and paste it here: the fields fill by themselves. Several students can be pasted.', pastePh: 'Paste here', filled: n => n + ' fields filled. Check them, then press “Add student”.', next: (i, n) => 'Student ' + i + ' of ' + n + '.', skip: 'Skip this student', check: 'Not recognised', mapT: 'Where do these go?', mapH: 'Only the values I am not sure of. Choose a place for each, or leave it.', gForm: 'Platform fields', gInfo: 'Not kept in the platform', remap: 'Show everything I read', hideR: 'Hide', noRead: 'Could not read the text. Copy the whole row from Google Sheets.', miss: 'Choose yourself', blank: 'Empty in the copied row', cutT: 'Too long and was cut, check it',
   edit: 'Edit', editing: n => 'Editing: ' + n, save: 'Save changes', cancel: 'Cancel', saved: n => 'Saved: ' + n, keep: 'Written. Leave empty to keep it', idFixed: 'The number does not change', gone: 'Withdrew', inSheetNote: 'The student is saved in the student register and appears on every screen at once.', by: 'Added by', saving: 'Saving…',
   dob: 'Date of birth', food: 'Food allergy', medical: 'Medical condition', optional: 'optional', pick: 'Choose', bus: n => 'Bus ' + n,
   add: 'Add student', added: (id, n) => `${n} added. Number: ${id}`, addedList: 'Added by hand', noAdded: 'Nobody added yet.',
@@ -65,7 +65,7 @@ const T = {
   error: 'Connection problem. Try again.', sessionEnd: 'Session expired. Please log in again.', codes: { DUPLICATE_NAME: 'This student is already registered. He cannot be added twice.', BAD_REQUEST: 'Check the data (name and class are required)', BAD_DOB: 'The date of birth is not valid', BAD_PHONE: 'The guardian phone is not valid', BAD_ID: 'Student number: digits or English letters only', DUPLICATE_ID: 'This number belongs to another student', NOT_ADDED: 'Only students added by hand are edited here', ARRIVED: 'He is already recorded on a bus or in the camp: the bus and class cannot change here', RETRY: 'The sheet order changed. Try again' } }
 };
 const EMPTY = { id: '', name: '', cls: '', team: '', bus: '', back: '', shirt: '', note: '', trip: '', food: '', medical: '', dob: '', contact: '', tid: '' };
-const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), added: [], teams: [], buses: [], backs: [], hasBack: false, inSheet: false, edit: null, cols: null, names: null, queue: [], qAll: 0, classes: [], msg: null, map: null, f: Object.assign({}, EMPTY), last: null, dup: null };
+const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), added: [], teams: [], buses: [], backs: [], hasBack: false, inSheet: false, edit: null, cols: null, names: null, queue: [], qAll: 0, classes: [], msg: null, items: null, allRead: false, f: Object.assign({}, EMPTY), last: null, dup: null };
 const L = () => T[st.lang];
 async function api(action, extra) {
   const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) })).json();
@@ -81,7 +81,7 @@ async function addStudent() {
   try {
     const body = { name: f.name, cls: f.cls, team: f.team, bus: f.bus, back: f.back, shirt: f.shirt, note: f.note, trip: f.trip, dob: f.dob, foodAllergy: f.food, medical: f.medical, contact: f.contact, tid: f.tid };
     const r = ed ? await api('studentEdit', Object.assign(body, { studentId: ed.id })) : await api('studentAdd', Object.assign(body, { id: f.id, clientId: st.addId || (st.addId = uid()) }));
-    if (r.success) { st.last = ed ? null : { id: r.id, name: r.name }; st.dup = null; say('ok', ed ? L().saved(r.name) : L().added(r.id, r.name)); st.f = Object.assign({}, EMPTY); st.addId = null; st.edit = null; st.busy = false; if (!ed && st.queue.length) { const ok = st.msg.t; nextPasted(); st.msg.t = ok + ' — ' + st.msg.t; } await load(); window.scrollTo(0, 0); return; }
+    if (r.success) { st.last = ed ? null : { id: r.id, name: r.name }; st.dup = null; say('ok', ed ? L().saved(r.name) : L().added(r.id, r.name)); st.f = Object.assign({}, EMPTY); st.addId = null; st.edit = null; st.items = null; st.busy = false; if (!ed && st.queue.length) { const ok = st.msg.t; nextPasted(); st.msg.t = ok + ' — ' + st.msg.t; } await load(); window.scrollTo(0, 0); return; }
     if (r.code === 'DUPLICATE_NAME') { st.dup = r.existing; st.msg = null; } else say('bad', errText(r));
   } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
   st.busy = false; render(); window.scrollTo(0, 0);
@@ -99,17 +99,17 @@ function dobIso(v) { const t = latin(v), p = (y, m, d) => (m >= 1 && m <= 12 && 
 function valueFor(k, v) {
   v = String(v || '').trim(); if (!v) return ''; const pick = l => l.find(x => norm(x) === norm(v)) || null, dig = (/\d+/.exec(latin(v)) || [''])[0];
   if (k === 'bus' || k === 'back') return /ولي|أهل|اهل|guardian|parent/i.test(v) ? 'guardian' : (k === 'bus' ? st.buses : st.backs).find(b => b === dig) || null;
-  if (k === 'team') return pick(st.teams); if (k === 'cls') { const w = Object.keys(ORD).find(o => norm(v).replace(/^(الصف |صف )?ال/, '') === norm(o)), d2 = dig || (w ? String(ORD[w]) : ''); return pick(st.classes) || (d2 && st.classes.find(c => latin(c) === d2)) || null; }
+  if (k === 'team') return pick(st.teams); if (k === 'cls') { const w = gradeWord(v), d2 = w ? String(ORD[w]) : dig; return pick(st.classes) || (d2 && st.classes.find(c => latin(c) === d2 || String(ORD[gradeWord(c)]) === d2)) || null; }
   if (k === 'trip') return /^(نعم|ن|yes|y|true|1|✓|✔|x)$/i.test(v) ? '1' : ''; if (k === 'dob') return dobIso(v) || null;
   if (k === 'contact') { const n = latin(v).replace(/\D/g, ''); return n.length >= 8 && n.length <= 15 ? n : null; }
   if (k === 'id' || k === 'tid') { const n = latin(v); return /^[a-z]?\d{1,12}$/i.test(n) ? n : null; }
-  if (k === 'shirt') { const z = latin(v).toUpperCase().replace(/\s+/g, ''); return /^(\d?X{0,4}[SML]|\d{1,2}|\d{1,2}[-–\/]\d{1,2})$/.test(z) ? z : null; } // a size only: never a name that landed here
+  if (k === 'shirt') { const z = latin(v).toUpperCase().replace(/[\s.]+/g, '').replace(/اكس|إكس/g, 'X').replace(/لارج|LARGE/, 'L').replace(/ميديم|ميديوم|MEDIUM/, 'M').replace(/سمول|SMALL/, 'S'); return /^(\d?X{0,4}[SML]|\d{1,2}|\d{1,2}[-–\/]\d{1,2})$/.test(z) ? z : null; } // a size only: never a name that landed here
   if (k === 'name') return /\d|@/.test(latin(v)) || !/[a-z\u0621-\u064A]{2}/i.test(v) ? null : v.slice(0, 60);
   return v.slice(0, 100);
 }
 // The registration tab has 40 columns in another order than the Bus tab. A row copied without its titles is compared with BOTH, at every
 // starting column, by what the values look like (a phone, a size, a date...), and the best match is used. No clear match = nothing is filled.
-const REG = ['الرقم', 'اسم الطالب', 'المخيم', 'الصف', 'لون الفريق', 'اسم الفريق', 'رقم المنطقة (Zone)', 'رقم الباص', 'رقم التدريس', 'الرقم المدني', 'تاريخ الميلاد', 'المدرسة', 'نوع المدرسة', 'هاتف الطالب', 'إيميل الطالب', 'ولي الأمر', 'القرابة', 'هاتف ولي الأمر', 'إيميل ولي الأمر', 'هاتف ولي أمر ثاني', 'إيميل ولي أمر ثاني', 'عنده حساسية؟', 'نوع الحساسية', 'حالات إضافية', 'ملاحظة ولي الأمر (الحساسية)', 'فصيلة الدم', 'المقاس', 'الوزن', 'الطول', 'الحافلة'];
+const REG = ['الرقم', 'اسم الطالب', 'المخيم', 'الصف', 'لون الفريق', 'اسم الفريق', 'رقم المنطقة (Zone)', 'رقم الباص', 'رقم التدريس', 'الرقم المدني', 'تاريخ الميلاد', 'المدرسة', 'نوع المدرسة', 'هاتف الطالب', 'إيميل الطالب', 'ولي الأمر', 'القرابة', 'هاتف ولي الأمر', 'إيميل ولي الأمر', 'هاتف ولي أمر ثاني', 'إيميل ولي أمر ثاني', 'عنده حساسية؟', 'نوع الحساسية', 'حالات إضافية', 'ملاحظة ولي الأمر (الحساسية)', 'فصيلة الدم', 'المقاس', 'الوزن', 'الطول', 'الحافلة', 'المهارات', 'كرة القدم', 'الطائرة', 'اللياقة', 'ثقافة عامة', 'ثقافة دينية', 'منطقة السكن', 'تاريخ التسجيل', 'حالة الدفع', 'أول ظهور في النظام'];
 const LOOK = h => { const k = keyOf(h), n = norm(h); if (k && ['medical', 'foodAllergy', 'note', 'trip'].indexOf(k) === -1) return v => valueFor(k, v) !== null; if (/ايميل|email/.test(n)) return v => /@/.test(v); if (/^هاتف/.test(n)) return v => valueFor('contact', v) !== null;
   if (n === 'الرقم المدني') return v => /^\d{5,12}$/.test(latin(v)); if (/^عنده حساسيه|^الحافله$/.test(n)) return v => /^(نعم|لا)$/.test(v); if (n === 'فصيله الدم') return v => /^(a|b|ab|o)\s*[+-]?/i.test(v); if (n === 'الوزن' || n === 'الطول') return v => /^[\d.]+/.test(latin(v));
   return v => (/@|^\+?\d{8,}$/.test(latin(v)) ? false : null); }; // free text: only a phone or an e-mail there is wrong
@@ -117,10 +117,10 @@ function titlesFor(rows) { // which column is which, for a row without titles
   const bus = []; if (st.cols) Object.keys(KEYF).forEach(k => { if (st.cols[k] >= 0) bus[st.cols[k]] = (st.names[k] || [k])[0]; });
   const w = Math.max.apply(null, rows.map(r => r.length)); let best = null, tie = false;
   [Array.from(bus, x => x || ''), REG].forEach(t => { const looks = t.map(x => (x ? LOOK(x) : () => null)), at = t.findIndex(x => keyOf(x) === 'name');
-    for (let o = 0; o <= at; o++) { let n = 0; rows.slice(0, 5).forEach(r => { r.forEach((v, i) => { if (!v) return; const f = looks[i + o]; if (!f) return; const ok = f(v); n += ok === null ? 0 : ok ? 2 : -3; }); if (!r[at - o]) n -= 9; });
+    for (let o = 0; o <= at; o++) { let n = 0, odd = 0; rows.slice(0, 5).forEach(r => { r.forEach((v, i) => { if (!v) return; const f = looks[i + o]; if (!f) return; const ok = f(v); n += ok === null ? 0 : ok ? 2 : -3; if (ok === false) odd++; }); if (!r[at - o]) n -= 9; }); if (odd > Math.min(rows.length, 5)) n = -99;
       const cand = { n: n, t: Array.from({ length: w }, (_, i) => t[i + o] || '') };
       if (!best || n > best.n) { best = cand; tie = false; } else if (n === best.n && cand.t.map(keyOf).join() !== best.t.map(keyOf).join()) tie = true; } });
-  return best && best.n >= 4 && !tie ? best.t : null;
+  return best && best.n >= 8 && !tie ? best.t : null;
 }
 // The registration tab writes the health in four columns; the Bus tab has two. The same rule that built the Bus tab.
 function healthOf(o) {
@@ -130,75 +130,119 @@ function healthOf(o) {
   if (food) return { foodAllergy: h || t, medical: more || cat !== 'حساسية طعام' ? h || more : '' };
   return { medical: [cat && cat !== 'أخرى' ? cat : '', more, h].filter(Boolean).join(': ') };
 }
-function rowOf(titles, r) { const o = {}, raw = {}; r.forEach((v, i) => { if (!v || !titles[i]) return; const k = keyOf(titles[i]); raw[norm(titles[i])] = v; if (k && !o[k]) o[k] = v; }); if (Object.keys(raw).some(k => /حساسيه/.test(k)) || raw['حالات اضافيه']) { const h = healthOf(raw); Object.keys(h).forEach(k => { if (h[k] && !o[k]) o[k] = h[k]; }); } return o; }
-function readPasted(text) {
-  const out = [];
-  if (text.indexOf('\t') !== -1) {
-    let rows = cellsOf(text), titles = rows[0];
-    if (rows.length >= 3 && rows.every(r => r.length <= 2) && rows.filter(r => keyOf(r[0])).length >= 3) rows = [rows.map(r => r[0]), rows.map(r => r[1] || '')], titles = rows[0]; // title | value, one under the other
-    if (titles.map(keyOf).filter(Boolean).length >= 3) rows = rows.slice(1); // the title row was copied too
-    else titles = titlesFor(rows);
-    if (titles) rows.forEach(r => { const o = rowOf(titles, r); if (o.name) out.push(o); });
-  } else {
-    let o = {}; text.split(/\n/).forEach(line => { const m = /^\s*[-•]?\s*([^:：=]{2,30})[:：=]\s*(.+)$/.exec(line), k = m && keyOf(m[1]); if (!k) return; if (k === 'name' && o.name) { out.push(o); o = {}; } o[k] = m[2].trim(); }); if (o.name) out.push(o);
-  }
-  return out;
-}
-function nextPasted() {
-  const l = L(), o = st.queue.shift(), bad = [], cut = [], f = Object.assign({}, EMPTY); let n = 0; if (!o) return;
-  const lab = { id: l.idL, name: l.name, team: l.team, bus: l.busLbl, back: l.back, tid: l.tid, contact: l.contact, cls: l.cls, shirt: l.shirt, foodAllergy: l.food, medical: l.medical, dob: l.dob, trip: l.trip, note: l.note };
-  Object.keys(o).forEach(k => { const v = valueFor(k, o[k]); if (v === null) bad.push(lab[k] + ' «' + o[k].slice(0, 30) + '»'); else if (v !== '') { f[KEYF[k]] = v; n++; if ((k === 'medical' || k === 'foodAllergy') && o[k].length > 100) cut.push(lab[k]); } });
-  const none = ['team', 'back', 'contact', 'dob', 'tid', 'shirt'].filter(k => !o[k] && (k !== 'back' || st.hasBack)).map(k => lab[k]);
-  if (f.back === f.bus) f.back = '';
-  const miss = [['bus', l.busLbl], ['cls', l.cls]].filter(x => !f[x[0]]).map(x => x[1]);
-  st.f = f; st.addId = null; st.dup = null; st.last = null;
-  say(bad.length || miss.length || cut.length ? 'warn' : 'ok', (st.qAll > 1 ? l.next(st.qAll - st.queue.length, st.qAll) + ' ' : '') + l.filled(n) + (bad.length ? ' ' + l.check + ': ' + bad.join('، ') + '.' : '') + (miss.length ? ' ' + l.miss + ': ' + miss.join('، ') + '.' : '') + (none.length ? ' ' + l.blank + ': ' + none.join('، ') + '.' : '') + (cut.length ? ' ' + l.cutT + ': ' + cut.join('، ') + '.' : ''));
-}
-// Any layout (an Excel file of another shape): every pasted value is shown with the field it goes to. It is guessed from what the value
-// looks like, the person corrects it, and the choice is remembered for the next row of the same width. Nothing is sent to the server here.
+// ---- Reading any file. Every pasted value becomes {t: title, v: value, k: where it goes}. k is a field of the form, or «x-...» = understood, but the
+// platform has no field for it (mother, school...), or '' = not sure: only these are shown to the person to choose. Nothing is sent anywhere here.
+const INFO = { 'x-mother': ['اسم الأم', 'Mother'], 'x-father': ['اسم الأب / ولي الأمر', 'Father / guardian'], 'x-phone': ['هاتف آخر', 'Another phone'], 'x-civil': ['الرقم المدني', 'Civil number'], 'x-school': ['المدرسة', 'School'], 'x-other': ['معلومة أخرى', 'Other'] };
 const ORD = { 'رابع': 4, 'خامس': 5, 'سادس': 6, 'سابع': 7, 'ثامن': 8, 'تاسع': 9, 'عاشر': 10, 'حادي عشر': 11 };
 const FIELDS = () => { const l = L(); return { name: l.name, cls: l.cls, team: l.team, bus: l.busLbl, back: l.back, contact: l.contact, shirt: l.shirt, dob: l.dob, tid: l.tid, id: l.idL, foodAllergy: l.food, medical: l.medical, note: l.note, trip: l.trip }; };
-function cellsFrom(text) { // one student: the cells and, when the title row was copied too, their titles
-  if (text.indexOf('\t') !== -1) { const r = cellsOf(text); if (r.length >= 2) return { labels: r[0], values: r[r.length - 1] }; return { labels: [], values: r[0] || [] }; }
-  return { labels: [], values: text.split(/\n| {2,}|[،;|]/).map(x => x.trim()).filter(Boolean) };
+const isPhone = v => /^(00|\+)?(968|971|966|965|973|974)?\d{8,9}$/.test(latin(v).replace(/[\s()-]/g, '')) && !/^(19|20)\d{6}$/.test(latin(v)), NONE = /^(لا|لا ?يوجد|لا ?توجد|لاشيء|لا شيء|لا شي|none|no|nil|n\/a|-+|ـ+)$/i;
+// What a title means, by its words and not by its exact spelling.
+function meaning(h) {
+  const n = norm(h).replace(/[؟?:*_\/\\.-]+/g, ' ').replace(/\s+/g, ' ').trim(), w = n.split(' '), has = (...l) => l.some(x => w.includes(x)); if (!n) return '';
+  const phone = /هاتف|جوال|موبايل|نقال|واتس|تواصل|phone|mobile|contact/.test(n), num = phone || (/رقم/.test(n) && !/مدني|بطاق/.test(n)), mail = /ايميل|بريد|email|mail/.test(n);
+  if (mail) return 'x-other'; if (/مدني|بطاق|civil|national|هويه/.test(n)) return 'x-civil';
+  if (has('الام', 'ام', 'امه', 'والده', 'الوالده', 'والدته', 'mother')) return num ? 'p-mother' : 'x-mother';
+  if (/قرابه|relation/.test(n)) return 'x-other';
+  if (has('ولي', 'الاب', 'اب', 'والد', 'الوالد', 'father', 'guardian', 'parent')) return num ? (/ثاني|اخر|second/.test(n) ? 'x-phone' : 'p-father') : /ملاحظ|note/.test(n) ? 'note' : 'x-father';
+  if (/طوار|emergency/.test(n)) return 'x-phone'; if (phone) return /طالب|student/.test(n) ? 'p-student' : 'p-any';
+  if (/ميلاد|birth|dob/.test(n)) return 'dob'; if (/رجوع|عوده|return/.test(n)) return 'back'; if (n === 'الحافله') return 'x-other'; if (/باص|حافله|bus/.test(n)) return 'bus';
+  if (/مدرسه|school/.test(n)) return 'x-school'; if (/تدريس/.test(n) && /رقم|id/.test(n)) return 'tid';
+  if (/لون|color|colour/.test(n)) return 'x-other'; if (/فريق|team/.test(n)) return 'team'; if (has('الصف', 'صف', 'class', 'grade', 'المرحله')) return 'cls';
+  if (/مقاس|قميص|تيشيرت|size|shirt/.test(n)) return 'shirt'; if (/غذا|طعام|food|allerg|حساسي/.test(n)) return 'foodAllergy'; if (/صحي|مرض|امراض|طبي|medical|health|علاج|ادويه|دواء/.test(n)) return 'medical';
+  if (/رحله|trip/.test(n)) return 'trip'; if (/ملاحظ|note|remark/.test(n)) return 'note'; if (/رقم الطالب|student (id|no|number)/.test(n)) return 'id';
+  if (has('الاول', 'first')) return 'n1'; if (has('الجد', 'جد', 'middle')) return 'n3'; if (/قبيله|عائله|لقب|family|last name|surname/.test(n)) return 'n4';
+  if (/اسم|name/.test(n)) return /مخيم|منطق|ولايه|camp/.test(n) ? 'x-other' : 'name';
+  if (/^(م|#|no|الرقم|رقم|ت|تسلسل|المخيم|timestamp|الطول|الوزن|فصيله الدم|الجنسيه|الجنس|العنوان|الولايه|المنطقه|السكن|العمر)$|تسجيل|دفع|منطقه|zone|مهار/.test(n)) return 'x-other';
+  return '';
 }
-function guess(labels, values) {
-  const map = values.map(() => ''), used = {}, set = (i, k) => { if (!map[i] && !used[k] && values[i]) { map[i] = k; used[k] = 1; } };
-  labels.forEach((t, i) => { const k = keyOf(t); if (k) set(i, k); });
-  try { const m = JSON.parse(pref.get('pastemap', 'null')); if (m && m.n === values.length && !labels.length) m.map.forEach((k, i) => { if (k) set(i, k); }); } catch (e) {}
-  const each = (k, test) => values.forEach((v, i) => { if (!used[k] && !map[i] && v && test(v, latin(v).replace(/[\s-]/g, ''))) set(i, k); });
-  each('contact', (v, n) => /^(\+|00)?(968)?[79]\d{7}$/.test(n));
-  each('dob', v => !!dobIso(v));
-  each('tid', (v, n) => /^s\d{2,6}$/i.test(n));
-  each('team', v => valueFor('team', v) !== null);
-  each('shirt', (v, n) => /^(\d?X{0,3}[SML]|XS)$/i.test(n));
-  each('cls', v => /صف|grade/i.test(v) ? valueFor('cls', v) !== null : Object.keys(ORD).some(o => norm(v).replace(/^ال/, '') === norm(o)));
-  each('bus', v => /باص|bus/i.test(v) && valueFor('bus', v) !== null);
-  each('name', v => !/\d|@/.test(latin(v)) && v.split(/\s+/).length >= 2 && /[\u0621-\u064A]/.test(v) && !/صف|باص|مدرسة|فريق/.test(v));
-  each('cls', (v, n) => /^([4-9]|1[01])$/.test(n));
-  return map;
+const nameLike = v => { const w = v.trim().split(/\s+/); return w.length >= 2 && w.length <= 9 && !/[\d@:\/()+،,]/.test(latin(v)) && /^[\u0621-\u0652\u0640a-z\s.'-]+$/i.test(v) && !/(^|\s)(من|في|لا|نعم|مع|يوجد|على|الى|إلى|عنده|يعاني|ولكن|منطقة|ولاية|محافظة|شارع|برنامج|مخيم|الصف|صف|باص|فريق|ممتاز|جيد)(\s|$)|مدرس|حساسي|school|grade|bus|team/i.test(v); };
+// A row without titles: what each value is, from the value itself and from the teams, grades and buses already in the register.
+function guess(vals) {
+  const k = vals.map(() => ''), free = (i) => !k[i] && vals[i], each = (key, test, many) => { vals.forEach((v, i) => { if (free(i) && (many || !k.includes(key)) && test(v, latin(v).trim())) k[i] = key; }); };
+  each('x-other', v => /@/.test(v) || /^(نعم|لا|ذكر|أنثى|yes|no|عماني|عمانية|(a|b|ab|o)[+-])$/i.test(v.trim()), true);
+  each('dob', v => !!dobIso(v)); each('x-other', v => !!dobIso(v), true);
+  each('contact', v => isPhone(v)); each('x-phone', v => isPhone(v), true);
+  each('tid', (v, n) => /^s\d{2,6}$/i.test(n)); each('team', v => valueFor('team', v.replace(/^فريق\s+/, '')) !== null);
+  each('back', v => /رجوع|عودة/.test(v) && valueFor('back', v) !== null); each('bus', v => /باص|حافلة|bus/i.test(v) && valueFor('bus', v) !== null);
+  each('shirt', v => !/^\d/.test(latin(v)) && valueFor('shirt', v) !== null || /^\dX{1,3}L$/i.test(v.trim()));
+  each('cls', v => gradeWord(v) || (/صف|grade|class/i.test(v) && valueFor('cls', v) !== null)); each('x-school', v => /مدرس|school/i.test(v), true);
+  each('foodAllergy', v => /حساسي/.test(v) && /طعام|بيض|حليب|مكسر|سمك|فول|جوز|سمسم|غذا/.test(v)); each('medical', v => /حساسي|ربو|سكري|G6PD|أنيميا|انيميا|صرع|قلب/i.test(v));
+  each('x-civil', (v, n) => /^\d{5,12}$/.test(n), true);
+  // a lone 4..11 is the grade; two such numbers (row number, bus...) are not guessed
+  if (!k.includes('cls')) { const c = vals.map((v, i) => i).filter(i => free(i) && /^\d{1,2}$/.test(latin(vals[i]).trim()) && valueFor('cls', vals[i]) !== null && +latin(vals[i]) >= 4); if (c.length === 1) k[c[0]] = 'cls'; }
+  // Names: the student's name carries his father's («كرار علي حسن» … «علي حسن»), the mother's name does not.
+  const c = vals.map((v, i) => i).filter(i => free(i) && nameLike(vals[i])), tk = i => norm(vals[i]).split(' ').filter(x => x !== 'بن' && x !== 'بنت' && x !== 'ابن');
+  const inside = (f, x) => { const a = tk(f), b = tk(x); return a.length >= 2 && b.indexOf(a[0]) >= 1 && b[b.indexOf(a[0]) + 1] === a[1]; };
+  const kid = c.find(x => c.some(f => f !== x && inside(f, x)));
+  if (kid !== undefined) c.forEach(i => { k[i] = i === kid ? 'name' : inside(i, kid) ? 'x-father' : 'x-mother'; });
+  else if (c.length === 1) k[c[0]] = 'name'; // several unrelated names: the person chooses, never a guess
+  return k;
 }
-function applyMap() {
-  const m = st.map, o = {}; m.sel.forEach((k, i) => { if (k && m.values[i]) o[k] = o[k] ? o[k] + ' ' + m.values[i] : m.values[i]; });
-  if (!o.name) { say('bad', L().pickName); render(); return; }
-  pref.set('pastemap', JSON.stringify({ n: m.values.length, map: m.sel }));
-  st.queue = [o]; st.qAll = 1; nextPasted(); m.done = true; render(); window.scrollTo(0, 0);
+const gradeWord = v => { const x = norm(v).replace(/^(الصف|صف)\s+/, '').replace(/^ال/, ''); return Object.keys(ORD).find(o => x === norm(o) || x === norm(o).replace('عشر', 'عشره')); };
+function byTitles(titles, r) {
+  const it = r.map((v, i) => ({ t: titles[i] || '', v: v, k: meaning(titles[i] || '') })).filter(x => x.v);
+  it.forEach(x => { const e = keyOf(x.t); if (!x.k && e) x.k = e; if (['foodAllergy', 'medical', 'note'].includes(x.k) && NONE.test(x.v.trim())) x.k = 'x-other'; });
+  // the guardian's phone: father / guardian, then a plain phone, then the mother, then the student
+  const p = ['p-father', 'p-any', 'p-mother', 'p-student'].map(q => it.find(x => x.k === q && valueFor('contact', x.v) !== null)).find(Boolean); it.forEach(x => { if (/^p-/.test(x.k)) x.k = x === p ? 'contact' : 'x-phone'; });
+  // a name written in separate columns is joined
+  if (!it.some(x => x.k === 'name' && x.v.split(' ').length > 1)) { const first = it.find(x => x.k === 'n1') || it.find(x => x.k === 'name'), rest = [it.find(x => x.k === 'x-father'), it.find(x => x.k === 'n3'), it.find(x => x.k === 'n4')].filter(Boolean); if (first && (rest.length || first.k === 'n1')) { it.unshift({ t: first.t, v: [first].concat(rest).map(x => x.v).join(' '), k: 'name' }); first.k = 'x-other'; } }
+  it.forEach(x => { if (/^n\d$/.test(x.k)) x.k = 'x-other'; });
+  // the same field twice: the first one that can be read; untitled values are guessed
+  const loose = it.filter(x => !x.t), g = guess(loose.map(x => x.v)); loose.forEach((x, i) => { if (!it.some(y => y !== x && y.k === g[i])) x.k = g[i]; });
+  const seen = {}; it.forEach(x => { if (x.k && !/^x-/.test(x.k)) { if (seen[x.k]) x.k = valueFor(x.k, seen[x.k].v) === null ? ((seen[x.k].k = 'x-other'), (seen[x.k] = x), x.k) : 'x-other'; else seen[x.k] = x; } });
+  return it;
 }
-function mapCard() {
-  const m = st.map, l = L(); if (!m || st.edit) return '';
-  if (m.done) return `<section class="card"><button class="btn full" data-remap="1">✏️ ${l.remap}</button></section>`;
-  const F = FIELDS(), rows = m.values.map((v, i) => v ? `<div class="mp"><div class="v">${m.labels[i] ? `<small>${esc(m.labels[i])}</small>` : ''}${esc(v.slice(0, 80))}</div><select data-map="${i}" aria-label="${esc(v.slice(0, 40))}"><option value="">${l.skipV}</option>${Object.keys(F).map(k => `<option value="${k}" ${m.sel[i] === k ? 'selected' : ''}>${esc(F[k])}</option>`).join('')}</select></div>` : '').join('');
-  return `<section class="card" id="mapCard"><h2 class="h2" style="margin-bottom:4px">${l.mapT}</h2><div class="muted" style="font-size:13.5px;margin-bottom:6px">${l.mapH}</div>${rows}<button class="btn go full" data-apply="1" style="margin-top:10px">${l.apply}</button></section>`;
+function byLayout(titles, r) { // the two tabs of our own sheet
+  const raw = {}, it = byTitles(titles, r); r.forEach((v, i) => { if (v && titles[i]) raw[norm(titles[i])] = v; });
+  it.forEach(x => { const e = keyOf(x.t); if (e && !it.some(y => y.k === e)) x.k = e; if (!x.k || /^ملاحظه ولي الامر/.test(norm(x.t))) x.k = 'x-other'; });
+  if (/^(الام|ام|والده|الوالده|mother)$/.test(raw['القرابه'] ? norm(raw['القرابه']) : '')) it.forEach(x => { if (x.k === 'x-father') x.k = 'x-mother'; }); // the guardian is the mother
+  if (Object.keys(raw).some(k => /^نوع الحساسيه|^ملاحظه ولي الامر/.test(k)) || raw['حالات اضافيه']) { it.forEach(x => { if (/حساسي|اضافيه/.test(norm(x.t))) x.k = 'x-other'; }); const h = healthOf(raw); Object.keys(h).forEach(k => { if (h[k]) it.push({ t: '', v: h[k], k: k }); }); }
+  return it;
+}
+const BUS = ['Student ID', 'Name', 'Team name', 'Bus number', 'Contact number', 'Class', 'Photo URL', 'Check-In Time', 'Check-Out Time', 'Status', 'Notes', 'رحلة', 'تاريخ الميلاد', 'Food allergy', 'Medical notes', 'Return Bus', 'رقم التدريس', 'المقاس'];
+const isReg = t => [REG, BUS].some(l => t.filter(x => l.includes(String(x).trim())).length >= 8);
+function readPasted(text) {
+  const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean), good = l => l.filter(it => it.length && it.some(x => x.k === 'name' || !x.k || x.k === 'contact'));
+  let rows = text.indexOf('\t') !== -1 ? cellsOf(text) : null;
+  if (!rows) { // lines: «title: value», or one value on each line
+    const kv = lines.map(x => /^[-•*]?\s*([^:：=]{1,40}?)\s*[:：=]\s*(.+)$/.exec(x)); if (kv.filter(m => m && meaning(m[1])).length >= 2) { const out = []; let cur = null; kv.forEach(m => { if (!m) return; if (!cur || (meaning(m[1]) === 'name' && cur.t.some(t => meaning(t) === 'name'))) out.push(cur = { t: [], v: [] }); cur.t.push(m[1]); cur.v.push(m[2]); }); return good(out.map(o => byTitles(o.t, o.v))); }
+    const vals = lines.flatMap(x => x.split(/ {3,}|[؛;|]|\s*،\s*/)).map(x => x.trim()).filter(Boolean); if (vals.length < 2) return []; const g = guess(vals); return good([vals.map((v, i) => ({ t: '', v: v, k: g[i] }))]);
+  }
+  const titled = r => { const c = r.filter(Boolean), m = c.filter(x => meaning(x) || keyOf(x)).length; return m >= 2 && m >= c.length / 2 && !c.some(x => /\d{4}/.test(latin(x)) || gradeWord(x)); };
+  const at = rows.slice(0, 5).findIndex(titled), col0 = rows.map(r => r[0]);
+  if (rows.length >= 3 && rows.every(r => r.filter(Boolean).length <= 2) && titled(col0)) return good([(isReg(col0) ? byLayout : byTitles)(col0, rows.map(r => r.slice(1).find(Boolean) || ''))]); // title | value, one under the other
+  if (at !== -1) { const t = rows[at]; return good(rows.slice(at + 1).map(r => (isReg(t) ? byLayout(t, r) : byTitles(t, r)))); }
+  // the whole row of our own sheet, whatever is empty in it: 40 columns = the registration tab, 18 = the Bus tab
+  const full = (n, ti) => rows.every(r => r.length === n && nameLike(r[1])) && ti; const t = full(40, REG) || full(18, BUS) || titlesFor(rows); if (t) return good(rows.map(r => byLayout(t, r)));
+  return good(rows.map(r => { const g = guess(r); return r.map((v, i) => ({ t: '', v: v, k: g[i] })).filter(x => x.v); }));
+}
+const valOf = k => { const x = (st.items || []).find(y => y.k === k); return x ? x.v : ''; };
+function nextPasted() {
+  const l = L(), it = st.queue.shift(), f = Object.assign({}, EMPTY), F = FIELDS(), bad = [], cut = []; let n = 0; if (!it) return;
+  it.forEach(x => { if (!x.k || /^x-/.test(x.k)) return; const v = valueFor(x.k, x.v); if (v === null) { bad.push(F[x.k] + ' «' + x.v.slice(0, 30) + '»'); x.k = ''; } else if (v !== '') { f[KEYF[x.k]] = v; n++; if ((x.k === 'medical' || x.k === 'foodAllergy') && x.v.length > 100) cut.push(F[x.k]); } });
+  if (f.back === f.bus) f.back = '';
+  const miss = [['name', l.name], ['bus', l.busLbl], ['cls', l.cls]].filter(x => !f[x[0]]).map(x => x[1]), none = ['team', 'contact', 'dob', 'shirt'].filter(k => !f[KEYF[k]]).map(k => F[k]);
+  st.f = f; st.items = it; st.addId = null; st.dup = null; st.last = null; st.allRead = false;
+  say(bad.length || miss.length || cut.length ? 'warn' : 'ok', (st.qAll > 1 ? l.next(st.qAll - st.queue.length, st.qAll) + ' ' : '') + l.filled(n) + (bad.length ? ' ' + l.check + ': ' + bad.join('، ') + '.' : '') + (miss.length ? ' ' + l.miss + ': ' + miss.join('، ') + '.' : '') + (none.length ? ' ' + l.blank + ': ' + none.join('، ') + '.' : '') + (cut.length ? ' ' + l.cutT + ': ' + cut.join('، ') + '.' : ''));
+}
+// What was read: only the values it is not sure of are open; the rest is behind a button. A choice goes into the form at once.
+function readCard() {
+  const l = L(), it = st.items; if (!it || st.edit) return ''; const F = FIELDS(), ar = st.lang === 'ar' ? 0 : 1, unsure = it.filter(x => !x.k || x.ask);
+  const row = x => { x.ask = x.ask || !x.k; const i = it.indexOf(x); return `<div class="mp"><div class="v">${x.t ? `<small>${esc(x.t)}</small>` : ''}${esc(x.v.slice(0, 80))}</div><select data-map="${i}" aria-label="${esc(x.v.slice(0, 40))}"><option value="">${l.pick}</option><optgroup label="${l.gForm}">${Object.keys(F).map(k => `<option value="${k}" ${x.k === k ? 'selected' : ''}>${esc(F[k])}</option>`).join('')}</optgroup><optgroup label="${l.gInfo}">${Object.keys(INFO).map(k => `<option value="${k}" ${x.k === k ? 'selected' : ''}>${esc(INFO[k][ar])}</option>`).join('')}</optgroup></select></div>`; };
+  const sure = it.filter(x => unsure.indexOf(x) === -1), keep = sure.map(x => x.ask), rest = st.allRead ? sure.map(row).join('') : ''; sure.forEach((x, i) => { x.ask = keep[i]; });
+  return `<section class="card" id="mapCard">${unsure.length ? `<h2 class="h2" style="margin-bottom:4px">${l.mapT}</h2><div class="muted" style="font-size:13.5px;margin-bottom:6px">${l.mapH}</div>${unsure.map(row).join('')}` : ''}<button class="btn full" data-remap="1" style="margin-top:${unsure.length ? 10 : 0}px">${st.allRead ? '▲ ' + l.hideR : '▼ ' + l.remap}</button>${rest}</section>`;
+}
+function setItem(i, k) {
+  const x = st.items[i], old = x.k, put = key => { if (!KEYF[key]) return; const v = valueFor(key, valOf(key)); st.f[KEYF[key]] = v || ''; };
+  if (KEYF[k]) { const v = valueFor(k, x.v); if (v === null) { say('warn', L().check + ': ' + FIELDS()[k] + ' «' + x.v.slice(0, 30) + '»'); render(); return; } st.items.forEach(y => { if (y !== x && y.k === k) y.k = 'x-other'; }); } // one value for each field
+  x.ask = x.ask || !old; x.k = k; put(old); put(k); if (st.f.back === st.f.bus) st.f.back = ''; st.msg = null; render();
 }
 function pasted(text) {
-  if (!text.trim()) return; const list = readPasted(text), c = cellsFrom(text); st.map = null;
-  if (list.length <= 1 && c.values.filter(Boolean).length >= 2) st.map = { labels: c.labels, values: c.values, sel: guess(c.labels, c.values), done: !!list.length };
-  if (list.length) { st.queue = list; st.qAll = list.length; nextPasted(); }
-  else if (st.map) { st.f = Object.assign({}, EMPTY); say('warn', L().mapMsg); }
-  else say('bad', L().noRead);
-  render(); if (list.length) window.scrollTo(0, 0); else { const e = $('mapCard'); if (e) e.scrollIntoView(); }
+  if (!text.trim()) return; const list = readPasted(text); st.items = null;
+  if (!list.length) { say('bad', L().noRead); render(); return; }
+  st.queue = list; st.qAll = list.length; nextPasted(); render(); window.scrollTo(0, 0);
 }
-function startEdit(id) { const a = st.added.find(x => x.id === id); if (!a) return; st.edit = a; st.dup = null; st.msg = null; st.last = null; st.f = Object.assign({}, EMPTY, { id: a.id, name: a.name, cls: a.cls, team: a.team, bus: a.bus, back: a.back, shirt: a.shirt, note: a.note, trip: a.trip ? '1' : '', tid: a.tid }); render(); window.scrollTo(0, 0); }
+function startEdit(id) { const a = st.added.find(x => x.id === id); if (!a) return; st.items = null; st.edit = a; st.dup = null; st.msg = null; st.last = null; st.f = Object.assign({}, EMPTY, { id: a.id, name: a.name, cls: a.cls, team: a.team, bus: a.bus, back: a.back, shirt: a.shirt, note: a.note, trip: a.trip ? '1' : '', tid: a.tid }); render(); window.scrollTo(0, 0); }
 function stopEdit() { st.edit = null; st.f = Object.assign({}, EMPTY); st.dup = null; st.msg = null; render(); }
 function opt(list, val, blank, lbl) { return `<option value="">${blank}</option>` + list.map(x => `<option value="${esc(x)}" ${val === x ? 'selected' : ''}>${esc(lbl ? lbl(x) : x)}</option>`).join(''); }
 function dupCard() { const l = L(), x = st.dup; if (!x) return ''; return `<div class="banner bad" role="alert"><b>${l.dupTitle}</b><div style="margin-top:6px">${esc(x.name)} · ${esc(x.id)}${x.cls ? ' · ' + esc(x.cls) : ''}${x.bus ? ' · ' + l.bus(esc(x.bus)) : ''}</div><div class="muted" style="margin-top:6px;font-size:13px">${l.dupHint}</div><a class="btn go full" style="margin-top:10px;text-decoration:none;display:flex;align-items:center;justify-content:center" href="reception.html?q=${encodeURIComponent(x.id)}">${l.dupOpen}</a></div>`; }
@@ -229,7 +273,7 @@ function view() {
   const row = a => `<div class="arow"><div style="flex:1;min-width:0"><b>${esc(a.name)}</b> <span class="muted">· ${esc(a.id)}</span>${a.withdrew ? ` <span class="pill bad">${l.gone}</span>` : ''}<div class="g">${esc([a.cls, a.team, a.bus ? busName(a.bus) : l.noBus, a.shirt, a.trip ? l.trip : ''].filter(Boolean).join(' · '))}</div>${a.addedBy ? `<div class="g">${l.by}: ${esc(a.addedBy)} · <span dir="ltr">${esc(String(a.addedAt).slice(0, 16).replace('T', ' '))}</span></div>` : ''}</div>${a.canEdit ? `<button class="btn" data-edit="${esc(a.id)}">${l.edit}</button>` : ''}</div>`;
   return `${ed ? '' : `<div class="banner warn">${esc(l.notice)}</div>${st.inSheet ? `<div class="banner ok">${esc(l.inSheetNote)}</div>` : ''}`}${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${dupCard()}
   ${ed || !st.cols ? '' : `<section class="card"><h2 class="h2" style="margin-bottom:6px">📋 ${l.pasteT}</h2><div class="muted" style="font-size:13.5px;margin-bottom:8px">${l.pasteH}</div><textarea id="fpaste" rows="2" style="min-height:64px" placeholder="${l.pastePh}" autocomplete="off"></textarea></section>`}
-  ${mapCard()}
+  ${readCard()}
   ${form}
   <section class="card"><h2 class="h2" style="margin-bottom:6px">${l.addedList} (${st.added.length})</h2>${st.added.length ? st.added.map(row).join('') : `<div class="muted">${l.noAdded}</div>`}</section>`;
 }
@@ -243,8 +287,8 @@ function render() {
 document.addEventListener('input', e => { const i = e.target.id;
   if (i === 'fpaste') { pasted(e.target.value); return; }
   if (i === 'fn') { st.f.name = e.target.value; st.dup = null; render(); } else if (i === 'fs') st.f.shirt = e.target.value; else if (i === 'fo') st.f.note = e.target.value; else if (i === 'ffd') st.f.food = e.target.value; else if (i === 'fm') st.f.medical = e.target.value; else if (i === 'fi') st.f.id = e.target.value; else if (i === 'ftid') st.f.tid = e.target.value; else if (i === 'fph') st.f.contact = e.target.value; else if (i === 'fdob') st.f.dob = e.target.value; });
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.map !== undefined && st.map) { st.map.sel[+e.target.dataset.map] = e.target.value; return; } if (e.target.dataset && e.target.dataset.f) { st.f[e.target.dataset.f] = e.target.value; render(); } });
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return; if (b.dataset.apply) applyMap(); else if (b.dataset.remap) { st.map.done = false; render(); const m = $('mapCard'); if (m) m.scrollIntoView(); } else if (b.dataset.add) addStudent(); else if (b.dataset.edit) startEdit(b.dataset.edit); else if (b.dataset.cancel) stopEdit(); else if (b.dataset.skip) { nextPasted(); render(); window.scrollTo(0, 0); } });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.map !== undefined && st.items) { setItem(+e.target.dataset.map, e.target.value); return; } if (e.target.dataset && e.target.dataset.f) { st.f[e.target.dataset.f] = e.target.value; render(); } });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return; if (b.dataset.remap) { st.allRead = !st.allRead; render(); } else if (b.dataset.add) addStudent(); else if (b.dataset.edit) startEdit(b.dataset.edit); else if (b.dataset.cancel) stopEdit(); else if (b.dataset.skip) { nextPasted(); render(); window.scrollTo(0, 0); } });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
 render(); load();
