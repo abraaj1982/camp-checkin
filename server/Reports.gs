@@ -35,6 +35,15 @@ function handleReportOptions_(data) {
   });
 }
 
+// Student directory (read only, for the administration): names by team, bus and class. No phones, no health data.
+function handleDirectory_(data) {
+  return withAuth_(data, requirePerm_('directory'), function(user) {
+    const list = readStudents_().students.map(function(s) { const p = publicStudent_(s, null); return { id: p.id, name: p.name, team: p.team, cls: p.cls, bus: p.bus, back: p.back, guardian: p.guardian }; });
+    writeAudit_(user.Username, 'DIRECTORY_VIEW', '', 'n=' + list.length);
+    return { success: true, students: list };
+  });
+}
+
 function handleReportData_(data) {
   return withAuth_(data, requirePerm_('reports'), function(user) {
     const def = REPORTS_.filter(function(r) { return r.id === String(data.report); })[0];

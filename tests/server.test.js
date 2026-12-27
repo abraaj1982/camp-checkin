@@ -1372,7 +1372,9 @@ const sv=(act)=>post({action:'tentSave',token:tH,activity:act,cat:'4-6',grp:'أ'
 const T=post({action:'actTotals',token:tH}).totals['4-6'];assert(T.length===14&&T[0].cap[2]==='المؤمّل'&&T[0].score===22,'4-6 totals');
 assert(!post({action:'marketState',token:tH}).groups.some(x=>x.cat==='4-6'),'the market stays for 7-11');
 assert(run('actCatCell_')(new Date(Date.UTC(2026,3,5,20)))==='4-6'&&run('actCatCell_')(new Date(Date.UTC(2026,5,3,20)))==='4-6','4-6 turned into a date is read back');
-const E=book.ActEntries.rows,P=book.ActPublish.rows;E.pop();P.pop();for(const k of Object.keys(cache))if(/^act_/.test(k))delete cache[k];}
+{const del=()=>post({action:'tentDelete',token:tH,activity:'x-tent-fri',cat:'4-6',grp:'أ',team:'14'}),tot=()=>post({action:'actTotals',token:tH}).totals['4-6'].find(x=>x.team==='14').score;
+assert(sv('x-tent-fri').success&&tot()===22,'saved again');const d=del();assert(d.success&&d.removed===1&&tot()===0&&!post({action:'tentState',token:tH}).done['x-tent-fri|4-6|أ|14'],'tent evaluation deleted: off the total and the screen');assert(del().removed===0&&book.ActEntries.rows.some(r=>r.includes('void')),'deleting twice is harmless, the row stays as void');}
+const E=book.ActEntries.rows,P=book.ActPublish.rows;E.length-=1;P.length-=2;for(const k of Object.keys(cache))if(/^act_/.test(k))delete cache[k];}
 book.Settings.rows.push(['ActTeams',JSON.stringify({'7-9':{'أ':['A','B','C','D','E','F'],'ب':['A','B','C','D','E','F']},'10-11':{'أ':['A','B','C','D','E','F','G','H']}})]);for(const k of Object.keys(cache))if(/^settings|^act_/.test(k))delete cache[k]; // the rest uses letter teams
 // the default list = the participants' guide + the extra points
 r=post({action:'actConfig',token:tH});assert(r.activities.filter(a=>!a.bonus&&a.cats[0]==='7-9').length===10&&r.activities.filter(a=>!a.bonus&&a.cats[0]==='10-11').length===5&&r.activities.filter(a=>a.bonus).length===9,'guide: 10 activities for 7-9, 5 for 10-11, 9 kinds of extra points');
@@ -1771,4 +1773,6 @@ assert(/^1:\d\/5 2:\d\/2 4:\d\/1$/.test(tot()),'no Stages tab: counted by the nu
  const AN=run('ACT_NAMES_'),AC=run('actCaps_()');let ok=0,n=0;Object.keys(AN).forEach(cat=>AN[cat].forEach((t,i)=>{n++;if(cap(t)&&cap(t)===cap(cat+' · '+(i+1)))ok++;}));
  assert(n===33&&ok===33,'every team name (4-6, 7-9, 10-11) of the activities gets the cap of its number ('+ok+'/33)');
  assert(cap('المؤمّل')===cap('4-6 · 14')&&cap('خاتم الأنبياء')===cap('4-6 · 1')&&cap('الحِلم')===cap('7-9 · 9')&&cap('فريق آخر')===null&&cap('')===null,'4-6 names, a name with or without tashkeel, an unknown name has no colour');}
+{const A=post({action:'login',username:'Admin',password:'pw-12345'}).token,r=post({action:'directory',token:A});assert(r.success&&r.students.length&&r.students.every(x=>Object.keys(x).join()==='id,name,team,cls,bus,back,guardian'),'directory: names, team, class and bus only (no phone, no health)');
+assert(!post({action:'directory',token:'x'}).success,'directory: signed in only');}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

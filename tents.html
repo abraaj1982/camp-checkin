@@ -76,7 +76,7 @@ const band = () => { const b = bands(); return b.find(x => x.cat === G) || b[0];
 const teamOf = k => band().teams.find(x => x.key === k);
 // What the server has, or what this phone has saved and is still sending.
 function doneOf(t) { const g = band(), p = MKOutbox.pending().filter(x => x.body.activity === day && x.body.cat === g.cat && x.body.grp === t.grp && x.body.team === t.team).pop();
-  return p ? { scores: p.body.scores, total: p.body.scores.reduce((a, b) => a + b, 0), note: p.body.note, wait: true } : S.done[[day, g.cat, t.grp, t.team].join('|')]; }
+  return p ? p.body.action === 'tentDelete' ? undefined : { scores: p.body.scores, total: p.body.scores.reduce((a, b) => a + b, 0), note: p.body.note, wait: true } : S.done[[day, g.cat, t.grp, t.team].join('|')]; }
 const full = () => S.criteria.length * 5;
 const bar = t => (t.cap ? ` style="border-top:10px solid ${t.cap[1]};padding-top:8px"` : '');
 function listView() {
@@ -90,10 +90,11 @@ function formView() {
   const t = teamOf(team), left = S.criteria.filter((_, i) => !sc[i]).length, d = doneOf(t);
   return `<div class="seg"><button data-back="1">→ كل الفرق</button></div>
     <section class="card"><h2 class="h2"${bar(t)}>${t.cap ? esc(t.cap[2]) + ' · الفريق ' + esc(t.team) + ' · ' + esc(t.cap[0]) : 'الفريق ' + esc(t.team)}</h2><div class="muted">${esc(band().name)} · ${esc(S.days.find(x => x.id === day).name)}${d && d.by ? ' · قيّمه ' + esc(d.by) : ''}</div>
+      ${d ? '<div class="banner warn" style="margin-top:10px">هذا الفريق مُقيَّم. غيّر الدرجات ثم احفظ التعديل، أو احذف التقييم.</div>' : ''}
       ${S.criteria.map((c, i) => `<div class="cr"><b>${esc(c)}</b><div class="gr">${S.grades.map(g => `<button class="${sc[i] === g[0] ? 'on' : ''}" data-c="${i}" data-v="${g[0]}"><strong>${g[0]}</strong>${esc(g[1])}</button>`).join('')}</div></div>`).join('')}
       <input id="note" type="text" maxlength="120" value="${esc(note)}" placeholder="ملاحظة (اختياري)" style="margin-top:12px;width:100%">
       <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0"><b>المجموع</b><b style="font-size:26px">${sc.reduce((a, b) => a + (b || 0), 0)} <small>من ${full()}</small></b></div>
-      <button class="btn go full" data-save="1" ${left ? 'disabled' : ''}>${left ? 'باقي ' + left + ' من البنود' : '✓ حفظ التقييم'}</button></section>`;
+      <button class="btn go full" data-save="1" ${left ? 'disabled' : ''}>${left ? 'باقي ' + left + ' من البنود' : (d ? '✓ حفظ التعديل' : '✓ حفظ التقييم')}</button>${d ? '<button class="btn full" data-del="1" style="margin-top:8px;color:var(--bad)">🗑️ حذف التقييم</button>' : ''}</section>`;
 }
 function render() {
   const m = msg ? `<div class="banner ${msg[0]}">${esc(msg[1])}</div>` : '';
@@ -105,13 +106,17 @@ $('app').addEventListener('click', e => {
   msg = null;
   if (d.day) day = d.day; else if (d.g) G = d.g; else if (d.back) team = '';
   else if (d.t) { team = d.t; const o = doneOf(teamOf(team)) || {}; sc = (o.scores || []).slice(); note = o.note || ''; window.scrollTo(0, 0); }
+  else if (d.del) { const g = band(), t = teamOf(team), nm = t.cap ? t.cap[2] : 'الفريق ' + t.team;
+    if (!confirm('حذف تقييم خيمة ' + nm + '؟')) return;
+    MKOutbox.add({ action: 'tentDelete', activity: day, cat: g.cat, grp: t.grp, team: t.team }, 'حذف تقييم خيمة ' + nm);
+    msg = ['ok', '✓ حُذف تقييم ' + nm]; team = ''; window.scrollTo(0, 0); }
   else if (d.save) { const g = band(), t = teamOf(team), nm = t.cap ? t.cap[2] : 'الفريق ' + t.team, n = sc.reduce((a, x) => a + x, 0);
     MKOutbox.add({ action: 'tentSave', activity: day, cat: g.cat, grp: t.grp, team: t.team, scores: sc.slice(), note: note.trim() }, 'تقييم خيمة ' + nm);
     msg = ['ok', '✓ ' + nm + ': ' + n + ' من ' + full()]; team = ''; window.scrollTo(0, 0); }
   render();
 });
 $('app').addEventListener('input', e => { if (e.target.id === 'note') note = e.target.value; });
-MKOutbox.init({ name: 'tents', api: api, onDone: x => { const b = x.body; if (S) S.done[[b.activity, b.cat, b.grp, b.team].join('|')] = { scores: b.scores, total: b.scores.reduce((a, n) => a + n, 0), note: b.note }; if (!team) render(); }, onChange: () => { if (S && !team) render(); } });
+MKOutbox.init({ name: 'tents', api: api, onDone: x => { const b = x.body; if (S) { const k = [b.activity, b.cat, b.grp, b.team].join('|'); if (b.action === 'tentDelete') delete S.done[k]; else S.done[k] = { scores: b.scores, total: b.scores.reduce((a, n) => a + n, 0), note: b.note }; keep(); } if (!team) render(); }, onChange: () => { if (S && !team) render(); } });
 try { S = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (S) { day = today(); render(); } } catch (e) { S = null; }
 mkFast(load, ['tentState']);
 setInterval(() => { if (!document.hidden && !team) load(); }, 45000);

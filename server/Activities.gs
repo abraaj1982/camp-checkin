@@ -296,6 +296,21 @@ function handleTentSave_(data) {
     } finally { unlock_(lock); }
   });
 }
+// Delete the evaluation of one team on one day (a mistake). The rows stay in the sheet as «void»; the team goes back to «not graded».
+function handleTentDelete_(data) {
+  return withAuth_(data, tentPerm_, function(user) {
+    const a = actById_(String(data.activity || '')), cat = String(data.cat || ''), grp = String(data.grp || ''), team = String(data.team || '');
+    if (!a || !a.tent || a.cats.indexOf(cat) === -1 || ((actTeams_()[cat] || {})[grp] || []).indexOf(team) === -1) return { success: false, code: 'NOT_FOUND', error: 'الفريق غير موجود' };
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const mine = actReadEntries_().filter(function(e) { return e.status === 'ok' && e.activity === a.id && e.cat === cat && e.grp === grp && String(e.data.team) === team; });
+      mine.forEach(function(e) { setRowFields_(actEntriesSheet_(), e._row, { Status: 'void' }); });
+      if (mine.length) { writeAudit_(user.Username, 'TENT_DELETE', a.id + '|' + cat + '|' + grp, team); actCountNow_(a, cat, grp, user); }
+      return { success: true, removed: mine.length };
+    } finally { unlock_(lock); }
+  });
+}
 // The totals table (staff screen).
 function handleActTotals_(data) {
   return withAuth_(data, actAnyPerm_, function() { const pub = actReadPub_(), totals = {}; ACT_CATS_.forEach(function(c) { totals[c] = actTotals_(c, pub); }); return { success: true, totals: totals, weights: actWeights_() }; });

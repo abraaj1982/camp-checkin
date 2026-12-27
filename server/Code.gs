@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-28.1';
+const BUILD = '2026-12-28.2';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -102,6 +102,8 @@ const ACTIONS_ = {
   actTotals: function(d) { return handleActTotals_(d); },
   tentState: function(d) { return handleTentState_(d); },
   tentSave: function(d) { return handleTentSave_(d); },
+  tentDelete: function(d) { return handleTentDelete_(d); },
+  directory: function(d) { return handleDirectory_(d); },
   marketState: function(d) { return handleMarketState_(d); },
   marketBuy: function(d) { return handleMarketBuy_(d); },
   marketVoid: function(d) { return handleMarketVoid_(d); },
@@ -184,7 +186,7 @@ function doPost(e) {
     if (AFTER_NOTIFY_.length) { try { flushNotify_(); } catch (e) { /* a notification never breaks the action */ } }
     if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
     if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness', 'dayProgram', 'marketState', 'tentState',
-      'actConfig', 'actState', 'actTotals', 'actAdd', 'actVoid', 'tentSave', 'marketBuy', 'getMyAccess', 'bulletin', 'roster', 'lookup', 'myCases', 'medClearList', 'pwHelpList', 'busOptions', 'programList', 'receptionList'] /* they change nothing the leader sees */.indexOf(data.action) === -1) clearLeader_();
+      'actConfig', 'actState', 'actTotals', 'actAdd', 'actVoid', 'tentSave', 'tentDelete', 'directory', 'marketBuy', 'getMyAccess', 'bulletin', 'roster', 'lookup', 'myCases', 'medClearList', 'pwHelpList', 'busOptions', 'programList', 'receptionList'] /* they change nothing the leader sees */.indexOf(data.action) === -1) clearLeader_();
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
     return json_(out);
   } catch (error) {

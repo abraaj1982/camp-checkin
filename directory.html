@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دليل الطلاب — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="ui.js" defer></script>
+<style>
+.flts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ms summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 8px;font-weight:700;text-align:center;font-size:14px}
+.ms summary::-webkit-details-marker{display:none}.ms[open] summary,.ms summary.on{background:#372A25;color:#FBF3D7}
+.ms .pn{grid-column:1/-1;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:4px 12px;margin-top:8px}
+.ms label{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.ms label:last-child{border:0}.ms input{width:20px;height:20px;flex:none}
+.flts details[open]{grid-column:1/-1;order:9}
+.arow{padding:10px 0;border-bottom:1px solid var(--line)}.arow:last-child{border:0}.arow .g{font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-inline-end:6px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🔎</div><div><h1>دليل الطلاب</h1><p>ابحث بالاسم أو الرقم، أو اختر الفريق والباص والصف. للعرض فقط</p></div></section>
+  <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
+</div>
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+if (!token) location.href = 'login.html'; else if (perms.indexOf('*') === -1 && perms.indexOf('directory') === -1) location.href = 'hub.html';
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+(function themeInit() {
+  let th = 'light'; try { th = localStorage.getItem('mk_pref_theme') || 'light'; } catch (e) {}
+  const btn = $('themeBtn'), paint = () => { document.documentElement.dataset.theme = th; btn.textContent = th === 'light' ? '🌙 داكن' : '☀ فاتح'; };
+  btn.addEventListener('click', () => { th = th === 'light' ? 'dark' : 'light'; try { localStorage.setItem('mk_pref_theme', th); } catch (e) {} paint(); });
+  paint();
+})();
+// The names live in this page's memory only: nothing is saved on the phone.
+let all = [], q = '';
+const F = [['team', 'الفريق'], ['bus', 'الباص'], ['cls', 'الصف']], pick = { team: new Set(), bus: new Set(), cls: new Set() };
+const latin = t => String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660);
+const norm = t => latin(t).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+const busKey = s => s.bus || (s.guardian ? 'g' : '-');
+const val = (s, k) => k === 'bus' ? busKey(s) : (s[k] || '-');
+const label = (k, v) => k === 'bus' ? (v === 'g' ? 'مع ولي الأمر' : v === '-' ? 'بلا باص' : 'باص ' + v) : v === '-' ? 'غير محدد' : v;
+const cap = t => (window.capOf && capOf(t)) || null;
+const dot = t => { const c = cap(t); return c ? `<span class="dot" style="background:${c.color}"></span>` : ''; };
+// teams in the order of the register; buses and classes by number
+function options(k) { const list = [...new Set(all.map(s => val(s, k)))]; return k === 'team' ? list : list.sort((a, b) => latin(a).localeCompare(latin(b), 'ar', { numeric: true })); }
+function skeleton() {
+  $('app').innerHTML = `<section class="card"><input id="q" type="search" placeholder="🔍 الاسم أو الرقم" autocomplete="off" style="width:100%">
+    <div class="flts">${F.map(([k, n]) => `<details class="ms" data-ms="${k}"><summary id="s-${k}"></summary><div class="pn">
+      <label><input type="checkbox" data-all="${k}" checked> <b>الكل</b></label>${options(k).map(v => `<label><input type="checkbox" data-k="${k}" value="${esc(v)}"> ${k === 'team' ? dot(v) : ''}${esc(label(k, v))}</label>`).join('')}</div></details>`).join('')}</div></section>
+    <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="h2" id="n"></h2><button class="btn" id="clear" hidden>مسح الاختيار</button></div><div id="list"></div></section>`;
+}
+function results() {
+  F.forEach(([k, n]) => { const p = [...pick[k]], s = $('s-' + k); s.textContent = n + ': ' + (!p.length ? 'الكل' : p.length === 1 ? label(k, p[0]) : p.length + ' مختارة') + ' ▾'; s.classList.toggle('on', !!p.length);
+    document.querySelector(`[data-all="${k}"]`).checked = !p.length; });
+  const words = norm(q).split(' ').filter(Boolean), order = options('team');
+  const rows = all.filter(s => F.every(([k]) => !pick[k].size || pick[k].has(val(s, k))) && words.every(w => norm(s.name + ' ' + s.id).includes(w)))
+    .sort((a, b) => order.indexOf(val(a, 'team')) - order.indexOf(val(b, 'team')) || a.name.localeCompare(b.name, 'ar'));
+  $('n').textContent = 'العدد: ' + rows.length + (rows.length === all.length ? '' : ' من ' + all.length);
+  $('clear').hidden = !q && F.every(([k]) => !pick[k].size);
+  $('list').innerHTML = rows.length ? rows.map((s, i) => `<div class="arow"><b>${i + 1}. ${esc(s.name)}</b><div class="g">${dot(s.team)}${esc([s.team, s.cls, label('bus', busKey(s)), s.back ? 'الرجوع: ' + label('bus', s.back) : '', s.id].filter(Boolean).join(' · '))}</div></div>`).join('') : '<div class="muted">لا توجد نتيجة.</div>';
+}
+document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; results(); } });
+document.addEventListener('change', e => { const d = e.target.dataset || {};
+  if (d.k) { if (e.target.checked) pick[d.k].add(e.target.value); else pick[d.k].delete(e.target.value); results(); }
+  else if (d.all) { pick[d.all].clear(); document.querySelectorAll(`[data-k="${d.all}"]`).forEach(x => { x.checked = false; }); results(); } });
+document.addEventListener('click', e => {
+  document.querySelectorAll('.ms[open]').forEach(x => { if (!x.contains(e.target)) x.open = false; }); // one list open at a time
+  if (e.target.id !== 'clear') return; q = ''; $('q').value = ''; F.forEach(([k]) => pick[k].clear()); document.querySelectorAll('[data-k]').forEach(x => { x.checked = false; }); results(); });
+async function load() {
+  try {
+    const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action: 'directory', token: token }) })).json();
+    if (r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; return; }
+    if (!r.success) { if (r.code === 'FORBIDDEN') location.href = 'hub.html'; else $('app').innerHTML = `<div class="banner bad">${esc(r.error || 'خطأ')}</div>`; return; }
+    all = r.students; skeleton(); results();
+  } catch (e) { $('app').innerHTML = '<div class="banner warn">تعذّر الاتصال. اضغط «تحديث».</div>'; }
+}
+window.addEventListener('DOMContentLoaded', load);
+</script>
+</body></html>
