@@ -93,7 +93,7 @@ function results() {
     return admin ? `<a class="nm" href="move.html#s=${encodeURIComponent(x.id)}">${body}<u>⇄</u></a>` : `<div class="nm">${body}</div>`; };
   // the same bus number is two journeys: grades 7-11 on Wednesday, grades 4-6 on Friday, so each has its own card
   const small4 = x => { const n = parseInt(latin(x.cls), 10); return n >= 4 && n <= 6; };
-  const cards = byBus ? [['الأربعاء · صفوف 7–11', false], ['الجمعة · صفوف 4–6', true]].flatMap(([day, young]) => keys.map(k => [k, rows.filter(x => val(x, 'bus') === k && small4(x) === young), day])) : keys.map(k => [k, rows.filter(x => val(x, 'team') === k), '']);
+  const cards = byBus ? [['صفوف 7–11', false], ['صفوف 4–6', true]].flatMap(([day, young]) => keys.map(k => [k, rows.filter(x => val(x, 'bus') === k && small4(x) === young), day])) : keys.map(k => [k, rows.filter(x => val(x, 'team') === k), '']);
   $('list').innerHTML = rows.length ? cards.map(([k, l, day]) => { if (!l.length) return '';
     const parts = byBus ? order.filter(t => l.some(x => val(x, 'team') === t)).map(t => `<div class="tm">${dot(t)}${esc(t)} <span>${l.filter(x => val(x, 'team') === t).length}</span></div>` + l.filter(x => val(x, 'team') === t).map(name).join('')).join('') : l.map(name).join('');
     return `<section class="bc"><h3><div>${byBus ? '🚌 ' + esc(label('bus', k)) : dot(k) + esc(k)}${day ? `<em>${day}</em>` : ''}</div><span>العدد ${l.length}</span></h3>${parts}</section>`; }).join('') : '<div class="card muted">لا توجد نتيجة.</div>';
