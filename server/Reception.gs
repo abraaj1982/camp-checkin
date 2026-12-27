@@ -71,7 +71,7 @@ function handleReceptionArrive_(data) {
       writeAudit_(user.Username, 'RECEPTION_ARRIVAL', student.id, 'guardian' + (stage ? ' stage=' + stage.id : ''));
       return { success: true, student: publicStudent_(student, scanStates_().states[student.id], false) };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -92,7 +92,7 @@ function handleReceptionUndo_(data) {
       writeAudit_(user.Username, 'RECEPTION_UNDO', student.id, '');
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -191,7 +191,7 @@ function handleStudentAdd_(data) {
       writeAudit_(user.Username, 'STUDENT_ADDED', id, 'bus=' + bus);
       return { success: true, id: id, name: name };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }

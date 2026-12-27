@@ -8,7 +8,7 @@ function seed(opts) {
   const book = {}, props = {}, cache = {};
   const ss = { getSheetByName: n => book[n] || null, insertSheet: n => (book[n] = mkSheet([[]])), getName: () => 'x' };
   const lockState = { fail: false };
-  const ctx = makeCtx({ Date: opts.Date || Date, SpreadsheetApp: { openById: () => ss },
+  const ctx = makeCtx({ Date: opts.Date || Date, SpreadsheetApp: { openById: () => ss, flush() {} },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }, removeAll: ks => ks.forEach(k => { delete cache[k]; }) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() { if (lockState.fail) throw new Error('Lock timeout'); }, tryLock: () => !lockState.fail, releaseLock() {} }) } });

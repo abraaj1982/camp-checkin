@@ -112,7 +112,7 @@ function handleMarketBuy_(data) {
       if (total > team.balance) return { success: false, code: 'NO_COINS', error: 'الرصيد لا يكفي، ينقصه ' + (total - team.balance) };
       appendSafe_(marketSheet_(), [newId_('M'), new Date(), teamKey, JSON.stringify(lines), total, user.Username, 'ok', clientId]);
       return { success: true, balance: team.balance - total };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 // Undo a purchase (a mistake): whoever sold it, or the head. The row stays as «void».
@@ -127,7 +127,7 @@ function handleMarketVoid_(data) {
       setRowFields_(marketSheet_(), b._row, { Status: 'void' });
       writeAudit_(user.Username, 'MARKET_VOID', b.team, b.id);
       return { success: true };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 // Market supervisor / head: the phase (wed / open / surplus), a new item (add), prices and quantities (list), hide or show an item (off).
@@ -163,6 +163,6 @@ function handleMarketSet_(data) {
       setSetting_('MarketCfg', JSON.stringify(cfg));
       writeAudit_(user.Username, 'MARKET_SET', 'market', note);
       return { success: true };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }

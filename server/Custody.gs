@@ -92,7 +92,7 @@ function handleCustodyRecord_(data) {
       const cs2 = custodyStates_();
       return { success: true, custody: custodyView_(student, cs2.states, readWithdrawals_()) };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -144,7 +144,7 @@ function handleWithdrawReopen_(data) {
       writeAudit_(user.Username, 'WITHDRAW_REVERSED', w.studentId, w.id);
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -179,7 +179,7 @@ function handleWithdrawStart_(data) {
       if (!o.success) return o;
       return { success: true, id: o.id, repeated: o.repeated, custody: custodyView_(student, custodyStates_().states, readWithdrawals_()) };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -218,7 +218,7 @@ function handleWithdrawClose_(data) {
       if (w.status !== 'open') return { success: false, code: 'NOT_OPEN', error: 'الطلب ليس مفتوحاً' };
       return closeWithdrawalCore_(w, user, 'custody');
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -268,7 +268,7 @@ function handleGateConfirm_(data) {
       if (w.status !== 'open') return { success: false, code: 'NOT_OPEN', error: 'لا يوجد إذن خروج مفتوح لهذا الطالب' };
       return closeWithdrawalCore_(w, user, 'gate');
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -285,7 +285,7 @@ function handleWithdrawCancel_(data) {
       writeAudit_(user.Username, 'WITHDRAW_CANCELLED', w.studentId, w.id);
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -344,7 +344,7 @@ function handleMedClearCreate_(data) {
       notifyPermLater_('custody', '🩺 طلب مغادرة من الطبيب', student.name + (note ? ' — ' + note : ''), 'custody.html');
       return { success: true, id: id };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -381,7 +381,7 @@ function handleMedClearApprove_(data) {
       writeAudit_(user.Username, 'MED_CLEARANCE_APPROVED', student.id, x.id + '>' + o.id);
       return { success: true, withdrawalId: o.id };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -399,7 +399,7 @@ function handleMedClearReturn_(data) {
       writeAudit_(user.Username, 'MED_CLEARANCE_RETURNED', x.studentId, x.id);
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }

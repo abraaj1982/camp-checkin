@@ -132,6 +132,9 @@ function colIndexByName_(headers, name) {
 // Formula-injection guard: text typed by users must never become a Sheets formula.
 // A leading apostrophe makes Sheets store the value as plain text (it is not part of the value read back).
 function cellSafe_(v) { return (typeof v === 'string' && /^[=+\-@\t\r]/.test(v)) ? "'" + v : v; }
+// Every lock is released through here. Google may hold a write back until the request ends; released before that, the next phone reads the
+// sheet WITHOUT it and can record the same student twice. So: push the writes to the sheet first, then let the next one in.
+function unlock_(lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
 function appendSafe_(sheet, row) { sheet.appendRow(row.map(cellSafe_)); }
 // Several rows in one write (call it under the lock). The grid grows first when it is full.
 function appendRows_(sheet, rows) {
@@ -436,7 +439,7 @@ function handleLogin_(data) {
       }
     }
   } finally {
-    lock.releaseLock();
+    unlock_(lock);
   }
   if (blocked) { writeAudit_(data.username, 'LOGIN_BLOCKED_OTHER_DEVICE', data.username, ''); return { success: false, code: 'ALREADY_IN', error: SESSION_BUSY_MSG_ }; }
   if (failed) {
@@ -611,7 +614,7 @@ function revokeAllSessions_(username, actorUsername, reason) {
     setCellByColumnName_(sheet, headers, user._rowNumber, 'TokenEpoch', newEpoch);
     clearDeviceBinding_(user.Username);
   } finally {
-    lock.releaseLock();
+    unlock_(lock);
   }
   writeAudit_(actorUsername, 'REVOKE_ALL_SESSIONS', username, reason || '');
   return { success: true };
@@ -719,7 +722,7 @@ function handleResetPassword_(data) {
     setCellByColumnName_(fresh.sheet, fresh.headers, cur._rowNumber, 'TokenEpoch', (Number(cur.TokenEpoch) || 0) + 1);
     clearDeviceBinding_(cur.Username);
   } finally {
-    lock.releaseLock();
+    unlock_(lock);
   }
 
   writeAudit_(auth.user.Username, 'RESET_PASSWORD', data.targetUsername, '');
@@ -747,7 +750,7 @@ function handlePwHelpRequest_(data) {
   try {
     appendSafe_(sheet, [newId_('P'), new Date(), username, "'" + phone, note, known, 'open', '', '']); // text cells: a phone keeps its leading zeros
   } finally {
-    lock.releaseLock();
+    unlock_(lock);
   }
   writeAudit_('-', 'PW_HELP_REQUEST', username, known ? 'known' : 'unknown');
   return { success: true };
@@ -804,7 +807,7 @@ function handleUnlockAccount_(data) {
     setCellByColumnName_(sheet, headers, target._rowNumber, 'FailedAttempts', 0);
     setCellByColumnName_(sheet, headers, target._rowNumber, 'LockedUntil', '');
   } finally {
-    lock.releaseLock();
+    unlock_(lock);
   }
 
   writeAudit_(auth.user.Username, 'UNLOCK_ACCOUNT', data.targetUsername, '');
@@ -830,7 +833,7 @@ function handleUpdateUserProfile_(data) {
     writeAudit_(auth.user.Username, 'USER_PROFILE_UPDATED', target.Username, '');
     return { success: true };
   } finally {
-    lock.releaseLock();
+    unlock_(lock);
   }
 }
 
@@ -851,7 +854,7 @@ function handleSetUserActive_(data) {
     writeAudit_(auth.user.Username, data.active ? 'USER_ENABLED' : 'USER_DISABLED', target.Username, '');
     return { success: true };
   } finally {
-    lock.releaseLock();
+    unlock_(lock);
   }
 }
 
@@ -917,7 +920,7 @@ function handleUpdateUserAccess_(data) {
       'permissions=' + perms.join('|') + '; committees=' + committees.join('|'));
     return { success: true };
   } finally {
-    lock.releaseLock();
+    unlock_(lock);
   }
 }
 
@@ -1099,7 +1102,7 @@ function ADMIN_resetPassword() {
   clearDeviceBinding_(target.Username);
   writeAudit_('EDITOR_OWNER', 'RESET_PASSWORD', USERNAME, 'from the script editor');
   Logger.log('تم تغيير كلمة مرور ' + USERNAME + '. احذف كلمة المرور من الكود الآن.');
-  } finally { lock.releaseLock(); }
+  } finally { unlock_(lock); }
 }
 
 
@@ -1288,7 +1291,7 @@ function handlePkRegister_(data) {
       if (rows.some(function(r) { return String(r.CredId) === credId; })) return { success: true, already: true };
       if (rows.filter(function(r) { return r.Username === user.Username && r.Active === true; }).length >= PASSKEY_MAX_PER_USER_) return { success: false, code: 'TOO_MANY', error: 'وصلت إلى ' + PASSKEY_MAX_PER_USER_ + ' أجهزة. اطلب من الإدارة إلغاء جهاز قديم.' };
       appendSafe_(sh, [credId, user.Username, bytesToB64u_(k['-2']), bytesToB64u_(k['-3']), rpId, ad.count, String(data.device || '').slice(0, 60), new Date(), '', true]);
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
     writeAudit_(user.Username, 'PASSKEY_ADDED', user.Username, String(data.device || '').slice(0, 60));
     return { success: true };
   });
@@ -1327,7 +1330,7 @@ function handlePkLogin_(data) {
     epoch = Number(cur.TokenEpoch) || 0; user = cur;
     const h = all.headers, ic = h.indexOf('SignCount'), il = h.indexOf('LastUsedAt');
     if (ic !== -1 && il !== -1) { sh.getRange(row._rowNumber, ic + 1, 1, 1).setValues([[ad.count]]); sh.getRange(row._rowNumber, il + 1, 1, 1).setValues([[now]]); }
-  } finally { lock.releaseLock(); }
+  } finally { unlock_(lock); }
   noteDeviceInfo_(user.Username, data.deviceInfo);
   clearUsersCache_();
   const out = loginOut_(user, now, epoch, 'LOGIN_PASSKEY');
@@ -1352,7 +1355,7 @@ function handlePkRevoke_(data) {
     try {
       const t = readSheetAsObjects_(PASSKEY_SHEET), ia = t.headers.indexOf('Active');
       t.rows.forEach(function(r) { if (sameUsername_(r.Username, u) && r.Active === true && (all || String(r.CredId) === id)) { sh.getRange(r._rowNumber, ia + 1, 1, 1).setValues([[false]]); n++; } });
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
     if (n) writeAudit_(admin.Username, 'PASSKEY_REVOKED', u, n + ' device(s)');
     return { success: true, revoked: n };
   });

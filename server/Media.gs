@@ -89,7 +89,7 @@ function handleAnnSave_(data) {
       writeAudit_(user.Username, 'ANN_CREATED', id, kind);
       return { success: true, id: id };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -109,7 +109,7 @@ function handleAnnStatus_(data) {
       writeAudit_(user.Username, 'ANN_' + status.toUpperCase(), a.id, a.audience);
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -135,7 +135,7 @@ function handleResSave_(data) {
       writeAudit_(user.Username, 'RESULT_ENTERED', id, competition);
       return { success: true, id: id };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -164,7 +164,7 @@ function handleResStatus_(data) {
       writeAudit_(user.Username, 'RESULT_' + status.toUpperCase(), ids.join(',').slice(0, 100), 'n=' + n);
       return { success: true, changed: n };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -283,7 +283,7 @@ function handleProgramImport_(data) {
       writeAudit_(user.Username, 'PROGRAM_IMPORTED', '', 'rows=' + clean.length);
       return { success: true, rows: clean.length };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -325,7 +325,7 @@ function handleResSaveBatch_(data) {
       writeAudit_(user.Username, publish ? 'RESULTS_PUBLISHED' : 'RESULTS_ENTERED', competition, 'n=' + rows.length + (archived ? ' replaced=' + archived : ''));
       return { success: true, saved: rows.length, archived: archived, published: publish };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -448,7 +448,7 @@ function handleLostAdd_(data) {
       writeAudit_(user.Username, 'LOST_ADDED', id, '');
       return { success: true, id: id };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -472,7 +472,7 @@ function handleLostReturn_(data) {
       writeAudit_(user.Username, 'LOST_RETURNED', it.id, '');
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }

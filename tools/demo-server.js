@@ -5,7 +5,7 @@ function mkSheet(rows){return{rows,getDataRange:()=>({getValues:()=>rows.map(r=>
 const ss={getSheetByName:n=>book[n]||null,insertSheet:n=>(book[n]=mkSheet([[]]))};
 const props={},cache={};
 const ctx={console,Logger:{log:()=>{}},Date,
- SpreadsheetApp:{openById:()=>ss},
+ SpreadsheetApp:{openById:()=>ss,flush(){}},
  CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>{cache[k]=v},remove:k=>{delete cache[k]},removeAll:ks=>ks.forEach(k=>{delete cache[k]})})},
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})},
  LockService:{getScriptLock:()=>({waitLock(){},tryLock:()=>true,releaseLock(){}})},

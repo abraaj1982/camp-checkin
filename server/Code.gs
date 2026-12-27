@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-27.4';
+const BUILD = '2026-12-27.5';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -693,7 +693,7 @@ function handleScan_(data) {
       if (warn) out.warn = warn;
       return out;
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -923,7 +923,7 @@ function handleMarkArrived_(data) {
       }
       writeAudit_(user.Username, 'BUS_ARRIVED_MANUAL', bus, '');
       return { success: true };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 
@@ -1015,7 +1015,7 @@ function handleBusStatus_(data) {
       if (status === 'departed') writeAudit_(user.Username, 'BUS_DEPARTED', bus, 'boarded=' + c.boarded + '/' + c.total + ' missing=' + c.missing.length);
       if (hasGeo) { try { CacheService.getScriptCache().remove('trackping_' + bus); } catch (e) { /* ignore */ } } // tracking is on: the leader's request is answered
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
     return { success: true, boarded: c.boarded, total: c.total, missing: c.missing.length, trip: trip };
   });
@@ -1202,7 +1202,7 @@ function handleBag_(data) {
       if (clientId) for (let r = 1; r < vals.length; r++) if (String(vals[r][iC]) === clientId) return { success: true, repeated: true };
       appendSafe_(sheet, [new Date(), student.id, student.bus, mode, count, student.bags, user.Username, clientId]);
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
     return { success: true, expected: student.bags, mismatch: student.bags > 0 && mode === 'load' && count < student.bags };
   });
@@ -1238,7 +1238,7 @@ function handleCounter_(data) {
       writeAudit_(user.Username, 'COUNTER_UNDO', student.id, '');
       return { success: true, counter: null, bus: student.bus };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -1262,7 +1262,7 @@ function handleExcuse_(data) {
       if (stNow && (stNow.state === 'boarded' || stNow.state === 'withdrawn')) return { success: false, code: 'ALREADY_BOARDED', error: 'الطالب في الباص' };
       appendSafe_(scansSheet_(), [new Date(), student.id, op === 'go' ? 'excused' : 'excused_back', student.bus, user.Username, op === 'go' ? reason : 'back', clientId, '']);
       return { success: true };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 
@@ -1289,7 +1289,7 @@ function handleTempExit_(data) {
       appendSafe_(sheet, [now, student.id, op === 'out' ? 'tempout' : 'tempback', student.bus, user.Username, op === 'out' && cleanReason_(data.reason) || 'temp', clientId, '']);
       return { success: true, out: op === 'out' ? fmtTime_(now) : '' };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -1335,7 +1335,7 @@ function handlePhotoSave_(data) {
       try { CacheService.getScriptCache().remove('photo_ids'); } catch (e) { /* ignore */ }
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -1372,7 +1372,7 @@ function handlePhotosDeleteAll_(data) {
       writeAudit_(user.Username, 'PHOTOS_DELETED', '', count + ' photos');
       return { success: true, deleted: count };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -1460,7 +1460,7 @@ function handleResetEventData_(data) {
       writeAudit_(user.Username, 'RESET_EVENT_DATA', '', JSON.stringify(counts) + ' · archive: ' + name);
       return { success: true, counts: counts, archive: name, archiveUrl: copy.getUrl ? copy.getUrl() : '', signedOut: signedOut };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -1648,7 +1648,7 @@ function handleCreateCase_(data) {
       writeAudit_(user.Username, 'CASE_CREATED', id, type);
       return { success: true, id: id };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -1690,7 +1690,7 @@ function handleUpdateCase_(data) {
       }
       return { success: false, error: 'غير موجود' };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -1760,7 +1760,7 @@ function handleBusMove_(data) {
       appendSafe_(scansSheet_(), [new Date(), s.id, 'busmove', to === GUARDIAN_CELL_ ? '' : to, user.Username, 'admin', clientId, note]);
       writeAudit_(user.Username, 'BUS_MOVE', s.id, note);
       return { success: true, note: note };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 
@@ -1791,7 +1791,7 @@ function handleStudentStatus_(data) {
       try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* they renew themselves in seconds */ }
       writeAudit_(user.Username, out ? 'STUDENT_WITHDREW' : 'STUDENT_BACK', s.id, why);
       return { success: true };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 
@@ -1898,7 +1898,7 @@ function handleRoundSave_(data) {
       writeAudit_(user.Username, 'ROUND_SAVED', bus, phase + ' ' + (boarded.length - absent.length) + '/' + boarded.length);
       return { success: true, bus: bus, phase: phase, checked: boarded.length - absent.length, absent: absent.length, total: boarded.length, matched: absent.length === 0 };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -1985,7 +1985,7 @@ function handleCallSend_(data) {
       appendSafe_(sh, [new Date(call.at), call.id, 'call', user.Username, to, reason, text, call.bus]);
       appendSafe_(sh, [new Date(call.at), call.id, 'rcpt', user.Username, to, '', rcpt.join(','), '']);
       list.push(call); callsSave_(list);
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
     c.put(cdk, String(Date.now()), 600);
     writeAudit_(user.Username, 'CALL_SENT', to, (CALL_LABELS_[reason] || '') + ' ' + text);
     const pushed = pushToUsers_(rcpt);
@@ -2001,7 +2001,7 @@ function handleCallAck_(data) {
       const list = callsRecent_(); found = list.find(function(x) { return x.id === id; });
       if (!found || (found.rcpt || []).indexOf(user.Username) === -1) return { success: false, code: 'NOT_FOUND', error: 'النداء غير موجود' };
       if (!found.seen[user.Username]) { found.seen[user.Username] = Date.now(); appendSafe_(callsSheet_(), [new Date(), id, 'seen', user.Username, found.to, '', '', '']); callsSave_(list); }
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
     return { success: true, call: callView_(found, user.Username) };
   });
 }
@@ -2082,7 +2082,7 @@ function handlePushSubscribe_(data) {
       const t = readSheetAsObjects_('PushSubs'), row = t.rows.find(function(r) { return String(r.Endpoint) === ep; });
       if (row) sh.getRange(row._rowNumber, 2, 1, 6).setValues([[user.Username, skh, String(data.device || '').slice(0, 60), new Date(), '', true]]);
       else appendSafe_(sh, [ep, user.Username, skh, String(data.device || '').slice(0, 60), new Date(), '', true]);
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
     writeAudit_(user.Username, 'PUSH_ON', user.Username, String(data.device || '').slice(0, 60));
     return { success: true, sk: sk };
   });
@@ -2126,7 +2126,7 @@ function autoCloseCamp_(force) {
     try { const ph = photosSheet_(); if (ph.getLastRow() >= 2) ph.getRange(2, 1, ph.getLastRow() - 1, Math.max(1, ph.getLastColumn())).clearContent(); } catch (e) { /* no photos tab */ }
     setSetting_('PhotosEpoch', String(Date.now())); // every phone drops its copies of the photos
     setSetting_('CampClosedAt', new Date().toISOString());
-  } finally { lock.releaseLock(); }
+  } finally { unlock_(lock); }
   clearUsersCache_();
   try { CacheService.getScriptCache().remove('photo_ids'); } catch (e) { /* ignore */ }
   writeAudit_('system', 'CAMP_CLOSED', '', n + ' accounts disabled, photos deleted');

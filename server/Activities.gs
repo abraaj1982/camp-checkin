@@ -236,7 +236,7 @@ function handleActAdd_(data) {
       else appendSafe_(actEntriesSheet_(), row(clean, id, clientId));
       actCountNow_(a, cat, grp, user); // there is no approval step: what is saved is on the screen
       return { success: true, id: id };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 // Undo one result (a mistake). Its author, or the head. Kept in the sheet as «void» (nothing is erased).
@@ -255,7 +255,7 @@ function handleActVoid_(data) {
       writeAudit_(user.Username, 'ACT_VOID', e.activity + '|' + e.cat + '|' + e.grp, e.id);
       if (ea) actCountNow_(ea, e.cat, e.grp, user);
       return { success: true };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 // Every save counts at once: the group's table is written as published (called under the lock).
@@ -291,7 +291,7 @@ function handleTentSave_(data) {
       appendSafe_(actEntriesSheet_(), [newId_('A'), new Date(), a.id, cat, grp, JSON.stringify({ team: team, value: total, scores: sc, note: String(data.note || '').trim().slice(0, 120) }), user.Username, 'ok', clientId]);
       actCountNow_(a, cat, grp, user);
       return { success: true, total: total };
-    } finally { lock.releaseLock(); }
+    } finally { unlock_(lock); }
   });
 }
 // The totals table (staff screen).

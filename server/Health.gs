@@ -80,7 +80,7 @@ function handleMedOpen_(data) {
       writeAudit_(user.Username, 'MED_OPENED', s.id, id);
       return warn ? { success: true, id: id, warning: warn } : { success: true, id: id };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -124,7 +124,7 @@ function handleMedUpdate_(data) {
       writeAudit_(user.Username, 'MED_UPDATED', c.studentId, c.id);
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -144,7 +144,7 @@ function handleMedClose_(data) {
       writeAudit_(user.Username, 'MED_CLOSED', c.studentId, c.id);
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }

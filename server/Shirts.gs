@@ -87,7 +87,7 @@ function handleShirtAddStaff_(data) {
       writeAudit_(user.Username, 'SHIRT_STAFF_ADDED', name, size);
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -126,7 +126,7 @@ function handleShirtGive_(data) {
       writeAudit_(user.Username, 'SHIRT_GIVEN', id, kind + ' ' + size);
       return { success: true, id: lid, size: size, remaining: t.remaining - 1, changedSize: size !== person.size };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -144,7 +144,7 @@ function handleShirtUndo_(data) {
       writeAudit_(user.Username, 'SHIRT_UNDONE', id, kind + ' ' + cur.size);
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }
@@ -163,7 +163,7 @@ function handleShirtStockSet_(data) {
       writeAudit_(user.Username, 'SHIRT_STOCK_SET', size, String(total));
       return { success: true };
     } finally {
-      lock.releaseLock();
+      unlock_(lock);
     }
   });
 }

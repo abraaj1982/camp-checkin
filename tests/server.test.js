@@ -11,7 +11,7 @@ const ss={getSheetByName:n=>book[n]||null,insertSheet:n=>(book[n]=mkSheet([[]]))
 let fetchFail=false;const fetchLog=[];
 const props={},cache={};
 const ctx={console,Logger:{log:()=>{}},Date,
- SpreadsheetApp:{openById:()=>ss},
+ SpreadsheetApp:{openById:()=>ss,flush(){}},
  CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>{cache[k]=v},remove:k=>{delete cache[k]},removeAll:ks=>ks.forEach(k=>{delete cache[k]}),putAll:(o)=>{Object.keys(o).forEach(k=>{cache[k]=o[k]})}})},
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,getProperties:()=>Object.assign({},props),setProperty:(k,v)=>props[k]=v})},
  LockService:{getScriptLock:()=>({waitLock(){},tryLock:()=>true,releaseLock(){}})},
@@ -92,6 +92,15 @@ r=post({action:'busState',token:t1});assert(r.success&&r.boarded===1&&r.total===
 r=post({action:'busStatus',token:t1,status:'departed',lat:23.58,lng:58.4,acc:12});assert(r.success,'busStatus departed + location');
 r=post({action:'busStatus',token:t1,lat:23.6,lng:58.5});assert(r.success&&book.BusLive.rows.length===2,'location update upserts (one row per bus)');
 assert(book.BusLive.rows[1][1]==='departed','status preserved when only location is sent');
+{ // duplicate prevention: the write reaches the sheet BEFORE the lock is released, everywhere, and even when flushing fails the lock is released
+ const LS=run('LockService'),SA=run('SpreadsheetApp'),was=LS.getScriptLock,wf=SA.flush,seq=[];
+ LS.getScriptLock=()=>({waitLock(){seq.push('lock');},tryLock(){seq.push('lock');return true;},releaseLock(){seq.push('free');}});SA.flush=()=>{seq.push('flush');};
+ r=post({action:'busStatus',token:t1,lat:23.6,lng:58.5});assert(r.success&&seq.join()==='lock,flush,free','write pushed to the sheet before the lock is released: '+seq.join());
+ seq.length=0;SA.flush=()=>{throw new Error('x');};r=post({action:'busStatus',token:t1,lat:23.6,lng:58.5});assert(!r.success&&r.error==='Server error'&&!r.code&&seq.join()==='lock,free','a failed write is never reported as saved, and the lock is freed');
+ LS.getScriptLock=was;SA.flush=wf;
+ const all=['Auth','Code','Custody','Health','Media','Shirts','Reports','Reception','Activities','Market'].map(n=>require('fs').readFileSync(__dirname+'/../server/'+n+'.gs','utf8')).join('');
+ assert(all.split('.releaseLock()').length===2,'no lock is released without pushing the writes first');
+}
 { // the automatic position check gives way when others are saving; a button press still waits its turn
  const LS=run('LockService'),was=LS.getScriptLock,before=JSON.stringify(book.BusLive.rows);let waited=0;
  LS.getScriptLock=()=>({waitLock(){waited++;},tryLock:()=>false,releaseLock(){}});
