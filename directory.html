@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>دليل الطلاب — MUKHAYYAM</title>
+<title>الإدارة الرئيسية — MUKHAYYAM</title>
 <link rel="stylesheet" href="theme.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#372A25">
@@ -21,7 +21,9 @@
 .ms label{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.ms label:last-child{border:0}.ms input{width:20px;height:20px;flex:none}
 .flts details[open]{grid-column:1/-1;order:9}
 .arow{padding:10px 0;border-bottom:1px solid var(--line)}.arow:last-child{border:0}.arow .g{font-size:13px;color:var(--muted)}
+.mv{display:inline-block;margin-top:6px;border:1px solid var(--line);border-radius:10px;padding:4px 14px;text-decoration:none;color:inherit;font-size:13px;font-weight:800}
 .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-inline-end:6px;border:1px solid var(--line)}
+.mtabs{display:flex;gap:8px;margin:12px 16px 0}.mtabs a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:12px;font-weight:800}.mtabs a.on{background:#EBBA4E;border-color:#EBBA4E;color:#372A25}
 </style>
 </head>
 <body>
@@ -30,7 +32,8 @@
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
     <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
-  <section class="hero compact"><div class="ic" aria-hidden="true">🔎</div><div><h1>دليل الطلاب</h1><p>ابحث بالاسم أو الرقم، أو اختر الفريق والباص والصف. للعرض فقط</p></div></section>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🔎</div><div><h1>الإدارة الرئيسية</h1><p>ابحث بالاسم أو الرقم، أو اختر الفريق والباص والصف. للعرض فقط</p></div></section>
+  <nav class="mtabs" id="tabs" hidden><a class="on" href="directory.html">🔎 بحث</a><a href="move.html">⇄ نقل</a></nav>
   <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
 </div>
 <script>
@@ -47,6 +50,8 @@ const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_
   btn.addEventListener('click', () => { th = th === 'light' ? 'dark' : 'light'; try { localStorage.setItem('mk_pref_theme', th); } catch (e) {} paint(); });
   paint();
 })();
+const admin = perms.indexOf('*') !== -1 || sessionStorage.getItem('mukhayyam_role') === 'admin'; // only the administrator moves students
+if (admin) $('tabs').hidden = false;
 // The names live in this page's memory only: nothing is saved on the phone.
 let all = [], q = '';
 const F = [['team', 'الفريق'], ['bus', 'الباص'], ['cls', 'الصف']], pick = { team: new Set(), bus: new Set(), cls: new Set() };
@@ -73,7 +78,7 @@ function results() {
     .sort((a, b) => order.indexOf(val(a, 'team')) - order.indexOf(val(b, 'team')) || a.name.localeCompare(b.name, 'ar'));
   $('n').textContent = 'العدد: ' + rows.length + (rows.length === all.length ? '' : ' من ' + all.length);
   $('clear').hidden = !q && F.every(([k]) => !pick[k].size);
-  $('list').innerHTML = rows.length ? rows.map((s, i) => `<div class="arow"><b>${i + 1}. ${esc(s.name)}</b><div class="g">${dot(s.team)}${esc([s.team, s.cls, label('bus', busKey(s)), s.back ? 'الرجوع: ' + label('bus', s.back) : '', s.id].filter(Boolean).join(' · '))}</div></div>`).join('') : '<div class="muted">لا توجد نتيجة.</div>';
+  $('list').innerHTML = rows.length ? rows.map((s, i) => `<div class="arow"><b>${i + 1}. ${esc(s.name)}</b><div class="g">${dot(s.team)}${esc([s.team, s.cls, label('bus', busKey(s)), s.back ? 'الرجوع: ' + label('bus', s.back) : '', s.id].filter(Boolean).join(' · '))}</div>${admin ? `<a class="mv" href="move.html#s=${encodeURIComponent(s.id)}">⇄ نقل</a>` : ''}</div>`).join('') : '<div class="muted">لا توجد نتيجة.</div>';
 }
 document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; results(); } });
 document.addEventListener('change', e => { const d = e.target.dataset || {};

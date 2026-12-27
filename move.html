@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>نقل الطلاب — MUKHAYYAM</title>
+<title>الإدارة الرئيسية — MUKHAYYAM</title>
 <link rel="stylesheet" href="theme.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#372A25">
@@ -24,6 +24,7 @@
 .n small{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}div.n{cursor:default}.n.t{background:var(--okbg);border-radius:10px}
 .go{align-self:center;border:0;border-radius:12px;background:#EBBA4E;color:#372A25;font-size:24px;font-weight:800;padding:16px 0;cursor:pointer}.go:disabled{opacity:.35}
 .lg{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}.lg:last-child{border:0}.lg small{display:block;color:var(--muted)}
+.mtabs{display:flex;gap:8px;margin:12px 16px 0}.mtabs a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:12px;font-weight:800}.mtabs a.on{background:#EBBA4E;border-color:#EBBA4E;color:#372A25}
 </style>
 </head>
 <body>
@@ -32,7 +33,8 @@
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
     <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
-  <section class="hero compact"><div class="ic" aria-hidden="true">⇄</div><div><h1>نقل الطلاب</h1><p>حدّد من «من» ثم اضغط السهم. كل نقل يُسجَّل</p></div></section>
+  <section class="hero compact"><div class="ic" aria-hidden="true">⇄</div><div><h1>الإدارة الرئيسية</h1><p>حدّد من «من» ثم اضغط السهم. كل نقل يُسجَّل</p></div></section>
+  <nav class="mtabs"><a href="directory.html">🔎 بحث</a><a class="on" href="move.html">⇄ نقل</a></nav>
   <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
 </div>
 <script>
@@ -94,7 +96,11 @@ async function load() {
   try {
     const r = await api('moveList');
     if (!r.success) { if (r.code === 'FORBIDDEN') location.href = 'hub.html'; else { st.msg = ['bad', r.error || 'خطأ']; if (st.d) render(); else $('app').innerHTML = `<div class="banner bad">${esc(st.msg[1])}</div>`; } return; }
-    st.d = r; if (!st.leg) st.leg = r.leg; render();
+    st.d = r; if (!st.leg) st.leg = r.leg;
+    const want = decodeURIComponent((/^#s=(.+)$/.exec(location.hash) || [])[1] || ''), w = want && r.students.find(s => s.id === want); // came from the search: his bus, already ticked
+    if (w) { history.replaceState(null, '', 'move.html'); st.from = at(w); st.sel.add(w.id); }
+    render();
+    if (w) { const el = [...document.querySelectorAll('[data-s]')].find(x => x.dataset.s === w.id); if (el) el.scrollIntoView({ block: 'center' }); }
   } catch (e) { if (e.message !== 'auth' && !st.d) $('app').innerHTML = '<div class="banner warn">تعذّر الاتصال. اضغط «تحديث».</div>'; }
 }
 async function move() {
