@@ -346,6 +346,7 @@ function drawMap() {
 function printHead(title, when) { return `<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">${esc(($('campT') && $('campT').textContent) || '')}</div><h1>${esc(title)}</h1></div><div class="w">${esc(when)}</div></div>`; }
 // A moved or newly added student sits at the end of the register: every list is put back in team order (camp numbering), then by name.
 function byTeamName(list) {
+  if (typeof TEAM_NAMES_ === 'undefined') return list; // the shared file is not loaded yet on the very first paint
   const order = Object.values(TEAM_NAMES_).join('|').split('|').map(teamKey_), at = t => { const i = order.indexOf(teamKey_(t)); return i === -1 ? order.length : i; };
   return list.slice().sort((a, b) => at(a.team) - at(b.team) || String(a.team).localeCompare(String(b.team), 'ar') || String(a.name).localeCompare(String(b.name), 'ar'));
 }
