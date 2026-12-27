@@ -22,7 +22,7 @@
 .ls{max-height:56vh;overflow:auto}
 .n{display:block;width:100%;text-align:start;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 6px;font-size:13.5px;font-weight:700;line-height:1.45;cursor:pointer}
 .n small{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}div.n{cursor:default}.n.t{background:var(--okbg);border-radius:10px}
-.bar{position:sticky;bottom:0;z-index:5;padding:10px 0;background:var(--bg,#FBF3D7)}
+[hidden]{display:none!important}.mr{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}.ft{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;margin-top:4px}.ft small{display:block;font-size:11.5px;color:var(--muted)}.ft select{width:100%;font-weight:800}.now{font-weight:800}
 .go{display:block;width:100%;border:0;border-radius:14px;background:#1F7A45;color:#fff;font:inherit;font-size:17px;font-weight:800;padding:16px 12px;cursor:pointer;line-height:1.6}.go:disabled{background:var(--soft);color:var(--muted);cursor:default;font-size:14px}
 .lg{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}.lg:last-child{border:0}.lg small{display:block;color:var(--muted)}
 .found{margin-bottom:8px}.found:empty{display:none}.found .n{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:4px}
@@ -35,7 +35,7 @@
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
     <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
-  <section class="hero compact"><div class="ic" aria-hidden="true">⇄</div><div><h1>الإدارة الرئيسية</h1><p>اختر الاسم، ثم «إلى»، ثم الزر الأخضر. يُحفظ فورًا</p></div></section>
+  <section class="hero compact"><div class="ic" aria-hidden="true">⇄</div><div><h1>الإدارة الرئيسية</h1><p>ابحث باسم الطالب، اختر «إلى»، ثم احفظ</p></div></section>
   <nav class="mtabs"><a href="directory.html">🔎 بحث</a><a class="on" href="move.html">⇄ نقل</a></nav>
   <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
 </div>
@@ -54,7 +54,7 @@ const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_
   paint();
 })();
 // The names live in this page's memory only: nothing is saved on the phone.
-const st = { d: null, kind: 'bus', leg: '', from: '', to: '', cls: '', sel: new Set(), moved: [], msg: null, why: '', q: '', busy: false, opId: '' };
+const st = { d: null, kind: 'bus', leg: '', from: '', to: '', cls: '', sel: new Set(), moved: [], msg: null, why: '', q: '', one: null, many: false, busy: false, opId: '' };
 const api = async (action, extra) => {
   const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) })).json();
   if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
@@ -79,11 +79,43 @@ function found() {
 }
 function pick(id) {
   const s = st.d.students.find(x => x.id === id); if (!s) return;
-  if (s.manual) { st.msg = ['warn', s.name + ': أُضيف يدويًا في ورقة منفصلة، ويُعدَّل من «طالب جديد»']; }
-  else if (!at(s) || !groups().includes(at(s))) { st.msg = ['warn', s.name + ': ليس له ' + (st.kind === 'team' ? 'فريق' : 'باص') + ' في هذه القائمة (ربما مع ولي الأمر). غيّره من «نقل باص / انسحاب»']; }
-  else { if (st.from !== at(s)) { st.from = at(s); st.sel.clear(); st.moved = []; } st.cls = ''; st.sel.add(s.id); st.msg = null; st.q = ''; }
-  render();
-  const el = [...document.querySelectorAll('[data-s]')].find(x => x.dataset.s === id); if (el) el.closest('.ls').scrollTop = el.offsetTop - el.closest('.ls').offsetTop;
+  st.q = ''; st.one = { id: id, team: '', go: '', back: '', why: '' }; st.msg = s.manual ? ['warn', s.name + ': أُضيف يدويًا في ورقة منفصلة، ويُعدَّل من «طالب جديد»'] : null;
+  if (s.manual) st.one = null;
+  render(); window.scrollTo(0, 0);
+}
+// The three things of one student: what he has now and where he can go.
+function rows(s) {
+  const d = st.d, seats = (b, leg) => d.students.filter(x => (leg === 'back' ? x.back : x.go) === b && (x.band === '4-6') === (s.band === '4-6')).length;
+  const bus = (key, label, leg) => { const now = leg === 'back' ? s.back : s.go; return { key: key, kind: 'bus', leg: leg, label: label, now: now, nowText: busName(now), can: d.buses.includes(now),
+    opts: d.buses.filter(b => b !== now).map(b => { const n = seats(b, leg); return { v: b, t: 'باص ' + b + (n >= d.seats ? ' (ممتلئ)' : ' (' + n + ' من ' + d.seats + ')'), off: n >= d.seats }; }) }; };
+  const team = { key: 'team', kind: 'team', leg: d.leg, label: '👥 الفريق', now: s.team, nowText: s.team || 'بلا فريق', can: d.teams.includes(s.team),
+    opts: d.teams.filter(t => t !== s.team && d.students.some(x => x.team === t && x.band === s.band)).map(t => ({ v: t, t: t + ' (' + d.students.filter(x => x.team === t).length + ')' })) };
+  return [team, bus('go', '🚌 باص الذهاب', 'go')].concat(d.hasBack ? [bus('back', '🚌 باص الرجوع', 'back')] : []);
+}
+function card() {
+  const o = st.one, s = o && st.d.students.find(x => x.id === o.id); if (!s) return '';
+  const list = rows(s), changed = list.filter(r => o[r.key]).length;
+  return `<section class="card" id="one"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><h2 class="h2" style="margin:0">${esc(s.name)}</h2><div class="muted">صف ${esc(s.cls)} · رقمه ${esc(s.id)}</div></div><button class="mini" data-close="1">✕ إغلاق</button></div>
+    ${list.map(r => `<div class="mr"><b>${r.label}</b><div class="ft"><div class="now"><small>من</small>${esc(r.nowText)}</div><div><small>إلى</small>${r.can ? `<select data-to="${r.key}"><option value="">بلا تغيير</option>${r.opts.map(x => `<option value="${esc(x.v)}" ${o[r.key] === x.v ? 'selected' : ''} ${x.off ? 'disabled' : ''}>${esc(x.t)}</option>`).join('')}</select>` : '<span class="muted" style="font-size:12.5px">يُغيَّر من «نقل باص / انسحاب»</span>'}</div></div></div>`).join('')}
+    <input id="owhy" type="text" maxlength="80" placeholder="سبب النقل (اختياري)، مثل: طلب إداري" value="${esc(o.why)}" style="width:100%;margin-top:10px">
+    <button class="go" data-save="1" style="margin-top:10px" ${changed && !st.busy ? '' : 'disabled'}>${st.busy ? 'جارٍ الحفظ…' : changed ? '✅ احفظ النقل' : 'اختر من «إلى» ما تريد تغييره'}</button></section>`;
+}
+async function save() {
+  const o = st.one, s = o && st.d.students.find(x => x.id === o.id); if (!s || st.busy) return;
+  const todo = rows(s).filter(r => o[r.key]).sort((a, b) => ['team', 'back', 'go'].indexOf(a.key) - ['team', 'back', 'go'].indexOf(b.key)), // return before arrival: an empty return cell follows the arrival bus
+    say = r => r.label.replace(/^\S+ /, '') + ': من ' + r.nowText + ' إلى ' + (r.kind === 'bus' ? 'باص ' : '') + o[r.key];
+  if (!todo.length || !confirm(s.name + '\n\n' + todo.map(say).join('\n') + '\n\nأحفظ؟')) return;
+  st.busy = true; st.msg = null; render();
+  const done = [], failed = [];
+  for (const r of todo) {
+    const body = { kind: r.kind, leg: r.leg, from: r.now, to: o[r.key], ids: [s.id], reason: o.why }, sig = JSON.stringify(body);
+    st.ops = st.ops || {}; const clientId = st.ops[sig] || (st.ops[sig] = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2)); // a retry of the same move is recorded once
+    try { const res = await api('moveStudents', Object.assign(body, { clientId: clientId })); if (res.success) { done.push(say(r)); o[r.key] = ''; delete st.ops[sig]; } else failed.push(say(r) + ' — ' + (res.error || 'لم يتم')); }
+    catch (e) { if (e.message === 'auth') return; failed.push(say(r) + ' — تعذّر الاتصال'); }
+  }
+  await load(); st.busy = false;
+  st.msg = failed.length ? ['bad', (done.length ? '✓ حُفظ: ' + done.join('، ') + '. ' : '') + 'لم يُحفظ: ' + failed.join('، ')] : ['ok', '✓ حُفظ لـ ' + s.name + ': ' + done.join('، ')];
+  render(); window.scrollTo(0, 0);
 }
 const num = c => Number(String(c).replace(/[٠-٩]/g, x => x.charCodeAt(0) - 0x660).replace(/\D/g, '')) || 0;
 function render() {
@@ -97,10 +129,14 @@ function render() {
   const opts = (sel, skip) => groups().filter(g => g !== skip).map(g => `<option value="${esc(g)}" ${g === sel ? 'selected' : ''}>${esc(title(g))}</option>`).join('');
   const keep = document.querySelectorAll('.ls'), top = [...keep].map(x => x.scrollTop);
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg[0]}" role="alert">${esc(st.msg[1])}</div>` : ''}
+    <input id="q" type="search" autocomplete="off" placeholder="🔍 اكتب اسم الطالب ثم اضغط عليه" value="${esc(st.q)}" style="width:100%;margin-bottom:6px">
+    <div id="found" class="found">${found()}</div>
+    ${card()}
+    <button class="btn full" data-many="1" style="margin:4px 0 10px">${st.many ? '▲ إخفاء نقل المجموعة' : '▼ نقل مجموعة طلاب دفعة واحدة'}</button>
+    <div ${st.many ? '' : 'hidden'}>
     <div class="seg">${[['bus', '🚌 الباص'], ['team', '👥 الفريق']].map(x => `<button class="${st.kind === x[0] ? 'on' : ''}" data-kind="${x[0]}">${x[1]}</button>`).join('')}</div>
     ${st.kind === 'bus' && d.hasBack ? `<div class="seg">${[['go', 'الذهاب'], ['back', 'الرجوع (السبت)']].map(x => `<button class="${st.leg === x[0] ? 'on' : ''}" data-leg="${x[0]}">${x[1]}</button>`).join('')}</div>` : ''}
-    <input id="q" type="search" autocomplete="off" placeholder="🔍 ابحث باسم الطالب ثم اضغط عليه" value="${esc(st.q)}" style="width:100%;margin-bottom:6px">
-    <div id="found" class="found">${found()}</div>
+    <div class="bar" style="margin-bottom:8px"><button class="go" data-go="1" ${st.sel.size && st.to && !st.busy ? '' : 'disabled'}>${st.busy ? 'جارٍ الحفظ…' : st.sel.size ? `✅ انقل ${st.sel.size === 1 ? esc((d.students.find(s => st.sel.has(s.id)) || {}).name) : st.sel.size + ' طلاب'}<br>من ${esc(title(st.from))} إلى ${esc(title(st.to))}${st.kind === 'bus' ? (st.leg === 'back' ? ' (الرجوع)' : ' (الذهاب)') : ''} واحفظ` : 'اضغط على اسم الطالب أولًا، ثم يظهر زر النقل هنا'}</button></div>
     <div class="two">
       <div class="pn"><h4>من</h4><select id="from">${opts(st.from)}</select><div class="cnt">${count(st.from)}</div>
         <select id="cls" style="font-weight:500;margin-bottom:4px"><option value="">كل الصفوف</option>${classes.map(c => `<option value="${esc(c)}" ${c === st.cls ? 'selected' : ''}>صف ${esc(c)}</option>`).join('')}</select>
@@ -108,8 +144,8 @@ function render() {
       <div class="pn"><h4>إلى</h4><select id="to">${opts(st.to, st.from)}</select><div class="cnt">${count(st.to)}</div>
         <div class="ls">${right.map(s => `<div class="n ${st.moved.includes(s.id) ? 't' : ''}">${line(s)}</div>`).join('') || '<div class="cnt">لا أحد</div>'}</div></div>
     </div>
-    <div class="bar"><button class="go" data-go="1" ${st.sel.size && st.to && !st.busy ? '' : 'disabled'}>${st.busy ? 'جارٍ الحفظ…' : st.sel.size ? `✅ انقل ${st.sel.size === 1 ? esc((d.students.find(s => st.sel.has(s.id)) || {}).name) : st.sel.size + ' طلاب'}<br>من ${esc(title(st.from))} إلى ${esc(title(st.to))}${st.kind === 'bus' ? (st.leg === 'back' ? ' (الرجوع)' : ' (الذهاب)') : ''} واحفظ` : 'اضغط على اسم الطالب أولًا، ثم يظهر زر النقل هنا'}</button></div>
     <input id="why" type="text" maxlength="80" placeholder="سبب النقل (اختياري)، مثل: طلب إداري" value="${esc(st.why)}" style="width:100%;margin-top:10px">
+    </div>
     <section class="card"><h2 class="h2" style="margin-bottom:6px">📋 سجل التغييرات</h2>${d.log.length ? d.log.map(x => `<div class="lg"><b>${esc(x.name)}</b> · ${esc(x.note)}<small>${esc(x.by)} · <span dir="ltr">${esc(x.at ? new Date(x.at).toLocaleString('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')}</span></small></div>`).join('') : '<div class="muted">لا يوجد نقل بعد.</div>'}</section>`;
   document.querySelectorAll('.ls').forEach((x, i) => { x.scrollTop = top[i] || 0; });
 }
@@ -138,14 +174,17 @@ async function move() {
 $('app').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled || st.busy) return; const x = b.dataset;
   if (x.found) { pick(x.found); return; }
+  if (x.close) { st.one = null; st.msg = null; render(); return; }
+  if (x.save) { save(); return; }
+  if (x.many) { st.many = !st.many; st.msg = null; render(); return; }
   if (x.s) { if (st.sel.has(x.s)) st.sel.delete(x.s); else st.sel.add(x.s); }
   else if (x.kind) { st.kind = x.kind; st.from = st.to = st.cls = ''; st.sel.clear(); st.moved = []; }
   else if (x.leg) { st.leg = x.leg; st.sel.clear(); st.moved = []; }
   else if (x.go) { move(); return; }
   st.msg = null; render();
 });
-$('app').addEventListener('change', e => { const i = e.target.id; if (i === 'from' || i === 'to' || i === 'cls') { st[i] = e.target.value; if (i !== 'to') st.sel.clear(); st.moved = []; st.msg = null; render(); } });
-$('app').addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; if (e.target.id === 'q') { st.q = e.target.value; $('found').innerHTML = found(); } }); // only the results are redrawn: the keyboard stays open
+$('app').addEventListener('change', e => { const k = e.target.dataset.to; if (k && st.one) { st.one[k] = e.target.value; st.msg = null; render(); return; } const i = e.target.id; if (i === 'from' || i === 'to' || i === 'cls') { st[i] = e.target.value; if (i !== 'to') st.sel.clear(); st.moved = []; st.msg = null; render(); } });
+$('app').addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; if (e.target.id === 'owhy' && st.one) st.one.why = e.target.value; if (e.target.id === 'q') { st.q = e.target.value; $('found').innerHTML = found(); } }); // only the results are redrawn: the keyboard stays open
 window.addEventListener('DOMContentLoaded', load);
 </script>
 </body></html>
