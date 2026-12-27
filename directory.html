@@ -30,6 +30,8 @@
 .nm{display:flex;gap:10px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.nm:last-child{border:0}.nm i{font-style:normal;font-size:12px;color:var(--muted);min-width:20px}.nm span{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.nm b{font-size:14.5px}.nm small{font-size:12px;color:var(--muted);text-align:end;flex:none;max-width:45%}.bc h3 em{display:block;font-style:normal;font-size:12.5px;font-weight:600;opacity:.8}
 .mvd{border-bottom:1px solid var(--line)}.mvd:last-child{border:0}.mvd summary{list-style:none;cursor:pointer;background:var(--warnbg);border:0}.mvd summary::-webkit-details-marker{display:none}
 .nm u{text-decoration:none;font-size:11.5px;font-weight:800;background:#EBBA4E;color:#372A25;border-radius:999px;padding:2px 8px;flex:none}
+.nm s,.hd s{text-decoration:none;flex:none;width:62px;text-align:center;font-size:13px;font-weight:800}.nm s.other{background:var(--warnbg);border-radius:8px}.nm span{flex-direction:column;gap:0!important;align-items:flex-start!important}.nm small{max-width:none!important;text-align:start!important}
+.hd{display:flex;gap:10px;padding:6px 14px;border-bottom:1px solid var(--line);color:var(--muted)}.hd i{min-width:20px}.hd span{flex:1;font-size:12px;font-weight:700}.hd s{font-size:12px}
 .info{padding:8px 14px 12px;font-size:13px;line-height:1.8}.info .one{margin-top:6px;border-inline-start:3px solid #EBBA4E;padding-inline-start:8px}.info small{display:block;color:var(--muted)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-inline-end:6px;border:1px solid var(--line)}
 .mtabs{display:flex;gap:8px;margin:12px 16px 0}.mtabs a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:12px;font-weight:800}.mtabs a.on{background:#EBBA4E;border-color:#EBBA4E;color:#372A25}
@@ -64,12 +66,13 @@ if (admin) $('tabs').hidden = false;
 // The names live in this page's memory only: nothing is saved on the phone.
 let all = [], q = '', group = 'bus';
 const open = new Set(); // the moved students whose details are shown
-const F = [['team', 'الفريق'], ['bus', 'الباص'], ['cls', 'الصف']], pick = { team: new Set(), bus: new Set(), cls: new Set() };
+const F = [['team', 'الفريق'], ['bus', 'باص الذهاب'], ['cls', 'الصف']], pick = { team: new Set(), bus: new Set(), cls: new Set() };
 const latin = t => String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660);
 const norm = t => latin(t).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const busKey = s => s.bus || (s.guardian ? 'g' : '-');
-const val = (s, k) => k === 'bus' ? busKey(s) : (s[k] || '-');
-const label = (k, v) => k === 'bus' ? (v === 'g' ? 'مع ولي الأمر' : v === '-' ? 'بلا باص' : 'باص ' + v) : v === '-' ? 'غير محدد' : v;
+const retKey = s => s.back || busKey(s); // the server sends «back» only when the return bus is another one
+const val = (s, k) => k === 'bus' ? busKey(s) : k === 'ret' ? retKey(s) : (s[k] || '-');
+const label = (k, v) => k === 'bus' || k === 'ret' ? (v === 'g' ? 'مع ولي الأمر' : v === '-' ? 'بلا باص' : /^[0-9٠-٩]+$/.test(v) ? 'باص ' + v : v) : v === '-' ? 'غير محدد' : v;
 const cap = t => (window.capOf && capOf(t)) || null;
 const dot = t => { const c = cap(t); return c ? `<span class="dot" style="background:${c.color}"></span>` : ''; };
 // teams in the order of the register; buses and classes by number
@@ -79,7 +82,7 @@ function skeleton() {
     <div class="flts">${F.map(([k, n]) => `<details class="ms" data-ms="${k}"><summary id="s-${k}"></summary><div class="pn">
       <label><input type="checkbox" data-all="${k}" checked> <b>الكل</b></label>${options(k).map(v => `<label><input type="checkbox" data-k="${k}" value="${esc(v)}"> ${k === 'team' ? dot(v) : ''}${esc(label(k, v))}</label>`).join('')}</div></details>`).join('')}</div></section>
     <div class="bar2"><b id="n"></b><button class="btn" id="clear" hidden>مسح الاختيار</button></div>
-    <div class="gsw">عرض البطاقات حسب: <button data-group="bus">الباص</button><button data-group="team">الفريق</button></div><div id="list"></div>`;
+    <div class="gsw">البطاقات حسب: <button data-group="bus">باص الذهاب</button><button data-group="ret">باص الرجوع</button><button data-group="team">الفريق</button></div><div id="list"></div>`;
 }
 function results() {
   F.forEach(([k, n]) => { const p = [...pick[k]], s = $('s-' + k); s.textContent = n + ': ' + (!p.length ? 'الكل' : p.length === 1 ? label(k, p[0]) : p.length + ' مختارة') + ' ▾'; s.classList.toggle('on', !!p.length);
@@ -90,21 +93,23 @@ function results() {
   $('n').textContent = 'العدد: ' + rows.length + (rows.length === all.length ? '' : ' من ' + all.length);
   $('clear').hidden = !q && F.every(([k]) => !pick[k].size);
   // one card for every bus (its names by team), or for every team
-  const byBus = group === 'bus', keys = options(byBus ? 'bus' : 'team');
+  const byBus = group !== 'team', col = byBus ? group : 'team';
+  const keys = col === 'ret' ? [...new Set(all.map(retKey))].sort((a, b) => latin(a).localeCompare(latin(b), 'ar', { numeric: true })) : options(col);
   document.querySelectorAll('[data-group]').forEach(b => b.classList.toggle('on', b.dataset.group === group));
-  const name = (x, i) => { const small = [byBus ? 'صف ' + x.cls : 'صف ' + x.cls + ' · ' + label('bus', busKey(x)), x.back ? 'الرجوع: ' + label('bus', x.back) : ''].filter(Boolean).join(' · '),
-    body = `<i>${i + 1}</i><span><b>${esc(x.name)}</b><small>${esc(small)}</small></span>`;
+  const heads = '<div class="hd"><i></i><span>الاسم</span><s>الذهاب</s><s>الرجوع</s></div>';
+  const name = (x, i) => { const small = 'صف ' + x.cls + (byBus ? '' : ' · ' + x.id),
+    body = `<i>${i + 1}</i><span><b>${esc(x.name)}</b><small>${esc(small)}</small></span><s>${esc(label('bus', busKey(x)))}</s><s class="${retKey(x) === busKey(x) ? '' : 'other'}">${esc(label('ret', retKey(x)))}</s>`;
     if (!x.moves) return `<div class="nm">${body}</div>`;
     const when = t => (t ? new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
     return `<details class="mvd" data-id="${esc(x.id)}" ${open.has(x.id) ? 'open' : ''}><summary class="nm">${body}<u>منقول ▾</u></summary><div class="info">
-      <div><b>الآن:</b> ${esc([x.team, label('bus', busKey(x)), x.back ? 'الرجوع: ' + label('bus', x.back) : '', 'صف ' + x.cls, 'رقمه ' + x.id].filter(Boolean).join(' · '))}</div>
+      <div><b>الآن:</b> ${esc([x.team, 'الذهاب: ' + label('bus', busKey(x)), 'الرجوع: ' + label('ret', retKey(x)), 'صف ' + x.cls, 'رقمه ' + x.id].filter(Boolean).join(' · '))}</div>
       ${x.moves.map(m => `<div class="one">${esc(m.note)}<small>${esc(m.by)} · <span dir="ltr">${esc(when(m.at))}</span></small></div>`).join('')}</div></details>`; };
   // the same bus number is two journeys: grades 7-11 on Wednesday, grades 4-6 on Friday, so each has its own card
   const small4 = x => { const n = parseInt(latin(x.cls), 10); return n >= 4 && n <= 6; };
-  const cards = byBus ? [['صفوف 7–11', false], ['صفوف 4–6', true]].flatMap(([day, young]) => keys.map(k => [k, rows.filter(x => val(x, 'bus') === k && small4(x) === young), day])) : keys.map(k => [k, rows.filter(x => val(x, 'team') === k), '']);
+  const cards = byBus ? [['صفوف 7–11', false], ['صفوف 4–6', true]].flatMap(([day, young]) => keys.map(k => [k, rows.filter(x => val(x, col) === k && small4(x) === young), day])) : keys.map(k => [k, rows.filter(x => val(x, 'team') === k), '']);
   $('list').innerHTML = rows.length ? cards.map(([k, l, day]) => { if (!l.length) return '';
     const parts = byBus ? order.filter(t => l.some(x => val(x, 'team') === t)).map(t => `<div class="tm">${dot(t)}${esc(t)} <span>${l.filter(x => val(x, 'team') === t).length}</span></div>` + l.filter(x => val(x, 'team') === t).map(name).join('')).join('') : l.map(name).join('');
-    return `<section class="bc"><h3><div>${byBus ? '🚌 ' + esc(label('bus', k)) : dot(k) + esc(k)}${day ? `<em>${day}</em>` : ''}</div><span>العدد ${l.length}</span></h3>${parts}</section>`; }).join('') : '<div class="card muted">لا توجد نتيجة.</div>';
+    return `<section class="bc"><h3><div>${byBus ? '🚌 ' + (col === 'ret' ? 'الرجوع: ' : 'الذهاب: ') + esc(label(col, k)) : dot(k) + esc(k)}${day ? `<em>${day}</em>` : ''}</div><span>العدد ${l.length}</span></h3>${heads}${parts}</section>`; }).join('') : '<div class="card muted">لا توجد نتيجة.</div>';
 }
 document.addEventListener('toggle', e => { const d = e.target.dataset || {}; if (e.target.classList.contains('mvd')) { if (e.target.open) open.add(d.id); else open.delete(d.id); } }, true);
 document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; results(); } });
