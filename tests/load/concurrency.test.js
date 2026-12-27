@@ -120,14 +120,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // names must differ clearly: the server refuses names that are equal, reordered or one letter apart (a student is never added twice)
   const FIRST = ['سالم', 'خالد', 'ناصر', 'يوسف', 'حمد', 'إبراهيم', 'سعيد', 'عمر', 'بدر', 'طلال', 'راشد', 'فيصل', 'مالك', 'زياد', 'هلال', 'منذر', 'قيس', 'جابر', 'وليد', 'صالح', 'عادل', 'ماجد', 'نبيل', 'شهاب', 'غانم'], FAM = ['البلوشي', 'الحارثي', 'الكلباني', 'المعمري', 'الرواحي', 'السيابي', 'العبري', 'الشكيلي'];
   const nm = i => FIRST[i % FIRST.length] + ' ' + FAM[Math.floor(i / FIRST.length) % FAM.length] + ' ' + FIRST[(i * 7 + 3) % FIRST.length];
-  const add = (name, k, bus) => rcall({ action: 'studentAdd', token: s.tokens.secr, name, cls: '6', team: 'الأزرق', bus: bus === undefined ? '1' : bus, clientId: 'radd-' + k });
+  const add = (name, k, bus) => rcall({ action: 'studentAdd', token: s.tokens.secr, name, cls: '6', team: 'الأزرق', bus: bus === undefined ? 'guardian' : bus, clientId: 'radd-' + k });
   let ra = await Promise.all(Array.from({ length: 10 }, (_, i) => add(nm(i), i)));
   chk(ra.every(x => x.success) && new Set(ra.map(x => x.id)).size === 10 && !dupIds().length, 'R1 [D1] 10 late students added at the same instant: 10 different numbers');
   // stale cache: a reader loads the student list BEFORE an add and stores it AFTER (deterministic pause)
   const pauseStudentsCachePut = () => { let rel; const g = { hit: false, wait: new Promise(r => { rel = r; }) }; g.release = () => rel();
     emu.cfg.gate = (op, a, act) => { if (!g.hit && act === 'roster' && op === 'cput' && a[0] === 'students_v2') { g.hit = true; return g.wait; } return null; }; return g; };
   flush(); let g7 = pauseStudentsCachePut(); const reader7 = rcall({ action: 'roster', token: s.tokens.sup1 }); let t7 = Date.now(); while (!g7.hit && Date.now() - t7 < 5000) await sleep(10);
-  const A = await add('فهد الغافري المنذري', 'a'); g7.release(); emu.cfg.gate = null; await reader7;
+  const A = await add('فهد الغافري المنذري', 'a', '1'); g7.release(); emu.cfg.gate = null; await reader7;
   const vis = await Promise.all([rcall({ action: 'roster', token: s.tokens.sup1 }), rcall({ action: 'receptionFind', token: s.tokens.secr, q: A.id.toLowerCase() }), rcall({ action: 'reportData', token: s.tokens.admin, report: 'busAttendance', filters: { bus: '1' } })]);
   const seen = [vis[0].students && vis[0].students.some(x => x.id === A.id), vis[1].results && vis[1].results.some(x => x.id === A.id), vis[2].rows && vis[2].rows.some(x => x.id === A.id)];
   chk(g7.hit && seen.every(Boolean), `R2 [D1] a student list read before an add and cached after it does not hide the new student (roster/reception/report: ${seen.join('/')})`);
