@@ -25,6 +25,8 @@
 [hidden]{display:none!important}.mr{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}.ft{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;margin-top:4px}.ft small{display:block;font-size:11.5px;color:var(--muted)}.ft select{width:100%;font-weight:800}.now{font-weight:800}
 .go{display:block;width:100%;border:0;border-radius:14px;background:#1F7A45;color:#fff;font:inherit;font-size:17px;font-weight:800;padding:16px 12px;cursor:pointer;line-height:1.6}.go:disabled{background:var(--soft);color:var(--muted);cursor:default;font-size:14px}
 .lg{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}.lg:last-child{border:0}.lg small{display:block;color:var(--muted)}
+.mc{border:2px solid #372A25;border-radius:14px;overflow:hidden;margin-bottom:10px;background:var(--card)}.mc h3{margin:0;background:#372A25;color:#FBF3D7;padding:10px 12px;font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:center}.mc h3 small{font-size:12.5px;font-weight:600;flex:none}
+.mc table{width:100%;border-collapse:collapse;table-layout:fixed}.mc th,.mc td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:center;font-size:14.5px;font-weight:700}.mc th{font-size:12px;color:var(--muted)}.mc td.to{background:var(--okbg);color:var(--ok);font-weight:800}.ft2{padding:6px 10px;font-size:12px;color:var(--muted)}
 .found{margin-bottom:8px}.found:empty{display:none}.found .n{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:4px}
 .mtabs{display:flex;gap:8px;margin:12px 16px 0}.mtabs a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:12px;font-weight:800}.mtabs a.on{background:#EBBA4E;border-color:#EBBA4E;color:#372A25}
 </style>
@@ -113,9 +115,29 @@ async function save() {
     try { const res = await api('moveStudents', Object.assign(body, { clientId: clientId })); if (res.success) { done.push(say(r)); o[r.key] = ''; delete st.ops[sig]; } else failed.push(say(r) + ' — ' + (res.error || 'لم يتم')); }
     catch (e) { if (e.message === 'auth') return; failed.push(say(r) + ' — تعذّر الاتصال'); }
   }
-  await load(); st.busy = false;
+  await load(); st.busy = false; if (!failed.length) st.one = null; // saved: his «من ← إلى» card is shown first
   st.msg = failed.length ? ['bad', (done.length ? '✓ حُفظ: ' + done.join('، ') + '. ' : '') + 'لم يُحفظ: ' + failed.join('، ')] : ['ok', '✓ حُفظ لـ ' + s.name + ': ' + done.join('، ')];
   render(); window.scrollTo(0, 0);
+}
+// «من ← إلى»: one card for each moved student (first place -> where he is now), made to be captured as a picture.
+function movedCards() {
+  const d = st.d; if (!d.log.length) return '<div class="muted">لا يوجد نقل بعد.</div>';
+  const twice = n => d.students.filter(s => s.name === n).length > 1; // two students with one name are never merged
+  const map = new Map();
+  d.log.slice().reverse().forEach((x, i) => { // oldest first
+    const key = twice(x.name) ? x.name + '#' + i : x.name, c = map.get(key) || { name: x.name, f: {}, why: '', other: [] }; map.delete(key); map.set(key, c);
+    x.note.split(' · ').forEach(part => { const m = /^(الفريق|الذهاب|الرجوع): نُقل من (.+?) إلى (.+?)(?: \((.*)\))?$/.exec(part);
+      if (!m) { c.other.push(part); return; } c.f[m[1]] = { from: c.f[m[1]] ? c.f[m[1]].from : m[2], to: m[3] }; if (m[4]) c.why = m[4]; });
+    c.by = x.by; c.at = x.at;
+  });
+  const names = { 'الفريق': 'الفريق', 'الذهاب': 'باص الذهاب', 'الرجوع': 'باص الرجوع' };
+  return [...map.values()].reverse().map(c => {
+    const s = !twice(c.name) && d.students.find(x => x.name === c.name);
+    const rows = Object.keys(names).filter(k => c.f[k] && c.f[k].from !== c.f[k].to).map(k => `<tr><th>${names[k]}</th><td>${esc(c.f[k].from)}</td><td class="to">${esc(c.f[k].to)}</td></tr>`).join('');
+    if (!rows && !c.other.length) return '';
+    return `<div class="mc"><h3>${esc(c.name)}${s ? `<small>صف ${esc(s.cls)}</small>` : ''}</h3>${rows ? `<table><tr><th></th><th>من</th><th>إلى</th></tr>${rows}</table>` : ''}${c.other.map(o => `<div class="ft2">${esc(o)}</div>`).join('')}
+      <div class="ft2">${c.why ? 'السبب: ' + esc(c.why) + ' · ' : ''}${esc(c.by)} · <span dir="ltr">${esc(c.at ? new Date(c.at).toLocaleString('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')}</span></div></div>`;
+  }).join('') || '<div class="muted">لا يوجد نقل بعد.</div>';
 }
 const num = c => Number(String(c).replace(/[٠-٩]/g, x => x.charCodeAt(0) - 0x660).replace(/\D/g, '')) || 0;
 function render() {
@@ -132,6 +154,7 @@ function render() {
     <input id="q" type="search" autocomplete="off" placeholder="🔍 اكتب اسم الطالب ثم اضغط عليه" value="${esc(st.q)}" style="width:100%;margin-bottom:6px">
     <div id="found" class="found">${found()}</div>
     ${card()}
+    ${st.one ? '' : `<section class="card"><h2 class="h2" style="margin-bottom:8px">📋 سجل النقل (من ← إلى)</h2>${movedCards()}</section>`}
     <button class="btn full" data-many="1" style="margin:4px 0 10px">${st.many ? '▲ إخفاء نقل المجموعة' : '▼ نقل مجموعة طلاب دفعة واحدة'}</button>
     <div ${st.many ? '' : 'hidden'}>
     <div class="seg">${[['bus', '🚌 الباص'], ['team', '👥 الفريق']].map(x => `<button class="${st.kind === x[0] ? 'on' : ''}" data-kind="${x[0]}">${x[1]}</button>`).join('')}</div>
@@ -146,7 +169,7 @@ function render() {
     </div>
     <input id="why" type="text" maxlength="80" placeholder="سبب النقل (اختياري)، مثل: طلب إداري" value="${esc(st.why)}" style="width:100%;margin-top:10px">
     </div>
-    <section class="card"><h2 class="h2" style="margin-bottom:6px">📋 سجل التغييرات</h2>${d.log.length ? d.log.map(x => `<div class="lg"><b>${esc(x.name)}</b> · ${esc(x.note)}<small>${esc(x.by)} · <span dir="ltr">${esc(x.at ? new Date(x.at).toLocaleString('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')}</span></small></div>`).join('') : '<div class="muted">لا يوجد نقل بعد.</div>'}</section>`;
+`;
   document.querySelectorAll('.ls').forEach((x, i) => { x.scrollTop = top[i] || 0; });
 }
 async function load() {
