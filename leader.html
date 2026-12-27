@@ -353,7 +353,8 @@ function byTeamName(list) {
 function printAbsent() {
   const l = L_(), mb = (st.extra && st.extra.missingByBus) || {};
   const when = new Date().toLocaleString(st.lang === 'ar' ? 'ar' : 'en');
-  $('printArea').innerHTML = printHead(l.absentTitle, when) + Object.keys(mb).sort((a, b) => a - b).map(b => `<h2>${l.bus(esc(b))} (${mb[b].length})</h2>${mb[b].length ? `<table><tr><th>${l.num}</th><th>${l.student}</th><th>${l.team}</th><th>${l.cls}</th></tr>${byTeamName(mb[b]).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)} · ${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.cls)}</td></tr>`).join('')}</table>` : `<div>${l.allIn}</div>`}`).join('') + '<div class="pr-ft"></div>';
+  const total = Object.values(mb).reduce((n, x) => n + x.length, 0);
+  $('printArea').innerHTML = printHead(l.absentTitle, when) + `<h2>${st.lang === 'en' ? 'Total' : 'إجمالي العدد'}: ${total}</h2>` + Object.keys(mb).sort((a, b) => a - b).map(b => `<h2>${l.bus(esc(b))} (${mb[b].length})</h2>${mb[b].length ? `<table><tr><th>${l.num}</th><th>${l.student}</th><th>${l.team}</th><th>${l.cls}</th></tr>${byTeamName(mb[b]).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)} · ${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.cls)}</td></tr>`).join('')}</table>` : `<div>${l.allIn}</div>`}`).join('') + '<div class="pr-ft"></div>';
   window.print();
 }
 // The group that travels today; an older server (or no stages) = the whole camp, as before.
