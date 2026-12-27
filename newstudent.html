@@ -47,7 +47,7 @@ const T = {
  ar: { dir: 'rtl', title: 'طالب جديد', sub: 'للطلبة غير المسجّلين مسبقًا في الكشف', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
   notice: 'هذه الخانة مخصصة للطلبة غير المسجّلين مسبقًا. إذا كان الطالب مسجّلًا فابحث عنه في «الوصول المباشر» ولا تُضِفه هنا. لا يُقبل أي اسم مكرر.',
   name: 'اسم الطالب (كاملًا)', cls: 'الصف', team: 'الفريق', busLbl: 'الباص', noBus: 'بلا باص', shirt: 'مقاس القميص', note: 'ملاحظة', trip: 'مسجّل في الرحلة', yes: 'نعم', no: 'لا',
-  idL: 'رقم الطالب', idPh: 'اتركه فارغًا لتعطيه المنصة', contact: 'رقم ولي الأمر', back: 'باص الرجوع', sameBus: 'نفس باص الذهاب', guardian: 'مع ولي الأمر (بلا باص)', tid: 'رقم التدريس', pasteT: 'تعبئة سريعة', pasteH: 'انسخ سطر الطالب من جوجل شيت (من أول عمود إلى آخره) والصقه هنا، فتتعبأ الخانات وحدها. تقدر تلصق أكثر من طالب.', pastePh: 'الصق هنا', filled: n => 'عُبّئت ' + n + ' خانات. راجعها ثم اضغط «إضافة الطالب».', next: (i, n) => 'الطالب ' + i + ' من ' + n + '.', skip: 'تخطَّ هذا الطالب', check: 'لم أتعرف على', noRead: 'لم أفهم النص. انسخ سطر الطالب كاملًا من جوجل شيت.', miss: 'ناقص',
+  idL: 'رقم الطالب', idPh: 'اتركه فارغًا لتعطيه المنصة', contact: 'رقم ولي الأمر', back: 'باص الرجوع', sameBus: 'نفس باص الذهاب', guardian: 'مع ولي الأمر (بلا باص)', tid: 'رقم التدريس', pasteT: 'تعبئة سريعة', pasteH: 'انسخ سطر الطالب كاملًا من جوجل شيت (تبويب التسجيل students أو تبويب Bus) والصقه هنا. ما لا تتعرف عليه الشاشة لا تكتبه، بل تخبرك به. تقدر تلصق أكثر من طالب.', pastePh: 'الصق هنا', filled: n => 'عُبّئت ' + n + ' خانات. راجعها ثم اضغط «إضافة الطالب».', next: (i, n) => 'الطالب ' + i + ' من ' + n + '.', skip: 'تخطَّ هذا الطالب', check: 'لم أتعرف على', noRead: 'لم أفهم النص، فلم أكتب شيئًا. انسخ سطر الطالب كاملًا، وانسخ معه سطر العناوين إن أمكن.', miss: 'اختر بنفسك', blank: 'فارغ في الجدول الذي نسخته', cutT: 'النص طويل وقُصّ، راجعه',
   edit: 'تعديل', editing: n => 'تعديل بيانات: ' + n, save: 'حفظ التعديل', cancel: 'إلغاء', saved: n => 'حُفظ تعديل ' + n, keep: 'مكتوب. اتركه فارغًا لإبقائه', idFixed: 'رقمه لا يتغير', gone: 'انسحب', inSheetNote: 'يُحفظ الطالب في سجل الطلاب مباشرة، ويظهر في كل الشاشات فورًا.', by: 'أضافه', saving: 'جارٍ الحفظ…',
   dob: 'تاريخ الميلاد', food: 'الحساسية الغذائية', medical: 'الحالة الصحية', optional: 'اختياري', pick: 'اختر', bus: n => 'باص ' + n,
   add: 'إضافة الطالب', added: (id, n) => `تمت إضافة ${n}. رقمه: ${id}`, addedList: 'أُضيفوا يدويًا', noAdded: 'لم يُضف أحد بعد.',
@@ -56,7 +56,7 @@ const T = {
  en: { dir: 'ltr', title: 'New student', sub: 'For students not registered in advance', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
   notice: 'This screen is for students NOT registered in advance. If the student is registered, find him in “Direct Arrival” and do not add him here. No duplicate name is accepted.',
   name: 'Student full name', cls: 'Class', team: 'Team', busLbl: 'Bus', noBus: 'No bus', shirt: 'Shirt size', note: 'Note', trip: 'Registered for the trip', yes: 'Yes', no: 'No',
-  idL: 'Student number', idPh: 'Leave empty: the platform gives one', contact: 'Guardian phone', back: 'Return bus', sameBus: 'Same as arrival', guardian: 'With his guardian (no bus)', tid: 'Teaching number', pasteT: 'Quick fill', pasteH: 'Copy the student’s row from Google Sheets (first column to last) and paste it here: the fields fill by themselves. Several students can be pasted.', pastePh: 'Paste here', filled: n => n + ' fields filled. Check them, then press “Add student”.', next: (i, n) => 'Student ' + i + ' of ' + n + '.', skip: 'Skip this student', check: 'Not recognised', noRead: 'Could not read the text. Copy the whole row from Google Sheets.', miss: 'Missing',
+  idL: 'Student number', idPh: 'Leave empty: the platform gives one', contact: 'Guardian phone', back: 'Return bus', sameBus: 'Same as arrival', guardian: 'With his guardian (no bus)', tid: 'Teaching number', pasteT: 'Quick fill', pasteH: 'Copy the student’s row from Google Sheets (first column to last) and paste it here: the fields fill by themselves. Several students can be pasted.', pastePh: 'Paste here', filled: n => n + ' fields filled. Check them, then press “Add student”.', next: (i, n) => 'Student ' + i + ' of ' + n + '.', skip: 'Skip this student', check: 'Not recognised', noRead: 'Could not read the text. Copy the whole row from Google Sheets.', miss: 'Choose yourself', blank: 'Empty in the copied row', cutT: 'Too long and was cut, check it',
   edit: 'Edit', editing: n => 'Editing: ' + n, save: 'Save changes', cancel: 'Cancel', saved: n => 'Saved: ' + n, keep: 'Written. Leave empty to keep it', idFixed: 'The number does not change', gone: 'Withdrew', inSheetNote: 'The student is saved in the student register and appears on every screen at once.', by: 'Added by', saving: 'Saving…',
   dob: 'Date of birth', food: 'Food allergy', medical: 'Medical condition', optional: 'optional', pick: 'Choose', bus: n => 'Bus ' + n,
   add: 'Add student', added: (id, n) => `${n} added. Number: ${id}`, addedList: 'Added by hand', noAdded: 'Nobody added yet.',
@@ -89,7 +89,7 @@ async function addStudent() {
 const KEYF = { id: 'id', name: 'name', team: 'team', bus: 'bus', back: 'back', tid: 'tid', contact: 'contact', cls: 'cls', shirt: 'shirt', foodAllergy: 'food', medical: 'medical', dob: 'dob', trip: 'trip', note: 'note' };
 const latin = t => String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6F0);
 const norm = t => latin(t).toLowerCase().replace(/[\u064B-\u0652\u0640\u200e\u200f*]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
-const MORE = { name: ['الاسم الكامل', 'اسم الطالب كاملا'], contact: ['رقم ولي الأمر', 'رقم الهاتف', 'الهاتف', 'رقم الجوال'], shirt: ['مقاس القميص', 'القميص'], medical: ['ملاحظات صحية', 'الحالة المرضية'], foodAllergy: ['الحساسية', 'حساسية'], bus: ['باص الذهاب'], trip: ['مسجل في الرحلة'], dob: ['الميلاد'] };
+const MORE = { name: ['الاسم الكامل', 'اسم الطالب كاملا'], contact: ['رقم ولي الأمر', 'رقم الهاتف', 'الهاتف', 'رقم الجوال'], shirt: ['مقاس القميص', 'القميص'], medical: ['ملاحظات صحية', 'الحالة المرضية'], foodAllergy: ['الحساسية', 'حساسية'], bus: ['باص الذهاب'], team: ['اسم الفريق'], trip: ['مسجل في الرحلة'], dob: ['الميلاد'] };
 function keyOf(h) { const k = norm(h); if (!k) return ''; const all = st.names || {}; return Object.keys(KEYF).find(x => (all[x] || []).concat(MORE[x] || []).some(n => norm(n) === k)) || (/birth|ميلاد/.test(k) ? 'dob' : ''); }
 // Cells of the pasted text; a cell with a line break inside comes in quotes.
 function cellsOf(t) { const rows = [[]]; let c = '', q = false; t = t.replace(/\r\n?/g, '\n'); for (let i = 0; i < t.length; i++) { const ch = t[i]; if (q) { if (ch === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; } else if (ch === '"' && c === '') q = true; else if (ch === '\t') { rows[rows.length - 1].push(c); c = ''; } else if (ch === '\n') { rows[rows.length - 1].push(c); c = ''; rows.push([]); } else c += ch; } rows[rows.length - 1].push(c); return rows.map(r => r.map(x => x.replace(/\s+/g, ' ').trim())).filter(r => r.some(Boolean)); }
@@ -101,35 +101,57 @@ function valueFor(k, v) {
   if (k === 'team') return pick(st.teams); if (k === 'cls') return pick(st.classes) || (dig && st.classes.find(c => latin(c) === dig)) || null;
   if (k === 'trip') return /^(نعم|ن|yes|y|true|1|✓|✔|x)$/i.test(v) ? '1' : ''; if (k === 'dob') return dobIso(v) || null;
   if (k === 'contact') { const n = latin(v).replace(/\D/g, ''); return n.length >= 8 && n.length <= 15 ? n : null; }
-  if (k === 'id' || k === 'tid') return latin(v).slice(0, 20);
-  return v.slice(0, { name: 60, shirt: 8 }[k] || 100);
+  if (k === 'id' || k === 'tid') { const n = latin(v); return /^[a-z]?\d{1,12}$/i.test(n) ? n : null; }
+  if (k === 'shirt') { const z = latin(v).toUpperCase().replace(/\s+/g, ''); return /^(\d?X{0,4}[SML]|\d{1,2}|\d{1,2}[-–\/]\d{1,2})$/.test(z) ? z : null; } // a size only: never a name that landed here
+  if (k === 'name') return /\d|@/.test(latin(v)) || !/[a-z\u0621-\u064A]{2}/i.test(v) ? null : v.slice(0, 60);
+  return v.slice(0, 100);
 }
+// The registration tab has 40 columns in another order than the Bus tab. A row copied without its titles is compared with BOTH, at every
+// starting column, by what the values look like (a phone, a size, a date...), and the best match is used. No clear match = nothing is filled.
+const REG = ['الرقم', 'اسم الطالب', 'المخيم', 'الصف', 'لون الفريق', 'اسم الفريق', 'رقم المنطقة (Zone)', 'رقم الباص', 'رقم التدريس', 'الرقم المدني', 'تاريخ الميلاد', 'المدرسة', 'نوع المدرسة', 'هاتف الطالب', 'إيميل الطالب', 'ولي الأمر', 'القرابة', 'هاتف ولي الأمر', 'إيميل ولي الأمر', 'هاتف ولي أمر ثاني', 'إيميل ولي أمر ثاني', 'عنده حساسية؟', 'نوع الحساسية', 'حالات إضافية', 'ملاحظة ولي الأمر (الحساسية)', 'فصيلة الدم', 'المقاس', 'الوزن', 'الطول', 'الحافلة'];
+const LOOK = h => { const k = keyOf(h), n = norm(h); if (k && ['medical', 'foodAllergy', 'note', 'trip'].indexOf(k) === -1) return v => valueFor(k, v) !== null; if (/ايميل|email/.test(n)) return v => /@/.test(v); if (/^هاتف/.test(n)) return v => valueFor('contact', v) !== null;
+  if (n === 'الرقم المدني') return v => /^\d{5,12}$/.test(latin(v)); if (/^عنده حساسيه|^الحافله$/.test(n)) return v => /^(نعم|لا)$/.test(v); if (n === 'فصيله الدم') return v => /^(a|b|ab|o)\s*[+-]?/i.test(v); if (n === 'الوزن' || n === 'الطول') return v => /^[\d.]+/.test(latin(v));
+  return v => (/@|^\+?\d{8,}$/.test(latin(v)) ? false : null); }; // free text: only a phone or an e-mail there is wrong
+function titlesFor(rows) { // which column is which, for a row without titles
+  const bus = []; if (st.cols) Object.keys(KEYF).forEach(k => { if (st.cols[k] >= 0) bus[st.cols[k]] = (st.names[k] || [k])[0]; });
+  const w = Math.max.apply(null, rows.map(r => r.length)); let best = null, tie = false;
+  [Array.from(bus, x => x || ''), REG].forEach(t => { const looks = t.map(x => (x ? LOOK(x) : () => null)), at = t.findIndex(x => keyOf(x) === 'name');
+    for (let o = 0; o <= at; o++) { let n = 0; rows.slice(0, 5).forEach(r => { r.forEach((v, i) => { if (!v) return; const f = looks[i + o]; if (!f) return; const ok = f(v); n += ok === null ? 0 : ok ? 2 : -3; }); if (!r[at - o]) n -= 9; });
+      const cand = { n: n, t: Array.from({ length: w }, (_, i) => t[i + o] || '') };
+      if (!best || n > best.n) { best = cand; tie = false; } else if (n === best.n && cand.t.map(keyOf).join() !== best.t.map(keyOf).join()) tie = true; } });
+  return best && best.n >= 4 && !tie ? best.t : null;
+}
+// The registration tab writes the health in four columns; the Bus tab has two. The same rule that built the Bus tab.
+function healthOf(o) {
+  const g = re => { const k = Object.keys(o).find(x => re.test(x)); return k ? o[k] : ''; }, h = g(/^ملاحظه ولي الامر/), cat = g(/^نوع الحساسيه/), more = g(/^حالات اضافيه/);
+  if (!h && !cat && !more) return {}; const t = cat + (more ? ' + ' + more : ''), food = cat === 'حساسية طعام' || /فول|بقول|حليب|بيض|مكسر|فستق|جوز|سمسم|بحرية|فراول|عدس/.test(h);
+  if (/G6PD/i.test(t)) return { foodAllergy: 'أنيميا الفول (G6PD): يُمنع الفول' + (/بقول/.test(h) ? ' والبقوليات' : ''), medical: /G6PD/i.test(h) ? h : 'G6PD: ' + h };
+  if (food) return { foodAllergy: h || t, medical: more || cat !== 'حساسية طعام' ? h || more : '' };
+  return { medical: [cat && cat !== 'أخرى' ? cat : '', more, h].filter(Boolean).join(': ') };
+}
+function rowOf(titles, r) { const o = {}, raw = {}; r.forEach((v, i) => { if (!v || !titles[i]) return; const k = keyOf(titles[i]); raw[norm(titles[i])] = v; if (k && !o[k]) o[k] = v; }); if (Object.keys(raw).some(k => /حساسيه/.test(k)) || raw['حالات اضافيه']) { const h = healthOf(raw); Object.keys(h).forEach(k => { if (h[k] && !o[k]) o[k] = h[k]; }); } return o; }
 function readPasted(text) {
   const out = [];
   if (text.indexOf('\t') !== -1) {
-    let rows = cellsOf(text), map = rows[0].map(keyOf);
-    if (map.filter(Boolean).length >= 3) rows = rows.slice(1); // the title row was copied too
-    else if (st.cols) {
-      const width = Math.max.apply(null, Object.keys(st.cols).map(k => st.cols[k])) + 1, at = []; Object.keys(KEYF).forEach(k => { if (st.cols[k] >= 0) at[st.cols[k]] = k; });
-      // copied without the first columns? take the position where the values fit their columns best
-      const fit = o => rows.slice(0, 5).reduce((n, r) => n + r.reduce((m, v, i) => { const k = at[i + o]; return m + (v && ['team', 'bus', 'cls', 'dob', 'contact'].indexOf(k) !== -1 ? (valueFor(k, v) === null ? -1 : 1) : 0); }, 0), 0);
-      let best = 0; for (let o = 1; o <= width - rows[0].length; o++) if (fit(o) > fit(best)) best = o;
-      map = rows[0].map((v, i) => at[i + best] || '');
-    } else map = [];
-    rows.forEach(r => { const o = {}; r.forEach((v, i) => { if (map[i] && v) o[map[i]] = v; }); if (o.name) out.push(o); });
+    let rows = cellsOf(text), titles = rows[0];
+    if (rows.length >= 3 && rows.every(r => r.length <= 2) && rows.filter(r => keyOf(r[0])).length >= 3) rows = [rows.map(r => r[0]), rows.map(r => r[1] || '')], titles = rows[0]; // title | value, one under the other
+    if (titles.map(keyOf).filter(Boolean).length >= 3) rows = rows.slice(1); // the title row was copied too
+    else titles = titlesFor(rows);
+    if (titles) rows.forEach(r => { const o = rowOf(titles, r); if (o.name) out.push(o); });
   } else {
     let o = {}; text.split(/\n/).forEach(line => { const m = /^\s*[-•]?\s*([^:：=]{2,30})[:：=]\s*(.+)$/.exec(line), k = m && keyOf(m[1]); if (!k) return; if (k === 'name' && o.name) { out.push(o); o = {}; } o[k] = m[2].trim(); }); if (o.name) out.push(o);
   }
   return out;
 }
 function nextPasted() {
-  const l = L(), o = st.queue.shift(), bad = [], f = Object.assign({}, EMPTY); let n = 0; if (!o) return;
+  const l = L(), o = st.queue.shift(), bad = [], cut = [], f = Object.assign({}, EMPTY); let n = 0; if (!o) return;
   const lab = { id: l.idL, name: l.name, team: l.team, bus: l.busLbl, back: l.back, tid: l.tid, contact: l.contact, cls: l.cls, shirt: l.shirt, foodAllergy: l.food, medical: l.medical, dob: l.dob, trip: l.trip, note: l.note };
-  Object.keys(o).forEach(k => { const v = valueFor(k, o[k]); if (v === null) bad.push(lab[k] + ' «' + o[k].slice(0, 30) + '»'); else if (v !== '') { f[KEYF[k]] = v; n++; } });
+  Object.keys(o).forEach(k => { const v = valueFor(k, o[k]); if (v === null) bad.push(lab[k] + ' «' + o[k].slice(0, 30) + '»'); else if (v !== '') { f[KEYF[k]] = v; n++; if ((k === 'medical' || k === 'foodAllergy') && o[k].length > 100) cut.push(lab[k]); } });
+  const none = ['team', 'back', 'contact', 'dob', 'tid', 'shirt'].filter(k => !o[k] && (k !== 'back' || st.hasBack)).map(k => lab[k]);
   if (f.back === f.bus) f.back = '';
   const miss = [['bus', l.busLbl], ['cls', l.cls]].filter(x => !f[x[0]]).map(x => x[1]);
   st.f = f; st.addId = null; st.dup = null; st.last = null;
-  say(bad.length || miss.length ? 'warn' : 'ok', (st.qAll > 1 ? l.next(st.qAll - st.queue.length, st.qAll) + ' ' : '') + l.filled(n) + (bad.length ? ' ' + l.check + ': ' + bad.join('، ') + '.' : '') + (miss.length ? ' ' + l.miss + ': ' + miss.join('، ') + '.' : ''));
+  say(bad.length || miss.length || cut.length ? 'warn' : 'ok', (st.qAll > 1 ? l.next(st.qAll - st.queue.length, st.qAll) + ' ' : '') + l.filled(n) + (bad.length ? ' ' + l.check + ': ' + bad.join('، ') + '.' : '') + (miss.length ? ' ' + l.miss + ': ' + miss.join('، ') + '.' : '') + (none.length ? ' ' + l.blank + ': ' + none.join('، ') + '.' : '') + (cut.length ? ' ' + l.cutT + ': ' + cut.join('، ') + '.' : ''));
 }
 function pasted(text) { if (!text.trim()) return; const list = readPasted(text); if (!list.length) { say('bad', L().noRead); render(); return; } st.queue = list; st.qAll = list.length; nextPasted(); render(); window.scrollTo(0, 0); }
 function startEdit(id) { const a = st.added.find(x => x.id === id); if (!a) return; st.edit = a; st.dup = null; st.msg = null; st.last = null; st.f = Object.assign({}, EMPTY, { id: a.id, name: a.name, cls: a.cls, team: a.team, bus: a.bus, back: a.back, shirt: a.shirt, note: a.note, trip: a.trip ? '1' : '', tid: a.tid }); render(); window.scrollTo(0, 0); }
