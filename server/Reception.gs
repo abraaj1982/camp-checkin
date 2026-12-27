@@ -142,7 +142,8 @@ function handleStudentAddList_(data) {
         withdrew: !!s.withdrew, canEdit: !s.manual && !s.withdrew, has: { contact: !!s.hasContact, dob: !!s.dob, food: !!s.foodAllergy, medical: !!s.medical } };
     }).sort(function(a, b) { return a.addedAt < b.addedAt ? 1 : -1; });
     const uniq = function(f) { const m = {}; all.forEach(function(s) { const v = f(s); if (v && v !== GUARDIAN_CELL_) m[v] = 1; }); return Object.keys(m).sort(repNum_); };
-    return { success: true, added: added, teams: uniq(function(s) { return s.team; }), buses: uniq(function(s) { return s.busGo; }), backs: uniq(function(s) { return s.busBack; }), classes: uniq(function(s) { return s.cls; }), hasBack: r.cols.back !== -1, inSheet: r.cols.status !== -1 };
+    return { success: true, added: added, teams: uniq(function(s) { return s.team; }), buses: uniq(function(s) { return s.busGo; }), backs: uniq(function(s) { return s.busBack; }), classes: uniq(function(s) { return s.cls; }), hasBack: r.cols.back !== -1, inSheet: r.cols.status !== -1,
+      cols: r.cols, names: STUDENT_HEADERS_ }; // the order and the names of the columns: a row copied from the sheet fills the form by itself
   });
 }
 

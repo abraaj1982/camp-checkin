@@ -76,7 +76,12 @@ main{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1}
 input[type=text],input[type=search],input[type=password],input[type=number],input[type=datetime-local],input[type=date],input[type=email],input[type=tel],select,textarea{
   width:100%;border:1px solid var(--field);border-radius:var(--r-field);min-height:56px;padding:0 16px;font-size:16px;background:var(--input);color:var(--ink);transition:border-color .15s,box-shadow .15s}
 textarea{padding:14px 16px;min-height:110px;resize:vertical;line-height:1.6}
-select{padding:0 12px}
+/* iPhone draws its own thin list box and grey date box and ignores the height above: draw ours, the same size as the text boxes */
+select{-webkit-appearance:none;appearance:none;padding:0 12px;padding-inline-end:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%239A7B4F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+[dir=rtl] select{background-position:left 14px center}
+select[multiple],select[size]{background-image:none;padding-inline-end:12px}
+input[type=date],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;text-align:start}
+input::-webkit-date-and-time-value{text-align:start}
 input::placeholder,textarea::placeholder{color:#A8977F}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--ring)}
 

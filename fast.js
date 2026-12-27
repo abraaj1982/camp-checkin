@@ -47,13 +47,15 @@
   // load(): the page's own loading function. wants: the requests it makes; all of them must be at hand, or nothing is shown early.
   window.mkFast = async function (load, wants) {
     var list = wants.map(function (w) { return typeof w === 'string' ? { action: w } : w; }), hits = list.map(function (w) { return read(keyOf(w)); });
+    var slow = 0, bad = function () { return list.some(function (w) { return failed[w.action]; }); };
     var early = hits.every(Boolean), at = early ? Math.min.apply(null, hits.map(function (h) { return h.at; })) : 0;
-    if (early) { var p; replay = true; try { p = load(); } finally { replay = false; } try { await p; } catch (e) {} waiting = list; if (!window.mkFastQuiet) label(en() ? 'Updating…' : 'جارٍ التحديث…'); }
+    if (early) { var p; replay = true; try { p = load(); } finally { replay = false; } try { await p; } catch (e) {} waiting = list; if (!window.mkFastQuiet) slow = setTimeout(function () { label(en() ? 'Updating…' : 'جارٍ التحديث…'); }, 5000); } // said only when it takes long
     list.forEach(function (w) { failed[w.action] = false; });
-    try { return await load(); }
+    try { var out = await load(); if (early && bad()) { await new Promise(function (r) { setTimeout(r, 3000); }); list.forEach(function (w) { failed[w.action] = false; }); out = await load(); } return out; } // a request lost on the way: once more, quietly
     finally {
+      clearTimeout(slow);
       if (early) { waiting = null; var m = Math.max(1, Math.round((Date.now() - at) / 60000));
-        if (list.some(function (w) { return failed[w.action]; })) label(en() ? 'Not updated: this is from ' + m + ' min ago' : 'لم يُحدَّث: هذه بيانات قبل ' + m + ' د', true); else label(''); }
+        if (bad()) label(en() ? 'Not updated: this is from ' + m + ' min ago' : 'لم يُحدَّث: هذه بيانات قبل ' + m + ' د', true); else label(''); }
     }
   };
 })();
