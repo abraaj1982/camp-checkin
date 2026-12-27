@@ -12,6 +12,7 @@ const REPORTS_ = [
   { id: 'results', group: 'الفعاليات والنتائج', title: 'نتائج المسابقات', filters: [], landscape: false },
   { id: 'teamRanking', group: 'الفعاليات والنتائج', title: 'الترتيب العام للفرق', filters: [], landscape: false },
   { id: 'studentSheet', group: 'ملخصات', title: 'الكشف الموحّد للطلاب', filters: ['groups', 'grp', 'bus', 'team', 'cls'], landscape: true },
+  { id: 'rosterChanges', group: 'ملخصات', title: 'المضافون والمنسحبون', filters: [], landscape: false },
   { id: 'campSummary', group: 'ملخصات', title: 'ملخص المخيم', filters: [], landscape: false }
 ];
 const REPORT_MAX_ROWS_ = 2000;
@@ -59,6 +60,7 @@ function buildReport_(def, f) {
     case 'results': return repResults_();
     case 'teamRanking': return repTeamRanking_();
     case 'studentSheet': return repStudentSheet_(f);
+    case 'rosterChanges': return repRosterChanges_();
     case 'campSummary': return repCampSummary_();
   }
   return null;
@@ -140,6 +142,28 @@ function repResults_() {
 function repTeamRanking_() {
   const rows = teamTotals_().map(function(r, i) { return { rank: i + 1, team: r.team, points: r.points }; });
   return { kind: 'table', columns: [{ key: 'rank', label: 'الترتيب', type: 'num' }, { key: 'team', label: 'الفريق' }, { key: 'points', label: 'مجموع النقاط', type: 'num' }], rows: rows, filtersText: 'النتائج المنشورة فقط' };
+}
+
+// Who was added, who withdrew, and the final number: the same sum as the leader screen (registered + added - withdrew = final).
+function repRosterChanges_() {
+  const r = readStudents_(), all = r.students.concat(r.gone), added = all.filter(function(s) { return s.manual || s.added; });
+  const busOf = function(s) { return s.busGo === GUARDIAN_CELL_ ? 'مع ولي الأمر' : (s.busGo || '—'); };
+  const kpi = function(grp) { const f = function(l) { return grp ? l.filter(function(s) { return (repGrpOf_(s) === '4-6' ? '4-6' : '7-11') === grp; }) : l; }; const a = f(added).length, g = f(r.gone).length, n = f(r.students).length;
+    return [{ label: 'المسجّلون', value: n + g - a }, { label: 'أُضيفوا', value: a }, { label: 'انسحبوا', value: g }, { label: 'العدد النهائي', value: n }]; };
+  const per = {}, inc = function(key, col) { const x = per[key] || (per[key] = { bus: key, a: 0, b: 0, go: 0, back: 0 }); x[col]++; };
+  r.students.forEach(function(s) { const b = busOf(s); inc(b, repGrpOf_(s) === '4-6' ? 'a' : 'b'); inc(b, 'go'); inc(s.busBack === GUARDIAN_CELL_ ? 'مع ولي الأمر' : (s.busBack || '—'), 'back'); });
+  const rows = Object.keys(per).sort(repNum_).map(function(k) { return per[k]; }), tot = { bus: 'المجموع', a: 0, b: 0, go: 0, back: 0 };
+  rows.forEach(function(x) { ['a', 'b', 'go', 'back'].forEach(function(k) { tot[k] += x[k]; }); });
+  const who = [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم' }, { key: 'cls', label: 'الصف' }, { key: 'team', label: 'الفريق' }, { key: 'bus', label: 'الباص' }];
+  const line = function(s, more) { return Object.assign({ id: s.id, name: s.name, cls: s.cls, team: s.team, bus: busOf(s) }, more); };
+  const out = [
+    { title: 'العدد النهائي', kpis: kpi('') }, { title: 'مجموعة 4-6', kpis: kpi('4-6') }, { title: 'مجموعة 7-11', kpis: kpi('7-11') },
+    { title: 'العدد النهائي لكل باص', kpis: [], table: { columns: [{ key: 'bus', label: 'الباص' }, { key: 'a', label: 'ذهاب 4-6', type: 'num' }, { key: 'b', label: 'ذهاب 7-11', type: 'num' }, { key: 'go', label: 'مجموع الذهاب', type: 'num' }, { key: 'back', label: 'الرجوع', type: 'num' }], rows: rows, totalRow: tot } },
+    { title: 'المضافون', kpis: added.length ? [] : [{ label: 'أُضيفوا', value: 0 }] }, { title: 'المنسحبون', kpis: r.gone.length ? [] : [{ label: 'انسحبوا', value: 0 }] }];
+  if (added.length) out[4].table = { columns: who.concat([{ key: 'at', label: 'أُضيف في', type: 'datetime' }, { key: 'by', label: 'أضافه' }]), rows: added.map(function(s) { return line(s, { at: s.addedAt || '', by: (s.addedBy ? repUserName_(s.addedBy) : '') + (s.withdrew ? ' (انسحب)' : '') }); }) };
+  if (r.gone.length) out[5].table = { columns: who.concat([{ key: 'when', label: 'الوقت' }, { key: 'why', label: 'السبب' }]), rows: r.gone.map(function(s) { const p = s.withdrew.split(' · '); return line(s, { when: p[1] || '', why: p.slice(2).join(' · ') }); }) };
+  if (r.noId) out[0].kpis.push({ label: 'بلا رقم في سجل الطلاب (لا يُحسبون)', value: r.noId });
+  return { kind: 'summary', filtersText: '', sections: out };
 }
 
 function repCampSummary_() {

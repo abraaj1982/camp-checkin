@@ -235,7 +235,7 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
 
     <div class="card" id="photosCard" hidden>
       <h2>صور الطلاب</h2>
-      <div class="hint">تُلتقط في نقطة الاستلام ويراها مشرف الباص. بعد انتهاء المخيم احذفها كلها من هنا (تُحذف من الشيت ومن جوالات المشرفين).</div>
+      <div class="hint">تُلتقط في نقطة الاستلام ويراها مشرف الباص. بعد انتهاء المخيم احذفها كلها من هنا (تُحذف من قاعدة البيانات ومن جوالات المشرفين).</div>
       <button type="button" class="btn secondary" id="photosDelBtn">احذف كل صور الطلاب</button>
       <div class="msg" id="photosMsg"></div>
     </div>
@@ -244,7 +244,7 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
       <h2>إعادة ضبط بيانات البروفة</h2>
       <div class="hint">بعد البروفات، مساء اليوم السابق للمخيم: يمسح ما حدث في البروفة، فيرجع كل طالب «لم يصل».
         <b>يبقى:</b> كشف الطلاب، المستخدمون والصلاحيات، الإعدادات والمراحل والبرنامج، مخزون القمصان، وسجل التدقيق.
-        قبل المسح تُحفظ نسخة كاملة من الشيت في Google Drive (بدون الصور). ويُسجَّل خروج الجميع، وأي تسجيل قديم بقي في جوال يُرفض.</div>
+        قبل المسح تُحفظ نسخة كاملة من قاعدة البيانات في Google Drive (بدون الصور). ويُسجَّل خروج الجميع، وأي تسجيل قديم بقي في جوال يُرفض.</div>
       <div id="pinBox" style="margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:12px">
         <div id="pinState" style="font-weight:700"></div>
         <input type="password" inputmode="numeric" autocomplete="off" id="pinOld" placeholder="الرمز الحالي" style="margin-top:8px" hidden>
@@ -1181,7 +1181,7 @@ document.getElementById('resetLoadBtn').addEventListener('click', async () => {
     go.addEventListener('click', async () => {
       const tabs = [...box.querySelectorAll('.resetTab')].filter(x => x.checked).map(x => x.value);
       if (!tabs.length) { setMsg(m, 'لم تختر أي بيانات.', 'error'); return; }
-      if (!confirm('سيُمسح ما اخترته نهائيًا من الشيت (بعد حفظ نسخة احتياطية). هل أنت متأكد؟')) return;
+      if (!confirm('سيُمسح ما اخترته نهائيًا من قاعدة البيانات (بعد حفظ نسخة احتياطية). هل أنت متأكد؟')) return;
       if (!pin.value) { setMsg(m, 'اكتب رمز إعادة الضبط.', 'error'); return; }
       go.disabled = true; setMsg(m, 'جاري حفظ النسخة الاحتياطية ثم المسح... (قد يأخذ دقيقة)', 'ok');
       try {
@@ -1197,7 +1197,7 @@ document.getElementById('resetLoadBtn').addEventListener('click', async () => {
 });
 document.getElementById('photosDelBtn').addEventListener('click', async () => {
   const m = document.getElementById('photosMsg');
-  if (!confirm('سيتم حذف كل صور الطلاب نهائيًا من الشيت ومن جوالات المشرفين. هل أنت متأكد؟')) return;
+  if (!confirm('سيتم حذف كل صور الطلاب نهائيًا من قاعدة البيانات ومن جوالات المشرفين. هل أنت متأكد؟')) return;
   if (prompt('للتأكيد اكتب كلمة: حذف') !== 'حذف') { setMsg(m, 'لم يُحذف شيء.', 'error'); return; }
   setMsg(m, 'جاري الحذف...', 'ok');
   try { const d = await api({ action: 'photosDeleteAll' }); setMsg(m, d.success ? 'حُذفت ' + d.deleted + ' صورة.' : (d.error || 'فشل الحذف'), d.success ? 'ok' : 'error'); }

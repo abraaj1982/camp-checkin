@@ -73,7 +73,7 @@ main{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1}
 .bar{height:11px;background:var(--bar);border-radius:999px;overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;background:var(--brand);border-radius:999px}
 
 /* ---------- fields ---------- */
-input[type=text],input[type=search],input[type=password],input[type=number],input[type=datetime-local],input[type=email],input[type=tel],select,textarea{
+input[type=text],input[type=search],input[type=password],input[type=number],input[type=datetime-local],input[type=date],input[type=email],input[type=tel],select,textarea{
   width:100%;border:1px solid var(--field);border-radius:var(--r-field);min-height:56px;padding:0 16px;font-size:16px;background:var(--input);color:var(--ink);transition:border-color .15s,box-shadow .15s}
 textarea{padding:14px 16px;min-height:110px;resize:vertical;line-height:1.6}
 select{padding:0 12px}

@@ -3,7 +3,8 @@
 //  1) A student who comes WITH his guardian (not by bus): record his arrival and the guardian's name.
 //  2) New Student (separate screen, permission "addstudent", secretariat/admin only, never a bus supervisor): a student who is NOT in the
 //     registration sheet is added by hand; he joins the normal lists, wristbands and reports.
-// Late students live in the "ExtraStudents" tab of the main sheet, so replacing the registration sheet never loses them.
+// He is written in the Bus tab itself (Status = «إضافة · when · who»), so there is one list only. The "ExtraStudents" tab is still read, and is used
+// only when the Bus tab has no Status column.
 // =============================================================
 const EXTRA_SHEET_ = 'ExtraStudents';
 
@@ -26,7 +27,7 @@ function handleReceptionFind_(data) {
     if (q.length < 1) return { success: true, results: [] };
     const states = scanStates_().states;
     const res = readStudents_().students.filter(function(s) { return s.id.toLowerCase() === q || s.name.toLowerCase().indexOf(q) !== -1; }).slice(0, 12).map(function(s) {
-      const st = states[s.id], o = publicStudent_(s, st, false); o.manual = !!s.manual; o.arrival = st && st.state === 'boarded' ? (st.via === 'guardian' ? 'guardian' : 'bus') : ''; return o; });
+      const st = states[s.id], o = publicStudent_(s, st, false); o.manual = !!(s.manual || s.added); o.arrival = st && st.state === 'boarded' ? (st.via === 'guardian' ? 'guardian' : 'bus') : ''; return o; });
     return { success: true, results: res };
   });
 }
@@ -133,9 +134,15 @@ function handleReceptionList_(data) {
 function requireAddStudent_(user) { return hasPerm_(user, 'addstudent') && !String(user.AssignedBus || '').trim(); }
 function handleStudentAddList_(data) {
   return withAuth_(data, requireAddStudent_, function() {
-    const added = readExtraStudents_().map(function(s) { return { id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus === GUARDIAN_CELL_ ? '' : s.bus, shirt: s.shirt, trip: s.trip, note: s.note, addedAt: s.addedAt, addedBy: repUserName_(s.addedBy) }; }).sort(function(a, b) { return a.addedAt < b.addedAt ? 1 : -1; });
-    const all = readStudents_().students, uniq = function(k) { const m = {}; all.forEach(function(s) { if (s[k]) m[s[k]] = 1; }); return Object.keys(m).sort(repNum_); };
-    return { success: true, added: added, teams: uniq('team'), buses: uniq('bus'), classes: uniq('cls') };
+    const r = readStudents_(), all = r.students;
+    const bus = function(b) { return b === GUARDIAN_CELL_ ? 'guardian' : b; };
+    // The phone, the birth date and the health notes are never sent back: only «written / empty», so the screen can say it.
+    const added = all.concat(r.gone).filter(function(s) { return s.manual || s.added; }).map(function(s) {
+      return { id: s.id, name: s.name, team: s.team, cls: s.cls, bus: bus(s.busGo), back: s.busBack === s.busGo ? '' : bus(s.busBack), shirt: s.shirt, trip: s.trip, note: s.note || '', tid: s.tid || '', addedAt: s.addedAt || '', addedBy: s.addedBy ? repUserName_(s.addedBy) : '',
+        withdrew: !!s.withdrew, canEdit: !s.manual && !s.withdrew, has: { contact: !!s.hasContact, dob: !!s.dob, food: !!s.foodAllergy, medical: !!s.medical } };
+    }).sort(function(a, b) { return a.addedAt < b.addedAt ? 1 : -1; });
+    const uniq = function(f) { const m = {}; all.forEach(function(s) { const v = f(s); if (v && v !== GUARDIAN_CELL_) m[v] = 1; }); return Object.keys(m).sort(repNum_); };
+    return { success: true, added: added, teams: uniq(function(s) { return s.team; }), buses: uniq(function(s) { return s.busGo; }), backs: uniq(function(s) { return s.busBack; }), classes: uniq(function(s) { return s.cls; }), hasBack: r.cols.back !== -1, inSheet: r.cols.status !== -1 };
   });
 }
 
@@ -157,41 +164,107 @@ function nameClash_(all, name) {
   return all.filter(function(s) { const o = normNameKey_(s.name); return o === k || o.split(' ').sort().join(' ') === tok || (k.length >= 8 && oneEditApart_(o, k)); })[0] || null;
 }
 
+// The fields of the form = the columns of the Bus tab. Returns { f: clean values } or { error }.
+function studentForm_(data) {
+  const bad = function(code, error) { return { error: { success: false, code: code, error: error } }; };
+  const name = String(data.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (name.length < 3) return bad('BAD_REQUEST', 'اكتب اسم الطالب كاملًا');
+  const cls = String(data.cls || '').trim().slice(0, 10);
+  if (!cls || gradeOf_(cls) === null) return bad('BAD_REQUEST', 'اختر الصف (تعتمد عليه المراحل)');
+  let dob = ''; if (String(data.dob || '').trim()) { dob = dobText_(String(data.dob).trim()); if (!dob || ageFromDob_(dob) === '') return bad('BAD_DOB', 'تاريخ الميلاد غير صحيح'); }
+  let contact = latinDigits_(data.contact || '').replace(/\D/g, '').replace(/^00/, ''); if (/^[279]\d{7}$/.test(contact)) contact = '968' + contact; // the sheet writes the phone with the country code
+  if (String(data.contact || '').trim() && !/^\d{8,15}$/.test(contact)) return bad('BAD_PHONE', 'رقم ولي الأمر غير صحيح');
+  const cell = function(v) { const t = String(v || '').trim().slice(0, 20); return t === 'guardian' ? GUARDIAN_CELL_ : t; };
+  return { f: { name: name, cls: cls, team: String(data.team || '').trim().slice(0, 40), bus: cell(data.bus), back: cell(data.back), contact: contact, trip: isYes_(data.trip) ? 'نعم' : '', dob: dob,
+    foodAllergy: cleanNote_(data.foodAllergy, 100), medical: cleanNote_(data.medical, 100), note: cleanNote_(data.note, 100), shirt: normSize_(data.shirt).slice(0, 8), tid: String(data.tid || '').trim().slice(0, 20) } };
+}
+// What must hold against the students already there (all = everybody, the withdrawn too). self = the number being edited.
+function studentFormClash_(f, r, all, self) {
+  const others = all.filter(function(s) { return s.id !== self; }), sheet = others.filter(function(s) { return !s.manual; });
+  if (f.team && !all.some(function(s) { return s.team === f.team; })) return { success: false, code: 'BAD_REQUEST', error: 'فريق غير معروف' };
+  if (f.bus && f.bus !== GUARDIAN_CELL_ && !sheet.some(function(s) { return s.busGo === f.bus; })) return { success: false, code: 'BAD_REQUEST', error: 'باص غير موجود' };
+  if (f.back && f.back !== GUARDIAN_CELL_ && !sheet.some(function(s) { return s.busBack === f.back; })) return { success: false, code: 'BAD_REQUEST', error: 'باص الرجوع غير موجود' };
+  if (f.back && r.cols.back === -1) return { success: false, code: 'NO_COLUMN', error: 'أضف عمود Return Bus في سجل الطلاب أولًا' };
+  const t = f.tid.toLowerCase(), who = t && others.filter(function(s) { return s.id.toLowerCase() === t || String(s.tid || '').toLowerCase() === t; })[0];
+  if (who) return { success: false, code: 'DUPLICATE_ID', error: 'رقم التدريس مستخدم لطالب آخر (رقم ' + who.id + ')' };
+  const same = nameClash_(others, f.name); // no override: the student already exists, open him instead of adding him again
+  if (same) return { success: false, code: same.withdrew ? 'WITHDREW' : 'DUPLICATE_NAME', error: same.withdrew ? 'هذا الطالب مسجّل «انسحب». يعيده الأدمن من شاشة «نقل باص / انسحاب».' : 'هذا الطالب مسجّل مسبقًا. لا يمكن إضافته مرة ثانية.', existing: { id: same.id, name: same.name, team: same.team, bus: same.bus, cls: same.cls } };
+  return null;
+}
+function afterRosterChange_() {
+  clearStudentsCache_(); // every screen sees it at once
+  clearLeader_();
+}
+
 function handleStudentAdd_(data) {
   return withAuth_(data, requireAddStudent_, function(user) {
-    const name = String(data.name || '').trim().slice(0, 60);
-    if (name.length < 3) return { success: false, code: 'BAD_REQUEST', error: 'اكتب اسم الطالب كاملًا' };
-    const cls = String(data.cls || '').trim().slice(0, 10);
-    if (!cls || gradeOf_(cls) === null) return { success: false, code: 'BAD_REQUEST', error: 'اختر الصف (تعتمد عليه المراحل)' };
-    let dob = ''; if (String(data.dob || '').trim()) { dob = dobText_(String(data.dob).trim()); if (!dob || ageFromDob_(dob) === '') return { success: false, code: 'BAD_DOB', error: 'تاريخ الميلاد غير صحيح' }; }
-    const trip = isYes_(data.trip), food = cleanNote_(data.foodAllergy, 100), medical = cleanNote_(data.medical, 100), bags = Math.max(0, Math.min(20, Math.floor(Number(data.bags) || 0)));
-    const bus = String(data.bus || '').trim().slice(0, 10), shirt = normSize_(data.shirt).slice(0, 8), note = String(data.note || '').trim().slice(0, 100);
-    const team = String(data.team || '').trim().slice(0, 40);
-    const teams = {}; readStudents_().students.forEach(function(s) { if (s.team) teams[s.team] = 1; });
-    if (team && !teams[team]) return { success: false, code: 'BAD_REQUEST', error: 'فريق غير معروف' };
-    const clientId = String(data.clientId || '').slice(0, 60);
+    const v = studentForm_(data); if (v.error) return v.error; const f = v.f;
+    const own = latinDigits_(data.id || '').trim().toUpperCase(), bags = Math.max(0, Math.min(20, Math.floor(Number(data.bags) || 0)));
+    if (own && !/^[A-Z0-9][A-Z0-9-]{0,19}$/.test(own)) return { success: false, code: 'BAD_ID', error: 'رقم الطالب: أرقام أو حروف إنجليزية فقط' };
+    const clientId = String(data.clientId || '').slice(0, 60), cache = CacheService.getScriptCache();
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
       const extra = readExtraStudents_();
-      if (clientId) { const dup = extra.filter(function(x) { return x.clientId === clientId; })[0]; if (dup) return { success: true, repeated: true, id: dup.id, name: dup.name }; }
+      if (clientId) {
+        const dup = extra.filter(function(x) { return x.clientId === clientId; })[0]; if (dup) return { success: true, repeated: true, id: dup.id, name: dup.name };
+        const was = cache.get('sadd_' + clientId); if (was) return { success: true, repeated: true, id: was, name: f.name };
+      }
       // Everything below uses a FRESH read made inside the lock (never the shared cache, which may be up to a minute old):
       // the registration sheet AND every hand-added student, so a number is never given twice.
       const now = readStudents_(true), all = now.students.concat(now.gone); // a withdrawn student keeps his number and his name
-      // The bus must be one of the buses of the registration sheet (the screen offers only those; the server now checks too).
-      // An empty bus stays allowed: a student who comes with his guardian may have no bus.
-      if (bus && !all.some(function(s) { return !s.manual && s.bus === bus; })) return { success: false, code: 'BAD_REQUEST', error: 'باص غير موجود' };
-      const same = nameClash_(all, name); // no override: the student already exists, open him instead of adding him again
-      if (same) return { success: false, code: same.withdrew ? 'WITHDREW' : 'DUPLICATE_NAME', error: same.withdrew ? 'هذا الطالب مسجّل «انسحب». يعيده الأدمن من شاشة «نقل باص / انسحاب».' : 'هذا الطالب مسجّل مسبقًا. لا يمكن إضافته مرة ثانية.', existing: { id: same.id, name: same.name, team: same.team, bus: same.bus, cls: same.cls, manual: !!same.manual } };
+      const no = studentFormClash_(f, now, all, ''); if (no) return no;
       const taken = {}; let n = 0;
-      all.concat(extra).forEach(function(s) { taken[s.id] = true; const m = /^X(\d+)$/.exec(s.id); if (m) n = Math.max(n, Number(m[1])); });
-      let id = 'X' + (n + 1); while (taken[id]) { n++; id = 'X' + (n + 1); }
-      appendSafe_(extraSheet_(), [id, name, cls, team, bus, shirt, note, new Date(), user.Username, true, clientId, trip ? 'نعم' : '', food, medical, bags || '', dob]);
-      clearStudentsCache_(); // every screen sees the new student at once
-      writeAudit_(user.Username, 'STUDENT_ADDED', id, 'bus=' + bus);
-      return { success: true, id: id, name: name };
+      all.concat(extra).forEach(function(s) { taken[s.id.toUpperCase()] = s; if (s.tid) taken[String(s.tid).toUpperCase()] = s; const m = /^X(\d+)$/i.exec(s.id); if (m) n = Math.max(n, Number(m[1])); });
+      if (own && taken[own]) return { success: false, code: 'DUPLICATE_ID', error: 'رقم الطالب مستخدم لطالب آخر (رقم ' + taken[own].id + ')' };
+      let id = own || 'X' + (n + 1); while (!own && taken[id]) { n++; id = 'X' + (n + 1); }
+      if (now.cols.status !== -1) { // in the Bus tab itself, under the last student: one list only
+        const tag = 'إضافة · ' + Utilities.formatDate(new Date(), 'Asia/Muscat', 'yyyy-MM-dd HH:mm') + ' · ' + user.Username;
+        writeBusRow_(studentsTab_(), 0, now.cols, Object.assign({ id: id, status: tag }, f));
+        if (clientId) try { cache.put('sadd_' + clientId, id, 21600); } catch (e) { /* the name check still stops a second copy */ }
+      } else { // a sheet without a Status column: the separate tab, as before
+        appendSafe_(extraSheet_(), [id, f.name, f.cls, f.team, f.bus, f.shirt, f.note, new Date(), user.Username, true, clientId, f.trip, f.foodAllergy, f.medical, bags || '', f.dob]);
+      }
+      afterRosterChange_();
+      writeAudit_(user.Username, 'STUDENT_ADDED', id, 'bus=' + f.bus);
+      return { success: true, id: id, name: f.name };
     } finally {
       unlock_(lock);
     }
+  });
+}
+function studentsTab_() { return SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(SHEET_NAME); }
+// Writes the given fields in their columns, as plain text like the rest of the tab. row 0 = a new row under the last one.
+function writeBusRow_(sh, row, cols, f) {
+  if (!row) { row = sh.getLastRow() + 1; if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50); }
+  Object.keys(f).forEach(function(k) { if (cols[k] === undefined || cols[k] === -1) return; const c = sh.getRange(row, cols[k] + 1); if (c.setNumberFormat) c.setNumberFormat('@'); c.setValue(cellSafe_(f[k])); });
+}
+
+// Correct a student who was ADDED BY HAND (the registered ones are corrected in the sheet). His number never changes: records and the QR use it.
+// The phone, birth date and health notes come empty from the screen when they were not touched: empty = keep what is written.
+const KEEP_IF_EMPTY_ = { contact: 'رقم ولي الأمر', dob: 'تاريخ الميلاد', foodAllergy: 'الحساسية', medical: 'الحالة الصحية' };
+function handleStudentEdit_(data) {
+  return withAuth_(data, requireAddStudent_, function(user) {
+    const v = studentForm_(data); if (v.error) return v.error; const f = v.f, id = String(data.studentId || '').trim();
+    const lock = LockService.getScriptLock(); lock.waitLock(10000);
+    try {
+      const r = readStudents_(true), all = r.students.concat(r.gone), s = r.students.filter(function(x) { return x.id === id; })[0];
+      if (!s) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+      if (!s.added || s.manual) return { success: false, code: 'NOT_ADDED', error: 'يُعدَّل من هنا المضافون يدويًا فقط. المسجّل من البداية تُعدَّل بياناته في سجل الطلاب' };
+      const no = studentFormClash_(f, r, all, id); if (no) return no;
+      const old = { name: s.name, cls: s.cls, team: s.team, bus: s.busGo, back: s.busBack === s.busGo ? '' : s.busBack, trip: s.trip ? 'نعم' : '', note: s.note, shirt: s.shirt, tid: s.tid }, ch = {};
+      if (f.back === f.bus) f.back = '';
+      Object.keys(old).forEach(function(k) { if (String(old[k] || '') !== f[k]) ch[k] = f[k]; });
+      Object.keys(KEEP_IF_EMPTY_).forEach(function(k) { if (f[k]) ch[k] = f[k]; });
+      if (!Object.keys(ch).length) return { success: true, repeated: true, id: id, name: s.name };
+      if ((ch.bus !== undefined || ch.back !== undefined || ch.cls !== undefined) && scanStates_().states[id]) return { success: false, code: 'ARRIVED', error: 'سُجّل صعوده أو وصوله، فلا يتغير الباص أو الصف من هنا. الباص يغيّره الأدمن من شاشة «نقل باص / انسحاب»' };
+      const sh = studentsTab_();
+      // the row is checked again right before writing: somebody may have sorted the sheet meanwhile
+      if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب سجل الطلاب. حاول مرة أخرى' };
+      writeBusRow_(sh, s._row, r.cols, ch);
+      afterRosterChange_();
+      writeAudit_(user.Username, 'STUDENT_EDITED', id, Object.keys(ch).join(',')); // which fields, never their content
+      return { success: true, id: id, name: f.name };
+    } finally { unlock_(lock); }
   });
 }

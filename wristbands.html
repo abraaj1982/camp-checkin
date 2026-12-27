@@ -125,7 +125,7 @@ function colorOf(team) {
 function buildTeams() {
   const teams = Array.from(new Set(ALL.map(s => s.team).filter(Boolean))).sort();
   teams.forEach(colorOf);
-  $('teams').innerHTML = teams.length ? teams.map(t => `<label class="tm"><input type="color" value="${colorOf(t)}" data-team="${esc(t)}" aria-label="لون ${esc(t)}"><span>${esc(t)}</span></label>`).join('') : '<span class="muted">لا توجد أسماء فرق في الشيت (عمود Team name).</span>';
+  $('teams').innerHTML = teams.length ? teams.map(t => `<label class="tm"><input type="color" value="${colorOf(t)}" data-team="${esc(t)}" aria-label="لون ${esc(t)}"><span>${esc(t)}</span></label>`).join('') : '<span class="muted">لا توجد أسماء فرق في سجل الطلاب (عمود Team name).</span>';
   $('teams').querySelectorAll('input').forEach(i => i.oninput = () => { colors[i.dataset.team] = i.value; try { localStorage.setItem('mk_team_colors2', JSON.stringify(colors)); } catch (e) {} draw(); });
 }
 function pick() {

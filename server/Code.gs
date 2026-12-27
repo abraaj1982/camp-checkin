@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-27.7';
+const BUILD = '2026-12-27.8';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -140,6 +140,7 @@ const ACTIONS_ = {
   receptionUndo: function(d) { return handleReceptionUndo_(d); },
   receptionList: function(d) { return handleReceptionList_(d); },
   studentAdd: function(d) { return handleStudentAdd_(d); },
+  studentEdit: function(d) { return handleStudentEdit_(d); },
   studentAddList: function(d) { return handleStudentAddList_(d); },
   reportOptions: function(d) { return handleReportOptions_(d); },
   reportData: function(d) { return handleReportData_(d); },
@@ -183,7 +184,7 @@ function doPost(e) {
     if (AFTER_NOTIFY_.length) { try { flushNotify_(); } catch (e) { /* a notification never breaks the action */ } }
     if (data.timing === true && out && typeof out === 'object') out.serverMs = Date.now() - startedMs_; // only when asked (the load test page): the time the SERVER spent, apart from the network
     if (['leaderSummary', 'leaderAll', 'weather', 'trackPingCheck', 'lostImage', 'lostList', 'feed', 'callsCheck', 'pushPeek', 'pushKey', 'staffActivity', 'readiness', 'dayProgram', 'marketState', 'tentState',
-      'actConfig', 'actState', 'actTotals', 'actAdd', 'actVoid', 'tentSave', 'marketBuy', 'getMyAccess', 'bulletin', 'roster', 'lookup', 'myCases', 'medClearList', 'pwHelpList', 'busOptions', 'programList', 'receptionList'] /* they change nothing the leader sees */.indexOf(data.action) === -1) { try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* ignore */ } }
+      'actConfig', 'actState', 'actTotals', 'actAdd', 'actVoid', 'tentSave', 'marketBuy', 'getMyAccess', 'bulletin', 'roster', 'lookup', 'myCases', 'medClearList', 'pwHelpList', 'busOptions', 'programList', 'receptionList'] /* they change nothing the leader sees */.indexOf(data.action) === -1) clearLeader_();
     if (['createUser', 'updateUserAccess', 'setUserActive', 'updateUserProfile'].indexOf(data.action) !== -1) { try { CacheService.getScriptCache().remove('counter_on'); } catch (e) { /* ignore */ } }
     return json_(out);
   } catch (error) {
@@ -223,6 +224,7 @@ const STUDENT_HEADERS_ = {
   age: ['age', 'العمر', 'age (years)'],
   dob: ['date of birth', 'dob', 'birth date', 'birthdate', 'birthday', 'تاريخ الميلاد', 'تاريخ الولادة'],
   trip: ['trip', 'external trip', 'رحلة', 'الرحلة', 'رحلة خارجية', 'الرحلة الخارجية'],
+  note: ['notes', 'note', 'ملاحظات', 'ملاحظة'], // read only for students added by hand
   status: ['status', 'الحالة'] // «انسحب» = he withdrew before the camp: kept in the sheet, counted nowhere
 };
 const STUDENT_REQUIRED_ = ['id', 'name', 'bus'];
@@ -285,6 +287,9 @@ function busLeg_() {
 const WITHDREW_ = 'انسحب', WITHDREW_RE_ = /^\s*(انسح|منسحب|withdr)/i;
 // «إضافة» typed in the Status column of a row added to the sheet by hand: he counts like everybody and is listed as «added» on the leader screen.
 const ADDED_RE_ = /^\s*([إاأ]ضاف|[أا]ضيف|مضاف|added)/i;
+// The «new student» screen writes him in the Bus tab itself, with «إضافة · 2026-12-27 14:05 · username» in Status. If he withdraws later that text is
+// kept at the end of the Status, in square brackets, so he stays on the «added» list too and comes back as he was.
+function addTag_(status) { const t = String(status || '').trim(), m = /\[([^\]]*)\]\s*$/.exec(t); return ADDED_RE_.test(t) ? t : (WITHDREW_RE_.test(t) && m && ADDED_RE_.test(m[1]) ? m[1].trim() : ''); }
 function goneStudent_(id) {
   const key = String(id === undefined || id === null ? '' : id).trim().toLowerCase(); if (!key) return null;
   return readStudents_().gone.filter(function(s) { return s.id.toLowerCase() === key || (s.tid && s.tid.toLowerCase() === key); })[0] || null;
@@ -337,10 +342,14 @@ function readStudentRows_(fresh) {
       dob: cols.dob !== -1 ? dobText_(cell(data[i], 'dob')) : '', // only the doctor's screen (medInfo) ever sends this
       age: cols.dob !== -1 && cell(data[i], 'dob') !== '' ? ageFromDob_(cell(data[i], 'dob')) : String(cell(data[i], 'age') === undefined || cell(data[i], 'age') === null ? '' : cell(data[i], 'age')).trim().slice(0, 4), // the birth date itself is never sent anywhere, only the age
       trip: isYes_(cell(data[i], 'trip')),
-      withdrew: WITHDREW_RE_.test(String(cell(data[i], 'status') || '')) ? String(cell(data[i], 'status')).trim() : '',
-      added: ADDED_RE_.test(String(cell(data[i], 'status') || '')) || undefined,
+      withdrew: WITHDREW_RE_.test(String(cell(data[i], 'status') || '')) ? String(cell(data[i], 'status')).replace(/\s*\[[^\]]*\]\s*$/, '').trim() : '',
       _row: i + 1
     });
+    const tag = addTag_(cell(data[i], 'status'));
+    if (tag) { // added by hand: when and by whom (written by the screen; a row typed in the sheet may have neither)
+      const s = students[students.length - 1], p = tag.split(' · '), w = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d)$/.exec(p[1] || '');
+      s.added = true; s.addTag = tag; s.addedAt = w ? w[1] + 'T' + w[2] + ':00+04:00' : ''; s.addedBy = w ? String(p[2] || '').trim() : ''; s.note = String(cell(data[i], 'note') || '').trim(); s.hasContact = !!String(cell(data[i], 'contact') || '').trim();
+    }
   }
   readExtraStudents_().forEach(function(x) { if (!students.some(function(s) { return s.id === x.id; })) students.push(x); }); // students added by hand
   const result = { students: students, cols: cols, noId: noId };
@@ -1164,6 +1173,17 @@ function handleWeather_(data) {
 // Run ONCE from the editor: it asks Google to allow the script to contact the weather service (needed once), and shows the answer in the log.
 function ADMIN_testWeather() { const w = fetchWeather_(); Logger.log('الطقس يعمل: ' + w.days.length + ' يومًا. أول يوم: ' + JSON.stringify(w.days[0])); }
 
+// The heavy half of the leader screen (names, lists, counts). Any write made in the app clears it at once (clearLeader_), so it may be kept for minutes;
+// keepWarm_ prepares it every 5 minutes, so the first person who opens the screen does not wait for it. Bus positions and the alerts are NOT in it.
+function leaderExtraCached_(fresh) {
+  const cache = CacheService.getScriptCache(), startedAt = Date.now();
+  if (!fresh) try { const hit = cache.get('leader_x1'); if (hit) return JSON.parse(hit); } catch (e) { /* make it again */ }
+  const ex = leaderExtra_();
+  try { cache.put('leader_x1', JSON.stringify(ex), 330); if ((Number(cache.get('leader_cleared_at')) || 0) >= startedAt) cache.remove('leader_x1'); } catch (e) { /* too large: skip */ } // something was saved while we were reading
+  return ex;
+}
+function clearLeader_() { try { const c = CacheService.getScriptCache(); c.put('leader_cleared_at', String(Date.now()), 600); c.removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* they renew themselves */ } }
+
 // ONE round trip for the whole leader screen (summary + buses + cases): authorises once instead of three times.
 function handleLeaderAll_(data) {
   return withAuth_(data, requireAnyPerm_(['dashboard', 'stats', 'livemap']), function(user) {
@@ -1174,10 +1194,7 @@ function handleLeaderAll_(data) {
     if (hasPerm_(user, 'dashboard') || hasPerm_(user, 'stats') || hasPerm_(user, 'manage')) out.cases = casesForList_();
     out.camp = campLocation_();
     if (hasPerm_(user, 'dashboard')) {
-      const cache = CacheService.getScriptCache(); let ex = null;
-      try { const hit = cache.get('leader_x1'); if (hit) ex = JSON.parse(hit); } catch (e) { ex = null; }
-      if (!ex) { ex = leaderExtra_(); try { cache.put('leader_x1', JSON.stringify(ex), 10); } catch (e) { /* too large: skip */ } }
-      out.extra = ex;
+      out.extra = leaderExtraCached_(false);
     }
     out.canSetCamp = hasPerm_(user, 'manage');
     out.canMarkArrived = user.Role === 'admin';
@@ -1751,7 +1768,7 @@ function handleBusMove_(data) {
       if (!s) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
       if (to !== GUARDIAN_CELL_ && !r.students.some(function(x) { return x.busGo === to || x.busBack === to; })) return { success: false, code: 'BAD_REQUEST', error: 'باص غير موجود' };
       if (s.manual && legs.length === 1) return { success: false, code: 'BAD_REQUEST', error: 'الطالب المضاف يدويًا له باص واحد للذهاب والرجوع: اختر الاثنين' };
-      if (!s.manual && legs.indexOf('back') !== -1 && r.cols.back === -1) return { success: false, code: 'NO_COLUMN', error: 'أضف عمود Return Bus في شيت الطلاب أولًا' };
+      if (!s.manual && legs.indexOf('back') !== -1 && r.cols.back === -1) return { success: false, code: 'NO_COLUMN', error: 'أضف عمود Return Bus في سجل الطلاب أولًا' };
       const say = function(b) { return b === GUARDIAN_CELL_ ? 'مع ولي الأمر' : b ? 'باص ' + b : 'بلا باص'; };
       const change = legs.filter(function(k) { return (k === 'go' ? s.busGo : s.busBack) !== to; });
       if (!change.length) return { success: false, code: 'SAME', error: 'هو أصلًا ' + say(to) };
@@ -1761,7 +1778,7 @@ function handleBusMove_(data) {
       } else {
         const sh = SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(SHEET_NAME);
         // the row is checked again right before writing: somebody may have sorted the sheet meanwhile
-        if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== s.id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب الشيت. حاول مرة أخرى' };
+        if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== s.id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب سجل الطلاب. حاول مرة أخرى' };
         change.forEach(function(k) { sh.getRange(s._row, (k === 'go' ? r.cols.bus : r.cols.back) + 1).setValue(cellSafe_(/^\d+$/.test(to) ? Number(to) : to)); });
       }
       clearStudentsCache_();
@@ -1777,7 +1794,7 @@ function handleBusMove_(data) {
 // Only for somebody who is NOT recorded as arrived: whoever is on the bus or in the camp leaves through the exit screen, with his guardian.
 function handleStudentStatus_(data) {
   return withAuth_(data, isAdmin_, function(user) {
-    const out = data.op === 'out', id = String(data.studentId || '').trim(), why = String(data.reason || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const out = data.op === 'out', id = String(data.studentId || '').trim(), why = String(data.reason || '').replace(/[\[\]\s]+/g, ' ').trim().slice(0, 80);
     if (!out && data.op !== 'back') return { success: false, code: 'BAD_REQUEST', error: 'Invalid request' };
     const lock = LockService.getScriptLock(); lock.waitLock(10000);
     try {
@@ -1785,19 +1802,19 @@ function handleStudentStatus_(data) {
       if (!s) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
       if (!!s.withdrew === out) return { success: true, repeated: true };
       if (out && scanStates_().states[id]) return { success: false, code: 'ARRIVED', error: 'مسجَّل صعوده أو وصوله. إن نزل من الباص قبل التحرك فليتراجع المشرف عن صعوده أولًا، وإن كان في المخيم فخروجه من شاشة الاستئذان' };
-      const text = out ? WITHDREW_ + ' · ' + Utilities.formatDate(new Date(), 'Asia/Muscat', 'yyyy-MM-dd HH:mm') + (why ? ' · ' + why : '') : '';
+      const text = out ? WITHDREW_ + ' · ' + Utilities.formatDate(new Date(), 'Asia/Muscat', 'yyyy-MM-dd HH:mm') + (why ? ' · ' + why : '') + (s.addTag ? ' [' + s.addTag + ']' : '') : (s.addTag || '');
       if (s.manual) {
         const h = extraSheet_().getDataRange().getValues()[0];
         extraSheet_().getRange(s._row, h.indexOf('Active') + 1).setValue(out ? text : true);
       } else {
-        if (r.cols.status === -1) return { success: false, code: 'NO_COLUMN', error: 'أضف عمود Status في شيت الطلاب أولًا' };
+        if (r.cols.status === -1) return { success: false, code: 'NO_COLUMN', error: 'أضف عمود Status في سجل الطلاب أولًا' };
         const sh = SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(SHEET_NAME);
         // the row is checked again right before writing: somebody may have sorted the sheet meanwhile
-        if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== s.id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب الشيت. حاول مرة أخرى' };
+        if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== s.id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب سجل الطلاب. حاول مرة أخرى' };
         sh.getRange(s._row, r.cols.status + 1).setValue(text);
       }
       clearStudentsCache_();
-      try { CacheService.getScriptCache().removeAll(['leader_v1', 'leader_x1']); } catch (e) { /* they renew themselves in seconds */ }
+      clearLeader_();
       writeAudit_(user.Username, out ? 'STUDENT_WITHDREW' : 'STUDENT_BACK', s.id, why);
       return { success: true };
     } finally { unlock_(lock); }
@@ -1815,7 +1832,7 @@ function handlePrintList_(data) {
   });
 }
 
-// ---------------- Student-sheet check ("فحص الشيت") ----------------
+// ---------------- Student-sheet check ("فحص سجل الطلاب") ----------------
 function checkStudentSheet_() {
   const report = { ok: true, problems: [], notes: [] };
   let result;
@@ -2151,7 +2168,7 @@ function handleReadiness_(data) {
     const isSup = function(u) { return hasPerm_(u, 'checkin') || hasPerm_(u, 'counter'); };
     const activeSet = function(tab, col) { const set = {}; try { readSheetAsObjects_(tab).rows.forEach(function(r) { if (r.Active === true) set[String(r[col])] = true; }); } catch (e) { /* tab missing */ } return set; };
     const push = activeSet('PushSubs', 'Username'), pk = activeSet(PASSKEY_SHEET, 'Username');
-    let sheet = null; try { sheet = checkStudentSheet_(); } catch (e) { sheet = { ok: false, problems: ['تعذّر فحص الشيت'] }; } // first: it reads the sheet afresh, the lines below reuse that reading
+    let sheet = null; try { sheet = checkStudentSheet_(); } catch (e) { sheet = { ok: false, problems: ['تعذّر فحص سجل الطلاب'] }; } // first: it reads the sheet afresh, the lines below reuse that reading
     const buses = {}; try { readStudents_().students.forEach(function(s) { if (s.bus) buses[s.bus] = true; }); } catch (e) { /* no sheet */ }
     const supByBus = {}; users.forEach(function(u) { if (isSup(u)) userBuses_(u).forEach(function(b) { (supByBus[b] = supByBus[b] || []).push(u.FullName || u.Username); }); });
     const person = function(u) { return { name: u.FullName || u.Username, username: u.Username, bus: String(u.AssignedBus || ''), phone: String(u.Phone || '') }; };

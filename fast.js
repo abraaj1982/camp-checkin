@@ -48,7 +48,7 @@
   window.mkFast = async function (load, wants) {
     var list = wants.map(function (w) { return typeof w === 'string' ? { action: w } : w; }), hits = list.map(function (w) { return read(keyOf(w)); });
     var early = hits.every(Boolean), at = early ? Math.min.apply(null, hits.map(function (h) { return h.at; })) : 0;
-    if (early) { var p; replay = true; try { p = load(); } finally { replay = false; } try { await p; } catch (e) {} waiting = list; label(en() ? 'Updating…' : 'جارٍ التحديث…'); }
+    if (early) { var p; replay = true; try { p = load(); } finally { replay = false; } try { await p; } catch (e) {} waiting = list; if (!window.mkFastQuiet) label(en() ? 'Updating…' : 'جارٍ التحديث…'); }
     list.forEach(function (w) { failed[w.action] = false; });
     try { return await load(); }
     finally {

@@ -806,7 +806,7 @@ function render() {
   if (st.cur) card = curCard();
   else if (MODE === 'counter' && st.lastC) card = lastCCard();
   else if (MODE === 'bus' && st.last) card = `<div class="card ok-b"><span class="pill ok">${l.done}</span><div class="big2">${esc(st.last.name)}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="resetCur(); st.last=null; render()">${l.next}</button>${(canUndoAny() || Date.now() - (st.last.at || 0) < UNDO_MS) ? `<button class="btn alt" style="flex:1" onclick="undo()">${l.undo}</button>` : ''}</div></div>`;
-  const busGone = R.busMissing ? `<div class="banner bad" role="alert" style="font-weight:800">${esc(st.lang === 'en' ? 'Your bus (' + R.bus + ') is not in the student sheet. Contact the administration.' : 'باصك (' + R.bus + ') غير موجود في شيت الطلاب. تواصل مع الإدارة ليصحّحوه.')}</div>` : '';
+  const busGone = R.busMissing ? `<div class="banner bad" role="alert" style="font-weight:800">${esc(st.lang === 'en' ? 'Your bus (' + R.bus + ') is not in the student sheet. Contact the administration.' : 'باصك (' + R.bus + ') غير موجود في سجل الطلاب. تواصل مع الإدارة ليصحّحوه.')}</div>` : '';
   $('app').innerHTML = `${failBox()}${busGone}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
   ${pickCard()}
   ${MODE === 'counter' ? '' : stageCard()}

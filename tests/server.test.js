@@ -7,7 +7,7 @@ function cellIn(v){if(typeof v!=='string')return v;if(v[0]==="'")return v.slice(
 function mkSheet(rows){return{rows,getDataRange:()=>({getValues:()=>rows.map(r=>r.slice())}),getLastRow:()=>rows.length,getMaxRows:()=>1e6,getLastColumn:()=>Math.max(...rows.map(r=>r.length),1),appendRow:(r)=>rows.push(r.map(cellIn)),
  getRange:(r,c,nr=1,nc=1)=>({setValue:(v)=>{rows[r-1]=rows[r-1]||[];rows[r-1][c-1]=cellIn(v);},setValues:(vs)=>vs.forEach((row,i)=>{rows[r-1+i]=rows[r-1+i]||[];row.forEach((v,j)=>rows[r-1+i][c-1+j]=cellIn(v));}),getValues:()=>{const o=[];for(let i=0;i<nr;i++){const row=[];for(let j=0;j<nc;j++)row.push((rows[r-1+i]||[])[c-1+j]??'');o.push(row);}return o;},clearContent:()=>{for(let i=0;i<nr;i++){const row=rows[r-1+i];if(row)for(let j=0;j<nc;j++)row[c-1+j]='';}while(rows.length>1&&rows[rows.length-1].every(v=>v===''||v===undefined||v===null))rows.pop();}})};}
 const COPIES=[];let copyFail=false;
-const ss={getSheetByName:n=>book[n]||null,insertSheet:n=>(book[n]=mkSheet([[]])),copy:n=>{if(copyFail)throw new Error('quota');const snap={};for(const k of Object.keys(book))snap[k]=mkSheet(book[k].rows.map(r=>r.slice()));COPIES.push({name:n,book:snap});return{getSheetByName:k=>snap[k]||null,getUrl:()=>'https://docs.google.com/spreadsheets/d/copy'};}};
+const ss={getName:()=>'main',getSheetByName:n=>book[n]||null,insertSheet:n=>(book[n]=mkSheet([[]])),copy:n=>{if(copyFail)throw new Error('quota');const snap={};for(const k of Object.keys(book))snap[k]=mkSheet(book[k].rows.map(r=>r.slice()));COPIES.push({name:n,book:snap});return{getSheetByName:k=>snap[k]||null,getUrl:()=>'https://docs.google.com/spreadsheets/d/copy'};}};
 let fetchFail=false;const fetchLog=[];
 const props={},cache={};
 const ctx={console,Logger:{log:()=>{}},Date,
@@ -23,7 +23,7 @@ const ctx={console,Logger:{log:()=>{}},Date,
   base64EncodeWebSafe:b=>Buffer.from(b.map(x=>x&255)).toString('base64url'),base64DecodeWebSafe:s=>[...Buffer.from(s,'base64url')].map(x=>x>127?x-256:x),
   base64Encode:b=>Buffer.from((Array.isArray(b)?b:[...Buffer.from(b)]).map(x=>x&255)).toString('base64'),base64Decode:s=>[...Buffer.from(s,'base64')].map(x=>x>127?x-256:x),
   computeDigest:(a,seed)=>[...crypto.createHash('sha256').update(Array.isArray(seed)?Buffer.from(seed.map(x=>x&255)):seed).digest()],DigestAlgorithm:{SHA_256:1},getUuid:()=>crypto.randomUUID(),
-  formatDate:(d,tz,f)=>{const x=new Date(d.getTime()+4*3600e3);return String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')}}};
+  formatDate:(d,tz,f)=>{const x=new Date(d.getTime()+4*3600e3);return (/^yyyy-MM-dd /.test(f)?x.toISOString().slice(0,10)+' ':'')+String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')}}};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(__dirname+'/../server/Auth.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Code.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Custody.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Health.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Media.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Activities.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Market.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Shirts.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reports.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../server/Reception.gs','utf8'),ctx);
 const U=['Username','PasswordHash','Salt','FullName','Role','AssignedBus','Active','FailedAttempts','LockedUntil','TokenEpoch','LastActivityAt','CreatedAt','LastLogin'];
@@ -1710,14 +1710,36 @@ assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, 
  {const ld=()=>post({action:'leaderAll',token:T3}).extra;delete cache.leader_x1;q=ld();assert(q.gone.length===1&&q.gone[0].id==='8102'&&/ظرف/.test(q.gone[0].note)&&q.coming===tot0-1&&!JSON.stringify(q.gone).includes('9999')&&!('phone' in q.gone[0])&&!('contact' in q.gone[0]),'withdrew: the leader sees the same list, without phones');
   // the live sum: registered + added - withdrew = coming, for every way of adding
   const sum=(x,m)=>assert(x.registered+x.added.length-x.gone.length===x.coming,'live sum adds up: '+m+' ('+[x.registered,x.added.length,x.gone.length,x.coming]+')');
+  { // the heavy half is prepared ahead and never hides a change made in the app
+   ctx.keepWarm_();assert(!!cache.leader_x1,'keepWarm prepares the leader screen');const t0=ld().coming;
+   st('8104','out');assert(ld().coming===t0-1,'a withdrawal shows at once, not after the cache');st('8104','back');assert(ld().coming===t0,'and back');}
   const fresh=()=>{clr();delete cache.leader_x1;return ld();};const a0=fresh();sum(a0,'start');
   const ad=post({action:'studentAdd',token:T3,name:'مضاف جديد تماما',cls:'8',bus:'1',clientId:'sum1'});assert(ad.success,'added from the platform');
+  {const n0=NB.length;assert(post({action:'studentAdd',token:T3,name:'مضاف جديد تماما',cls:'8',bus:'1',clientId:'sum1'}).repeated&&NB.length===n0,'a repeated request writes nothing twice');}
   let a=fresh();sum(a,'added from the platform');assert(a.added.length===a0.added.length+1&&a.coming===a0.coming+1&&a.registered===a0.registered&&a.added.some(s=>s.id===ad.id&&s.at&&s.by),'the added student is listed with the time and by whom');
   const keep=NB.length,nr=(id,nm,stt)=>{const x=NB[1].map(()=>'');x[0]=id;x[1]=nm;x[cS]=stt;NB.push(x);};
   nr('8801','يدوي في الشيت','إضافة');nr('8802','يدوي بلا علامة','');nr('','بلا رقم','');
   a=fresh();sum(a,'rows typed in the sheet');assert(a.coming===a0.coming+3&&a.added.some(s=>s.id==='8801')&&a.registered===a0.registered+1&&a.noId===(a0.noId||0)+1,'typed in the sheet: «إضافة» is listed as added, without it he counts as registered, without a number he is reported');
   st(ad.id,'out');a=fresh();sum(a,'an added student withdrew');assert(a.gone.length===a0.gone.length+1&&a.coming===a0.coming+2,'an added student who withdrew leaves the total');
-  NB.length=keep;const E=book.ExtraStudents.rows;E.splice(E.findIndex(x=>x[0]===ad.id),1);clr();delete cache.leader_x1;}
+  { // the student is written in the Bus tab itself; corrected from the screen; the report
+   const R=()=>NB.find(x=>x[0]===ad.id),col=n=>h.indexOf(n);
+   assert(/^انسحب · .* \[إضافة · .+\]$/.test(R()[cS]),'added then withdrew: the Status keeps both ('+R()[cS]+')');
+   let g=post({action:'reportData',token:T3,report:'rosterChanges'}),k=g.sections[0].kpis.map(x=>x.value);assert(g.success&&k[0]+k[1]-k[2]===k[3]&&k[3]===a.coming&&k[1]===a.added.length&&k[2]===a.gone.length,'report added/withdrawn: same numbers as the leader screen ('+k+')');
+   assert([1,2].map(i=>g.sections[i].kpis[3].value).reduce((x,y)=>x+y)===k[3]&&g.sections[3].table.totalRow.go===k[3]&&g.sections[3].table.totalRow.back===k[3],'report: groups and buses add up to the final number');
+   assert(g.sections[4].table.rows.length===k[1]&&g.sections[5].table.rows.length===k[2]&&g.sections[5].table.rows.some(x=>x.id==='8102'&&x.why==='ظرف عائلي')&&!/9999|إضافة ·/.test(JSON.stringify(g)),'report: both lists, with the reason, no phones');
+   st(ad.id,'back');assert(/^إضافة · /.test(R()[cS])&&R()[1]==='مضاف جديد تماما','came back: he is «added» again');
+   const ed=(id,x)=>post(Object.assign({action:'studentEdit',token:T3,studentId:id,name:'مضاف جديد تماما',cls:'8',bus:'1'},x||{}));
+   let e=ed(ad.id,{name:'مضاف مصحح الاسم',shirt:'l',contact:'٩٩١٢٣٤٥٦',medical:'ربو',tid:'s7777'});assert(e.success&&R()[1]==='مضاف مصحح الاسم'&&(col('Contact number')===-1||R()[col('Contact number')]==='96899123456'),'edit: written in his row');
+   const li=post({action:'studentAddList',token:T3}),me=li.added.find(x=>x.id===ad.id);assert(li.inSheet&&me.canEdit&&me.name==='مضاف مصحح الاسم'&&!/99123456|ربو/.test(JSON.stringify(li)),'the list never sends back the phone or the health notes');
+   assert(ed('8101',{name:'محاولة تعديل'}).code==='NOT_ADDED','edit: a registered student is not changed from here');
+   assert(ed(ad.id,{name:'ط8101'}).code==='DUPLICATE_NAME'&&ed(ad.id,{bus:'99'}).code==='BAD_REQUEST'&&ed(ad.id,{contact:'12'}).code==='BAD_PHONE'&&ed('zz').code==='NOT_FOUND','edit: the same checks as adding');
+   assert(!post({action:'studentEdit',token:ts,studentId:ad.id,name:'مشرف يعدل',cls:'8',bus:'1'}).success,'edit: a bus supervisor cannot');
+   const n0=NB.length;
+   assert(post({action:'studentAdd',token:T3,name:'صاحب رقم مكرر',cls:'8',bus:'1',id:'8101'}).code==='DUPLICATE_ID'&&post({action:'studentAdd',token:T3,name:'صاحب رقم غريب',cls:'8',bus:'1',id:'ab ('}).code==='BAD_ID'&&NB.length===n0,'own number: a used or odd one is refused');
+   const o=post({action:'studentAdd',token:T3,name:'صاحب رقم رسمي',cls:'5',bus:'guardian',id:'٨٨٥٥',clientId:'own1'});assert(o.success&&o.id==='8855'&&NB[NB.length-1][0]==='8855'&&NB[NB.length-1][col(h.includes('Bus number')?'Bus number':h.find(x=>/bus/i.test(x)))]==='ولي الأمر','own number and «with his guardian» are written as in the sheet');
+   post({action:'scan',token:ts,studentId:ad.id,op:'board',method:'num'});assert(ed(ad.id,{name:'مضاف مصحح الاسم',cls:'9'}).code==='ARRIVED','edit: class/bus locked once he is recorded');
+   const SR=book.Scans.rows;for(let i=SR.length-1;i>0;i--)if(SR[i].includes(ad.id))SR.splice(i,1);}
+  NB.length=keep-1;clr();delete cache.leader_x1;} // keep-1: the student added from the platform is in this tab too
  assert(post({action:'checkStudentSheet',token:T3}).report.notes.some(n=>/انسحبوا.*: 1$/.test(n)),'withdrew: the sheet check tells how many');
  q=post({action:'studentAdd',token:T3,name:'ط8102',cls:'8',bus:'1'});assert(q.code==='WITHDREW','withdrew: he is not added a second time ('+q.code+')');
  assert(st('8102','back').success&&row('8102')[cS]===''&&bus1().total===b0&&post({action:'scan',token:ts,studentId:'8102',op:'board',method:'num'}).success,'came after all: back in the counts and can board');

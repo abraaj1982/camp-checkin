@@ -646,7 +646,7 @@ function checkOneBus_(v) {
   let known = null;
   try { const st = readStudents_().students, t = {}; st.forEach(function(s) { if (s.bus) t[String(s.bus)] = true; }); known = Object.keys(t); } catch (e) { known = null; }
   if (known && known.length) {
-    if (known.indexOf(bus) === -1) return { ok: false, error: 'الباص «' + bus + '» غير موجود في شيت الطلاب. الموجود: ' + known.sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).join('، ') };
+    if (known.indexOf(bus) === -1) return { ok: false, error: 'الباص «' + bus + '» غير موجود في سجل الطلاب. الموجود: ' + known.sort(function(a, b) { return Number(a) - Number(b) || (a < b ? -1 : 1); }).join('، ') };
     return { ok: true, bus: bus };
   }
   if (!/^\d{1,3}$/.test(bus)) return { ok: false, error: 'رقم الباص أرقام فقط (مثال: 1)' };
@@ -1108,7 +1108,10 @@ function ADMIN_resetPassword() {
 
 // Optional speed-up: Apps Script "goes to sleep" when idle and the first request after a pause is slow.
 // Run ADMIN_installKeepWarm ONCE from the editor to create a trigger that pings the service every 5 minutes.
-function keepWarm_() { SpreadsheetApp.openById(SHEET_ID).getName(); }
+function keepWarm_() {
+  SpreadsheetApp.openById(SHEET_ID).getName();
+  try { clearStudentsCache_(); readOnce_(function() { return leaderExtraCached_(true); }); } catch (e) { Logger.log('keepWarm: ' + e); } // the leader screen opens ready, with what was typed in the sheet
+}
 function ADMIN_installKeepWarm() {
   ScriptApp.getProjectTriggers().forEach(function(t) { if (t.getHandlerFunction() === 'keepWarm_') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('keepWarm_').timeBased().everyMinutes(5).create();
