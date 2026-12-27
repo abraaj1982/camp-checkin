@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-27.6';
+const BUILD = '2026-12-27.7';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -283,6 +283,8 @@ function busLeg_() {
 // Withdrew before the camp (the Status column says «انسحب», written by the administrator's screen or by hand in the sheet):
 // r.students = who is really coming, so every count, list and report leaves him out; r.gone = the withdrawn, for the administrator's screen.
 const WITHDREW_ = 'انسحب', WITHDREW_RE_ = /^\s*(انسح|منسحب|withdr)/i;
+// «إضافة» typed in the Status column of a row added to the sheet by hand: he counts like everybody and is listed as «added» on the leader screen.
+const ADDED_RE_ = /^\s*([إاأ]ضاف|[أا]ضيف|مضاف|added)/i;
 function goneStudent_(id) {
   const key = String(id === undefined || id === null ? '' : id).trim().toLowerCase(); if (!key) return null;
   return readStudents_().gone.filter(function(s) { return s.id.toLowerCase() === key || (s.tid && s.tid.toLowerCase() === key); })[0] || null;
@@ -315,8 +317,9 @@ function readStudentRows_(fresh) {
   const missing = STUDENT_REQUIRED_.filter(function(k) { return cols[k] === -1; });
   if (missing.length > 0) throw new Error('أعمدة ناقصة في تبويب Bus: ' + missing.join(', '));
   const cell = function(row, key) { return cols[key] === -1 ? '' : row[cols[key]]; };
-  const students = [];
+  const students = []; let noId = 0;
   for (let i = 1; i < data.length; i++) {
+    if (!data[i][cols.id] && String(data[i][cols.name] || '').trim()) noId++; // a name without a number cannot be scanned or counted: said on the leader screen
     if (!data[i][cols.id] || !data[i][cols.name]) continue;
     students.push({
       id: String(cell(data[i], 'id')).trim(),
@@ -335,11 +338,12 @@ function readStudentRows_(fresh) {
       age: cols.dob !== -1 && cell(data[i], 'dob') !== '' ? ageFromDob_(cell(data[i], 'dob')) : String(cell(data[i], 'age') === undefined || cell(data[i], 'age') === null ? '' : cell(data[i], 'age')).trim().slice(0, 4), // the birth date itself is never sent anywhere, only the age
       trip: isYes_(cell(data[i], 'trip')),
       withdrew: WITHDREW_RE_.test(String(cell(data[i], 'status') || '')) ? String(cell(data[i], 'status')).trim() : '',
+      added: ADDED_RE_.test(String(cell(data[i], 'status') || '')) || undefined,
       _row: i + 1
     });
   }
   readExtraStudents_().forEach(function(x) { if (!students.some(function(s) { return s.id === x.id; })) students.push(x); }); // students added by hand
-  const result = { students: students, cols: cols };
+  const result = { students: students, cols: cols, noId: noId };
   try {
     // A student added while we were reading must not be hidden by our older copy (see clearStudentsCache_):
     // cache it, THEN check, so whichever order the two run in, a stale copy is always removed.
@@ -1069,7 +1073,10 @@ function handleBusLive_(data) {
 function leaderExtra_() {
   const all = readStudents_(), students = all.students;
   // «المنسحبون»: the same list the administrator sees (when and why are in the Status text); never phone numbers
-  const goneList = all.gone.map(function(s) { return { id: s.id, name: s.name, cls: s.cls, team: s.team, bus: /^\d+$/.test(String(s.busGo || '')) ? String(s.busGo) : '', note: s.withdrew }; });
+  const brief = function(s) { return { id: s.id, name: s.name, cls: s.cls, team: s.team, bus: /^\d+$/.test(String(s.busGo || '')) ? String(s.busGo) : '' }; };
+  const goneList = all.gone.map(function(s) { const o = brief(s); o.note = s.withdrew; return o; });
+  // registered + added by hand - withdrew = coming (an added student who withdrew is in both lists, so the sum is always right)
+  const addedList = students.concat(all.gone).filter(function(s) { return s.manual || s.added; }).map(function(s) { const o = brief(s); o.at = s.addedAt || ''; o.by = s.addedBy ? repUserName_(s.addedBy) : ''; return o; }).sort(function(a, b) { return a.at < b.at ? 1 : -1; });
   const sc = scanStates_();
   const byId = {}; students.forEach(function(s) { byId[s.id] = s; });
   const buses = {}; groupNow_(students).forEach(function(s) { buses[s.bus] = true; });
@@ -1117,7 +1124,7 @@ function leaderExtra_() {
     feed.push({ time: t instanceof Date ? t.toISOString() : String(t), action: String(sv[r][sh.indexOf('Action')]), bus: String(sv[r][sh.indexOf('Bus')]), name: byId[id] ? byId[id].name : id, by: String(sv[r][sh.indexOf('Supervisor')]), via: sh.indexOf('Method') !== -1 && String(sv[r][sh.indexOf('Method')]) === 'guardian' ? 'guardian' : '' });
   }
   let rounds = {}; try { rounds = latestRounds_(); } catch (e) { /* tab missing */ }
-  return { rounds: rounds, medByDay: medByDay, stageBars: stageBars, missingByBus: missingByBus, supervisors: supervisors, byTeam: Object.keys(byTeam).sort().map(function(k) { return byTeam[k]; }), committees: committees, nextEvent: nextEvent, feed: feed, present: present, withdrawals: withdrawals, gone: goneList, coming: students.length };
+  return { rounds: rounds, medByDay: medByDay, stageBars: stageBars, missingByBus: missingByBus, supervisors: supervisors, byTeam: Object.keys(byTeam).sort().map(function(k) { return byTeam[k]; }), committees: committees, nextEvent: nextEvent, feed: feed, present: present, withdrawals: withdrawals, gone: goneList, added: addedList, registered: students.length + goneList.length - addedList.length, coming: students.length, noId: all.noId || 0 };
 }
 
 // ---------------- Weather (the leader's card) ----------------

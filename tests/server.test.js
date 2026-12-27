@@ -1707,7 +1707,17 @@ assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, 
  let q=post({action:'scan',token:ts,studentId:'8102',op:'board',method:'num'});assert(!q.success&&q.withdrew&&/انسحب/.test(q.error),'withdrew: if he is scanned at the bus the supervisor is told why');
  q=post({action:'lookup',token:ts,q:'8102'});assert(q.results.length===0&&q.withdrew===true&&post({action:'lookup',token:ts,q:'9999'}).withdrew===false,'withdrew: the search says it too');
  q=post({action:'busMoveFind',token:T3,q:''});assert(q.gone.length===1&&q.gone[0].id==='8102'&&/ظرف/.test(q.gone[0].withdrew)&&q.total===tot0-1&&!JSON.stringify(q).includes('9999'),'withdrew: the administrator sees the list, without phones');
- {const ld=()=>post({action:'leaderAll',token:T3}).extra;delete cache.leader_x1;q=ld();assert(q.gone.length===1&&q.gone[0].id==='8102'&&/ظرف/.test(q.gone[0].note)&&q.coming===tot0-1&&!JSON.stringify(q.gone).includes('9999')&&!('phone' in q.gone[0])&&!('contact' in q.gone[0]),'withdrew: the leader sees the same list, without phones');}
+ {const ld=()=>post({action:'leaderAll',token:T3}).extra;delete cache.leader_x1;q=ld();assert(q.gone.length===1&&q.gone[0].id==='8102'&&/ظرف/.test(q.gone[0].note)&&q.coming===tot0-1&&!JSON.stringify(q.gone).includes('9999')&&!('phone' in q.gone[0])&&!('contact' in q.gone[0]),'withdrew: the leader sees the same list, without phones');
+  // the live sum: registered + added - withdrew = coming, for every way of adding
+  const sum=(x,m)=>assert(x.registered+x.added.length-x.gone.length===x.coming,'live sum adds up: '+m+' ('+[x.registered,x.added.length,x.gone.length,x.coming]+')');
+  const fresh=()=>{clr();delete cache.leader_x1;return ld();};const a0=fresh();sum(a0,'start');
+  const ad=post({action:'studentAdd',token:T3,name:'مضاف جديد تماما',cls:'8',bus:'1',clientId:'sum1'});assert(ad.success,'added from the platform');
+  let a=fresh();sum(a,'added from the platform');assert(a.added.length===a0.added.length+1&&a.coming===a0.coming+1&&a.registered===a0.registered&&a.added.some(s=>s.id===ad.id&&s.at&&s.by),'the added student is listed with the time and by whom');
+  const keep=NB.length,nr=(id,nm,stt)=>{const x=NB[1].map(()=>'');x[0]=id;x[1]=nm;x[cS]=stt;NB.push(x);};
+  nr('8801','يدوي في الشيت','إضافة');nr('8802','يدوي بلا علامة','');nr('','بلا رقم','');
+  a=fresh();sum(a,'rows typed in the sheet');assert(a.coming===a0.coming+3&&a.added.some(s=>s.id==='8801')&&a.registered===a0.registered+1&&a.noId===(a0.noId||0)+1,'typed in the sheet: «إضافة» is listed as added, without it he counts as registered, without a number he is reported');
+  st(ad.id,'out');a=fresh();sum(a,'an added student withdrew');assert(a.gone.length===a0.gone.length+1&&a.coming===a0.coming+2,'an added student who withdrew leaves the total');
+  NB.length=keep;const E=book.ExtraStudents.rows;E.splice(E.findIndex(x=>x[0]===ad.id),1);clr();delete cache.leader_x1;}
  assert(post({action:'checkStudentSheet',token:T3}).report.notes.some(n=>/انسحبوا.*: 1$/.test(n)),'withdrew: the sheet check tells how many');
  q=post({action:'studentAdd',token:T3,name:'ط8102',cls:'8',bus:'1'});assert(q.code==='WITHDREW','withdrew: he is not added a second time ('+q.code+')');
  assert(st('8102','back').success&&row('8102')[cS]===''&&bus1().total===b0&&post({action:'scan',token:ts,studentId:'8102',op:'board',method:'num'}).success,'came after all: back in the counts and can board');
