@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-27.5';
+const BUILD = '2026-12-27.6';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -1067,7 +1067,9 @@ function handleBusLive_(data) {
 // Everything else the leader sees: names still missing per bus, supervisors' phones, headcount per team,
 // committees in NUMBERS only (no medical details), the next event and the latest activity.
 function leaderExtra_() {
-  const students = readStudents_().students;
+  const all = readStudents_(), students = all.students;
+  // «المنسحبون»: the same list the administrator sees (when and why are in the Status text); never phone numbers
+  const goneList = all.gone.map(function(s) { return { id: s.id, name: s.name, cls: s.cls, team: s.team, bus: /^\d+$/.test(String(s.busGo || '')) ? String(s.busGo) : '', note: s.withdrew }; });
   const sc = scanStates_();
   const byId = {}; students.forEach(function(s) { byId[s.id] = s; });
   const buses = {}; groupNow_(students).forEach(function(s) { buses[s.bus] = true; });
@@ -1115,7 +1117,7 @@ function leaderExtra_() {
     feed.push({ time: t instanceof Date ? t.toISOString() : String(t), action: String(sv[r][sh.indexOf('Action')]), bus: String(sv[r][sh.indexOf('Bus')]), name: byId[id] ? byId[id].name : id, by: String(sv[r][sh.indexOf('Supervisor')]), via: sh.indexOf('Method') !== -1 && String(sv[r][sh.indexOf('Method')]) === 'guardian' ? 'guardian' : '' });
   }
   let rounds = {}; try { rounds = latestRounds_(); } catch (e) { /* tab missing */ }
-  return { rounds: rounds, medByDay: medByDay, stageBars: stageBars, missingByBus: missingByBus, supervisors: supervisors, byTeam: Object.keys(byTeam).sort().map(function(k) { return byTeam[k]; }), committees: committees, nextEvent: nextEvent, feed: feed, present: present, withdrawals: withdrawals };
+  return { rounds: rounds, medByDay: medByDay, stageBars: stageBars, missingByBus: missingByBus, supervisors: supervisors, byTeam: Object.keys(byTeam).sort().map(function(k) { return byTeam[k]; }), committees: committees, nextEvent: nextEvent, feed: feed, present: present, withdrawals: withdrawals, gone: goneList, coming: students.length };
 }
 
 // ---------------- Weather (the leader's card) ----------------

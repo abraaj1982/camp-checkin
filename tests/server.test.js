@@ -1707,6 +1707,7 @@ assert(/^1:\d\/1 2:\d\/2$/.test(tot()),'the way back: the return buses of 7-11, 
  let q=post({action:'scan',token:ts,studentId:'8102',op:'board',method:'num'});assert(!q.success&&q.withdrew&&/انسحب/.test(q.error),'withdrew: if he is scanned at the bus the supervisor is told why');
  q=post({action:'lookup',token:ts,q:'8102'});assert(q.results.length===0&&q.withdrew===true&&post({action:'lookup',token:ts,q:'9999'}).withdrew===false,'withdrew: the search says it too');
  q=post({action:'busMoveFind',token:T3,q:''});assert(q.gone.length===1&&q.gone[0].id==='8102'&&/ظرف/.test(q.gone[0].withdrew)&&q.total===tot0-1&&!JSON.stringify(q).includes('9999'),'withdrew: the administrator sees the list, without phones');
+ {const ld=()=>post({action:'leaderAll',token:T3}).extra;delete cache.leader_x1;q=ld();assert(q.gone.length===1&&q.gone[0].id==='8102'&&/ظرف/.test(q.gone[0].note)&&q.coming===tot0-1&&!JSON.stringify(q.gone).includes('9999')&&!('phone' in q.gone[0])&&!('contact' in q.gone[0]),'withdrew: the leader sees the same list, without phones');}
  assert(post({action:'checkStudentSheet',token:T3}).report.notes.some(n=>/انسحبوا.*: 1$/.test(n)),'withdrew: the sheet check tells how many');
  q=post({action:'studentAdd',token:T3,name:'ط8102',cls:'8',bus:'1'});assert(q.code==='WITHDREW','withdrew: he is not added a second time ('+q.code+')');
  assert(st('8102','back').success&&row('8102')[cS]===''&&bus1().total===b0&&post({action:'scan',token:ts,studentId:'8102',op:'board',method:'num'}).success,'came after all: back in the counts and can board');
