@@ -53,13 +53,16 @@ const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_
   paint();
 })();
 let S = null, day = '', G = 0, team = '', sc = [], note = '', msg = null;
+// The teams and the last scores are kept on the phone (no student data, no names): the screen opens at once, then refreshes.
+const KEEP = 'mk_tents_v1';
+function keep() { try { const d = {}; Object.keys(S.done).forEach(k => { d[k] = { scores: S.done[k].scores, total: S.done[k].total, note: S.done[k].note }; }); localStorage.setItem(KEEP, JSON.stringify({ days: S.days, criteria: S.criteria, grades: S.grades, groups: S.groups, done: d })); } catch (e) { /* full: it simply waits next time */ } }
 async function api(payload) {
   const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)) })).json();
   if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
   return r;
 }
 async function load() {
-  try { const r = await api({ action: 'tentState' }); if (r.success) { S = r; if (!day) day = today(); } else msg = ['bad', r.error || 'خطأ']; }
+  try { const r = await api({ action: 'tentState' }); if (r.success) { S = r; if (!day) day = today(); msg = msg && msg[0] === 'ok' ? msg : null; keep(); } else msg = ['bad', r.error || 'خطأ']; }
   catch (e) { if (!S) msg = ['warn', 'تعذّر الاتصال. ستُعاد المحاولة.']; }
   render();
 }
@@ -104,6 +107,7 @@ $('app').addEventListener('click', e => {
 });
 $('app').addEventListener('input', e => { if (e.target.id === 'note') note = e.target.value; });
 MKOutbox.init({ name: 'tents', api: api, onDone: x => { const b = x.body; if (S) S.done[[b.activity, b.cat, b.grp, b.team].join('|')] = { scores: b.scores, total: b.scores.reduce((a, n) => a + n, 0), note: b.note }; if (!team) render(); }, onChange: () => { if (S && !team) render(); } });
+try { S = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (S) { day = today(); render(); } } catch (e) { S = null; }
 mkFast(load, ['tentState']);
 setInterval(() => { if (!document.hidden && !team) load(); }, 45000);
 </script>

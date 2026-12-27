@@ -21,7 +21,7 @@ window.mkWipeLocal = function () {
   try {
     for (var i = localStorage.length - 1; i >= 0; i--) {
       var k = localStorage.key(i);
-      if (k && ((k.indexOf('mk_sup_') === 0 && !/queue$/.test(k)) || k === 'mk_leader_cache_v2')) localStorage.removeItem(k);
+      if (k && ((k.indexOf('mk_sup_') === 0 && !/queue$/.test(k)) || k === 'mk_leader_cache_v2' || k === 'mk_tents_v1')) localStorage.removeItem(k);
     }
   } catch (e) { /* storage blocked: nothing to remove */ }
 };
