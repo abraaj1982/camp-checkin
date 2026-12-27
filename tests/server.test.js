@@ -1794,4 +1794,27 @@ const far=m.students.find(s=>s.band&&s.band!==a.band&&s.team);if(far)assert(M({k
   const g=fresh().find(x=>x.id===id); assert(g && g.name && !('phone' in g) && typeof g.young==='boolean' && 'at' in g,'leader: a guardian student is listed by name, without a phone');
   row[k]=was; for (const key in cache) delete cache[key];
   assert(!fresh().some(x=>x.id===id && !x.at),'leader: a bus student is not listed as expected with a guardian'); }
+// the registration tab follows every change made from the platform (team, bus, return, withdrawal, new student), and nothing else in it moves
+{ const A=post({action:'login',username:'Admin',password:'pw-12345'}).token, clr=()=>{for(const k in cache)if(/^students|leader/.test(k))delete cache[k];}, B=book.Bus.rows, BH=B[0], keep=JSON.stringify(B);
+  ['Status','Return Bus'].forEach(n=>{if(!BH.includes(n)){BH.push(n);}});clr();
+  const L=()=>post({action:'moveList',token:A}), m=L(), a=m.students.find(s=>!s.manual&&s.band&&s.team&&s.go&&s.go!=='ولي الأمر'), oth=m.students.find(s=>s.team&&s.team!==a.team&&s.band===a.band&&!s.manual), to=m.buses.find(b=>b!==a.go);
+  const H=['الرقم','اسم الطالب','المخيم','الصف','لون الفريق','اسم الفريق','رقم المنطقة (Zone)','رقم الباص','هاتف الطالب'];
+  book['students-2026-12-25']=mkSheet([H].concat(m.students.filter(s=>!s.manual).map(s=>[s.id,s.name,'م',s.cls,'لون '+s.team,s.team,'z'+s.team,s.go,'سر'])));
+  const R=()=>book['students-2026-12-25'].rows, row=id=>R().find(r=>String(r[0])===id), at=n=>R()[0].indexOf(n), before=JSON.stringify(R().filter(r=>String(r[0])!==a.id).map(r=>r.slice(0,9)));
+  const M=o=>post(Object.assign({action:'moveStudents',token:A,ids:[a.id]},o));
+  assert(M({kind:'bus',leg:'go',from:a.go,to}).success&&row(a.id)[at('رقم الباص')]===to,'registration tab: the bus follows');
+  assert(at('باص الرجوع')===9&&at('الحالة')===10&&R().slice(1).every(r=>r[9]!==undefined),'registration tab: return bus and status are added once, for everybody');
+  if(oth){assert(M({kind:'team',from:a.team,to:oth.team}).success&&row(a.id)[5]===oth.team&&row(a.id)[4]==='لون '+oth.team&&row(a.id)[6]==='z'+oth.team,'registration tab: the team, its colour and its zone follow');}else assert(false,'no second team in the test data');
+  const back=L().students.find(s=>s.id===a.id).back, tb=m.buses.find(b=>b!==back);assert(M({kind:'bus',leg:'back',from:back,to:tb}).success&&row(a.id)[9]===tb&&R()[0].length===11,'registration tab: the return bus follows, no column is added twice');
+  const fr=m.students.find(s=>!s.manual&&s.id!==a.id&&!post({action:'busMoveFind',token:A,q:s.id}).results[0].state);
+  assert(post({action:'studentStatus',token:A,studentId:fr.id,op:'out'}).success&&row(fr.id)[10]==='انسحب'&&post({action:'studentStatus',token:A,studentId:fr.id,op:'back'}).success&&row(fr.id)[10]==='','registration tab: withdrawn and back');
+  const n=R().length,q=post({action:'studentAdd',token:A,name:'مستجد لتبويب التسجيل',cls:a.cls,team:oth.team,bus:a.go,contact:'99123456',shirt:'M'});assert(q.success&&R().length===n+1&&row(q.id)[1]==='مستجد لتبويب التسجيل'&&row(q.id)[4]==='لون '+oth.team&&row(q.id)[7]===a.go,'registration tab: a new student gets his row ('+JSON.stringify(q).slice(0,90)+')');
+  assert(JSON.stringify(R().filter(r=>String(r[0])!==a.id&&String(r[0])!==q.id).map(r=>r.slice(0,9)))===before,'registration tab: nobody else changed');
+  // a full bus takes nobody, from any screen
+  const g=a.band==='4-6'?'5':'8',cnt=()=>L().students.filter(s=>s.go===to&&(s.band==='4-6')===(g==='5')).length;for(let i=0;cnt()<49&&i<60;i++){const r=BH.map(()=>'');r[BH.indexOf('Student ID')]='F'+i;r[BH.indexOf('Name')]='مالئ '+i;r[BH.indexOf('Class')]=g;r[BH.indexOf('Bus number')]=to;B.push(r);clr();}
+  const z=B.length;assert(cnt()===49&&post({action:'studentAdd',token:A,name:'لا مقعد له هنا',cls:g,bus:to}).code==='BUS_FULL'&&B.length===z,'a full bus: a new student is refused');
+  const ot=L().students.find(s=>!s.manual&&s.go!==to&&s.go!=='ولي الأمر'&&(s.band==='4-6')===(g==='5'));assert(ot&&post({action:'busMove',token:A,studentId:ot.id,leg:'go',to}).code==='BUS_FULL','a full bus: the single move is refused');
+  // a problem in the registration tab never stops the change itself
+  const w=book['students-2026-12-25'];w.getDataRange=()=>{throw new Error('x');};assert(post({action:'busMove',token:A,studentId:a.id,leg:'back',to:back}).success,'registration tab broken: the move is still saved');
+  delete book['students-2026-12-25'];const old=JSON.parse(keep);B.length=0;old.forEach(r=>B.push(r));clr(); }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

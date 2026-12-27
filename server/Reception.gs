@@ -214,7 +214,7 @@ function handleStudentAdd_(data) {
       // Everything below uses a FRESH read made inside the lock (never the shared cache, which may be up to a minute old):
       // the registration sheet AND every hand-added student, so a number is never given twice.
       const now = readStudents_(true), all = now.students.concat(now.gone); // a withdrawn student keeps his number and his name
-      const no = studentFormClash_(f, now, all, ''); if (no) return no;
+      const no = studentFormClash_(f, now, all, '') || busFull_(now, 'go', f.bus, f.cls, '') || (now.cols.back !== -1 && busFull_(now, 'back', f.back || f.bus, f.cls, '')); if (no) return no;
       const taken = {}; let n = 0;
       all.concat(extra).forEach(function(s) { taken[s.id.toUpperCase()] = s; if (s.tid) taken[String(s.tid).toUpperCase()] = s; const m = /^X(\d+)$/i.exec(s.id); if (m) n = Math.max(n, Number(m[1])); });
       if (own && taken[own]) return { success: false, code: 'DUPLICATE_ID', error: 'رقم الطالب مستخدم لطالب آخر (رقم ' + taken[own].id + ')' };
@@ -228,6 +228,7 @@ function handleStudentAdd_(data) {
       }
       afterRosterChange_();
       writeAudit_(user.Username, 'STUDENT_ADDED', id, 'bus=' + f.bus);
+      if (now.cols.status !== -1) syncReg_([id], f);
       return { success: true, id: id, name: f.name };
     } finally {
       unlock_(lock);
@@ -259,12 +260,14 @@ function handleStudentEdit_(data) {
       Object.keys(KEEP_IF_EMPTY_).forEach(function(k) { if (f[k]) ch[k] = f[k]; });
       if (!Object.keys(ch).length) return { success: true, repeated: true, id: id, name: s.name };
       if ((ch.bus !== undefined || ch.back !== undefined || ch.cls !== undefined) && scanStates_().states[id]) return { success: false, code: 'ARRIVED', error: 'سُجّل صعوده أو وصوله، فلا يتغير الباص أو الصف من هنا. الباص يغيّره الأدمن من شاشة «نقل باص / انسحاب»' };
+      if (ch.bus !== undefined || ch.back !== undefined || ch.cls !== undefined) { const full = busFull_(r, 'go', f.bus, f.cls, id) || (r.cols.back !== -1 && busFull_(r, 'back', f.back || f.bus, f.cls, id)); if (full) return full; }
       const sh = studentsTab_();
       // the row is checked again right before writing: somebody may have sorted the sheet meanwhile
       if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب سجل الطلاب. حاول مرة أخرى' };
       writeBusRow_(sh, s._row, r.cols, ch);
       afterRosterChange_();
       writeAudit_(user.Username, 'STUDENT_EDITED', id, Object.keys(ch).join(',')); // which fields, never their content
+      syncReg_([id], f);
       return { success: true, id: id, name: f.name };
     } finally { unlock_(lock); }
   });

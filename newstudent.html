@@ -109,7 +109,7 @@ function valueFor(k, v) {
 }
 // The registration tab has 40 columns in another order than the Bus tab. A row copied without its titles is compared with BOTH, at every
 // starting column, by what the values look like (a phone, a size, a date...), and the best match is used. No clear match = nothing is filled.
-const REG = ['الرقم', 'اسم الطالب', 'المخيم', 'الصف', 'لون الفريق', 'اسم الفريق', 'رقم المنطقة (Zone)', 'رقم الباص', 'رقم التدريس', 'الرقم المدني', 'تاريخ الميلاد', 'المدرسة', 'نوع المدرسة', 'هاتف الطالب', 'إيميل الطالب', 'ولي الأمر', 'القرابة', 'هاتف ولي الأمر', 'إيميل ولي الأمر', 'هاتف ولي أمر ثاني', 'إيميل ولي أمر ثاني', 'عنده حساسية؟', 'نوع الحساسية', 'حالات إضافية', 'ملاحظة ولي الأمر (الحساسية)', 'فصيلة الدم', 'المقاس', 'الوزن', 'الطول', 'الحافلة', 'المهارات', 'كرة القدم', 'الطائرة', 'اللياقة', 'ثقافة عامة', 'ثقافة دينية', 'منطقة السكن', 'تاريخ التسجيل', 'حالة الدفع', 'أول ظهور في النظام'];
+const REG = ['الرقم', 'اسم الطالب', 'المخيم', 'الصف', 'لون الفريق', 'اسم الفريق', 'رقم المنطقة (Zone)', 'رقم الباص', 'رقم التدريس', 'الرقم المدني', 'تاريخ الميلاد', 'المدرسة', 'نوع المدرسة', 'هاتف الطالب', 'إيميل الطالب', 'ولي الأمر', 'القرابة', 'هاتف ولي الأمر', 'إيميل ولي الأمر', 'هاتف ولي أمر ثاني', 'إيميل ولي أمر ثاني', 'عنده حساسية؟', 'نوع الحساسية', 'حالات إضافية', 'ملاحظة ولي الأمر (الحساسية)', 'فصيلة الدم', 'المقاس', 'الوزن', 'الطول', 'الحافلة', 'المهارات', 'كرة القدم', 'الطائرة', 'اللياقة', 'ثقافة عامة', 'ثقافة دينية', 'منطقة السكن', 'تاريخ التسجيل', 'حالة الدفع', 'أول ظهور في النظام', 'باص الرجوع', 'الحالة'];
 const LOOK = h => { const k = keyOf(h), n = norm(h); if (k && ['medical', 'foodAllergy', 'note', 'trip'].indexOf(k) === -1) return v => valueFor(k, v) !== null; if (/ايميل|email/.test(n)) return v => /@/.test(v); if (/^هاتف/.test(n)) return v => valueFor('contact', v) !== null;
   if (n === 'الرقم المدني') return v => /^\d{5,12}$/.test(latin(v)); if (/^عنده حساسيه|^الحافله$/.test(n)) return v => /^(نعم|لا)$/.test(v); if (n === 'فصيله الدم') return v => /^(a|b|ab|o)\s*[+-]?/i.test(v); if (n === 'الوزن' || n === 'الطول') return v => /^[\d.]+/.test(latin(v));
   return v => (/@|^\+?\d{8,}$/.test(latin(v)) ? false : null); }; // free text: only a phone or an e-mail there is wrong
@@ -212,8 +212,8 @@ function readPasted(text) {
   const at = rows.slice(0, 5).findIndex(titled), col0 = rows.map(r => r[0]);
   if (rows.length >= 3 && rows.every(r => r.filter(Boolean).length <= 2) && titled(col0)) return good([(isReg(col0) ? byLayout : byTitles)(col0, rows.map(r => r.slice(1).find(Boolean) || ''))]); // title | value, one under the other
   if (at !== -1) { const t = rows[at]; return good(rows.slice(at + 1).map(r => (isReg(t) ? byLayout(t, r) : byTitles(t, r)))); }
-  // the whole row of our own sheet, whatever is empty in it: 40 columns = the registration tab, 18 = the Bus tab
-  const full = (n, ti) => rows.every(r => r.length === n && nameLike(r[1])) && ti; const t = full(40, REG) || full(18, BUS) || titlesFor(rows); if (t) return good(rows.map(r => byLayout(t, r)));
+  // the whole row of our own sheet, whatever is empty in it: 40 columns (42 with the return bus and the status) = the registration tab, 18 = the Bus tab
+  const full = (n, ti) => rows.every(r => r.length === n && nameLike(r[1])) && ti; const t = full(40, REG) || full(42, REG) || full(18, BUS) || titlesFor(rows); if (t) return good(rows.map(r => byLayout(t, r)));
   return good(rows.map(r => { const g = guess(r); return r.map((v, i) => ({ t: '', v: v, k: g[i] })).filter(x => x.v); }));
 }
 const valOf = k => { const x = (st.items || []).find(y => y.k === k); return x ? x.v : ''; };

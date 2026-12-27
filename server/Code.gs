@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-28.5';
+const BUILD = '2026-12-28.6';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -1758,6 +1758,46 @@ function handleHistory_(data) {
   });
 }
 
+// ---------------- The registration tab follows the Bus tab ----------------
+// The Bus tab stays the only source the platform reads. After every change made from the platform (team, bus, return bus, withdrawal, a new student)
+// the row of that student in the registration tab is corrected too, so nobody reads an old team or bus there. Two columns are added at its end once.
+const REG_TAB_ = 'students-2026-12-25', REG_BACK_ = 'باص الرجوع', REG_STATUS_ = 'الحالة';
+function syncReg_(ids, f) {
+  try {
+    const sh = SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(REG_TAB_); if (!sh) return true;
+    const v = sh.getDataRange().getValues(), h = v[0].map(function(x) { return String(x).trim(); }), at = function(n) { return h.indexOf(n); };
+    const cId = at('الرقم'), cName = at('اسم الطالب'), cTeam = at('اسم الفريق'); if (cId === -1 || cName === -1 || cTeam === -1) return true;
+    const r = readStudents_(true), all = r.students.concat(r.gone).filter(function(s) { return !s.manual; }), by = {}; all.forEach(function(s) { by[s.id] = s; });
+    const bus = function(b) { return b === GUARDIAN_CELL_ ? 'ولي الأمر' : String(b || ''); }, put = function(row, col, val) { const c = sh.getRange(row, col + 1); if (c.setNumberFormat) c.setNumberFormat('@'); c.setValue(cellSafe_(String(val))); };
+    [[REG_BACK_, function(s) { return bus(s.busBack); }], [REG_STATUS_, function(s) { return s.withdrew ? WITHDREW_ : ''; }]].forEach(function(x) {
+      if (at(x[0]) !== -1) return;
+      if (sh.getMaxColumns && h.length + 1 > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), 1);
+      const g = sh.getRange(1, h.length + 1, v.length, 1); if (g.setNumberFormat) g.setNumberFormat('@');
+      g.setValues(v.map(function(row, i) { const s = by[String(row[cId]).trim()]; return [i ? (s ? x[1](s) : '') : x[0]]; })); h.push(x[0]);
+    });
+    const next = { n: v.length + 1 };
+    ids.forEach(function(id) {
+      const s = by[id]; if (!s) return;
+      let i = -1; for (let k = 1; k < v.length && i === -1; k++) if (String(v[k][cId]).trim() === id) i = k;
+      if (i === -1) for (let k = 1; k < v.length && i === -1; k++) if (!by[String(v[k][cId]).trim()] && normNameKey_(v[k][cName]) === normNameKey_(s.name)) i = k; // registered there, but without his number
+      const isNew = i === -1, row = isNew ? next.n++ : i + 1; if (isNew && row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 20);
+      const mate = v.filter(function(x, k) { return k && k !== i && String(x[cTeam]).trim() === s.team; })[0], w = {};
+      w['اسم الفريق'] = s.team; w['رقم الباص'] = bus(s.busGo); w[REG_BACK_] = bus(s.busBack); w[REG_STATUS_] = s.withdrew ? WITHDREW_ : '';
+      if (mate) ['لون الفريق', 'رقم المنطقة (Zone)'].concat(isNew ? ['المخيم'] : []).forEach(function(n) { if (at(n) !== -1) w[n] = mate[at(n)]; });
+      if (isNew || f) { w['الرقم'] = s.id; w['اسم الطالب'] = s.name; w['الصف'] = s.cls; }
+      if (f) { const note = [f.foodAllergy, f.medical].filter(Boolean).join(' · '); [['رقم التدريس', f.tid], ['تاريخ الميلاد', f.dob], ['هاتف ولي الأمر', f.contact], ['المقاس', f.shirt], ['ملاحظة ولي الأمر (الحساسية)', isNew ? note : '']].forEach(function(x) { if (x[1]) w[x[0]] = x[1]; }); }
+      Object.keys(w).forEach(function(n) { const col = at(n); if (col !== -1 && (isNew ? w[n] !== '' : String(v[i][col] === undefined ? '' : v[i][col]).trim() !== String(w[n]) || col >= v[0].length)) put(row, col, w[n]); });
+    });
+    return true;
+  } catch (e) { try { writeAudit_('system', 'REG_SYNC_FAILED', ids.join(','), String(e.message || e).slice(0, 120)); } catch (x) { /* the change itself is saved */ } return false; }
+}
+// No bus takes more than its seats. Grades 4-6 and 7-11 travel apart with the same bus numbers, so each is counted alone.
+function busFull_(r, leg, to, cls, self) {
+  if (!to || to === GUARDIAN_CELL_) return null; const young = function(x) { return moveBand_({ cls: x }) === '4-6'; };
+  const n = r.students.filter(function(s) { return s.id !== self && (leg === 'back' ? s.busBack : s.busGo) === to && young(s.cls) === young(cls); }).length;
+  return n + 1 > BUS_SEATS_ ? { success: false, code: 'BUS_FULL', error: 'باص ' + to + ' ممتلئ في ' + (leg === 'back' ? 'الرجوع' : 'الذهاب') + ' (' + BUS_SEATS_ + ' طالبًا). اختر باصًا آخر' } : null;
+}
+
 // ---------------- Change a student's bus, or mark «with his guardian», for the arrival or the return (administrator only) ----------------
 // Written straight into the student sheet (it stays the only source); the Scans log keeps «from … to …», who, when and why.
 function handleBusMoveFind_(data) {
@@ -1787,6 +1827,7 @@ function handleBusMove_(data) {
       const say = function(b) { return b === GUARDIAN_CELL_ ? 'مع ولي الأمر' : b ? 'باص ' + b : 'بلا باص'; };
       const change = legs.filter(function(k) { return (k === 'go' ? s.busGo : s.busBack) !== to; });
       if (!change.length) return { success: false, code: 'SAME', error: 'هو أصلًا ' + say(to) };
+      const full = change.map(function(k) { return busFull_(r, k, to, s.cls, s.id); }).filter(Boolean)[0]; if (full) return full;
       if (s.manual) {
         const sh = extraSheet_(), v = sh.getDataRange().getValues(), h = v[0];
         for (let i = 1; i < v.length; i++) if (String(v[i][h.indexOf('Id')]).trim() === s.id) sh.getRange(i + 1, h.indexOf('Bus') + 1).setValue(cellSafe_(to));
@@ -1800,6 +1841,7 @@ function handleBusMove_(data) {
       const note = change.map(function(k) { return (k === 'go' ? 'الذهاب' : 'الرجوع') + ': نُقل من ' + say(k === 'go' ? s.busGo : s.busBack) + ' إلى ' + say(to); }).join(' · ') + (why ? ' (' + why + ')' : '');
       appendSafe_(scansSheet_(), [new Date(), s.id, 'busmove', to === GUARDIAN_CELL_ ? '' : to, user.Username, 'admin', clientId, note]);
       writeAudit_(user.Username, 'BUS_MOVE', s.id, note);
+      if (!s.manual) syncReg_([s.id]);
       return { success: true, note: note };
     } finally { unlock_(lock); }
   });
@@ -1865,6 +1907,7 @@ function handleMoveStudents_(data) {
       const note = (kind === 'team' ? 'الفريق: نُقل من ' + from + ' إلى ' + to : (leg === 'back' ? 'الرجوع' : 'الذهاب') + ': نُقل من ' + moveSay_(from) + ' إلى ' + moveSay_(to)) + (why ? ' (' + why + ')' : '');
       appendRows_(scansSheet_(), list.map(function(s, i) { return [new Date(), s.id, kind === 'team' ? 'teammove' : 'busmove', kind === 'bus' ? to : '', user.Username, 'admin', clientId ? clientId + '#' + i : '', note]; }));
       list.forEach(function(s) { writeAudit_(user.Username, kind === 'team' ? 'TEAM_MOVE' : 'BUS_MOVE', s.id, note); });
+      syncReg_(ids);
       return { success: true, moved: list.length, note: note };
     } finally { unlock_(lock); }
   });
@@ -1896,6 +1939,7 @@ function handleStudentStatus_(data) {
       clearStudentsCache_();
       clearLeader_();
       writeAudit_(user.Username, out ? 'STUDENT_WITHDREW' : 'STUDENT_BACK', s.id, why);
+      if (!s.manual) syncReg_([s.id]);
       return { success: true };
     } finally { unlock_(lock); }
   });
