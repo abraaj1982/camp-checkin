@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
 <style>
+[hidden]{display:none!important}
 .flts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .ms summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 8px;font-weight:700;text-align:center;font-size:14px}
 .ms summary::-webkit-details-marker{display:none}.ms[open] summary,.ms summary.on{background:#372A25;color:#FBF3D7}
@@ -32,7 +33,7 @@
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
     <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
-  <section class="hero compact"><div class="ic" aria-hidden="true">🔎</div><div><h1>الإدارة الرئيسية</h1><p>ابحث بالاسم أو الرقم، أو اختر الفريق والباص والصف. للعرض فقط</p></div></section>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🔎</div><div><h1>الإدارة الرئيسية</h1><p>ابحث بالاسم أو الرقم، أو اختر الفريق والباص والصف.</p></div></section>
   <nav class="mtabs" id="tabs" hidden><a class="on" href="directory.html">🔎 بحث</a><a href="move.html">⇄ نقل</a></nav>
   <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
 </div>
