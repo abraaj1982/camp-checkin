@@ -1788,4 +1788,10 @@ assert(M({from:to,to:a.go}).success,'move: back again');
 m=L();const other=m.students.find(s=>s.band===a.band&&s.team&&s.team!==a.team);
 if(other){const T=(o)=>post(Object.assign({action:'moveStudents',token:A,kind:'team',from:a.team,to:other.team,ids:[a.id]},o));assert(T({}).success&&L().students.find(s=>s.id===a.id).team===other.team&&/الفريق/.test(L().log[0].note),'move: team changed and logged');assert(T({from:other.team,to:a.team}).success,'move: team back');}else assert(false,'move: no second team in the test data');
 const far=m.students.find(s=>s.band&&s.band!==a.band&&s.team);if(far)assert(M({kind:'team',from:a.team,to:far.team}).code==='WRONG_BAND','move: not into a team of other grades');else assert(false,'move: no other grades in the test data');}
+{ const A=post({action:'login',username:'Admin',password:'pw-12345'}).token, BH=book.Bus.rows[0], row=book.Bus.rows[2], k=BH.indexOf('Bus number'), was=row[k], id=String(row[BH.indexOf('Student ID')]);
+  const fresh=()=>post({action:'leaderAll',token:A}).extra.guardians;
+  row[k]='ولي الأمر'; for (const key in cache) delete cache[key];
+  const g=fresh().find(x=>x.id===id); assert(g && g.name && !('phone' in g) && typeof g.young==='boolean' && 'at' in g,'leader: a guardian student is listed by name, without a phone');
+  row[k]=was; for (const key in cache) delete cache[key];
+  assert(!fresh().some(x=>x.id===id && !x.at),'leader: a bus student is not listed as expected with a guardian'); }
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');

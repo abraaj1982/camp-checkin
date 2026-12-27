@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-28.4';
+const BUILD = '2026-12-28.5';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -1137,7 +1137,18 @@ function leaderExtra_() {
     feed.push({ time: t instanceof Date ? t.toISOString() : String(t), action: String(sv[r][sh.indexOf('Action')]), bus: String(sv[r][sh.indexOf('Bus')]), name: byId[id] ? byId[id].name : id, by: String(sv[r][sh.indexOf('Supervisor')]), via: sh.indexOf('Method') !== -1 && String(sv[r][sh.indexOf('Method')]) === 'guardian' ? 'guardian' : '' });
   }
   let rounds = {}; try { rounds = latestRounds_(); } catch (e) { /* tab missing */ }
-  return { rounds: rounds, medByDay: medByDay, stageBars: stageBars, missingByBus: missingByBus, supervisors: supervisors, byTeam: Object.keys(byTeam).sort().map(function(k) { return byTeam[k]; }), committees: committees, nextEvent: nextEvent, feed: feed, present: present, withdrawals: withdrawals, gone: goneList, added: addedList, registered: students.length + goneList.length - addedList.length, coming: students.length, noId: all.noId || 0 };
+  // «مع ولي الأمر»: who is expected to come with his guardian (or did), and whether he has arrived. Names only, never phones.
+  const inStages = (readStages_() || []).filter(function(x) { return x.dir === 'in' && !x.tripOnly; }), guardians = [];
+  students.forEach(function(s) {
+    const own = s.busGo === GUARDIAN_CELL_, cur = sc.states[s.id];
+    let rec = null;
+    inStages.forEach(function(x) { if (!rec && stageIncludes_(x, s)) rec = stageRec_(sc, s.id, x); });
+    if (!inStages.length && cur && cur.state === 'boarded') rec = cur;
+    if (!own && !(rec && rec.via === 'guardian')) return;
+    const n = gradeOf_(s.cls);
+    guardians.push({ id: s.id, name: s.name, cls: s.cls, team: s.team, young: n !== null && n <= 6, at: rec && rec.at ? rec.at.toISOString() : '' });
+  });
+  return { guardians: guardians, rounds: rounds, medByDay: medByDay, stageBars: stageBars, missingByBus: missingByBus, supervisors: supervisors, byTeam: Object.keys(byTeam).sort().map(function(k) { return byTeam[k]; }), committees: committees, nextEvent: nextEvent, feed: feed, present: present, withdrawals: withdrawals, gone: goneList, added: addedList, registered: students.length + goneList.length - addedList.length, coming: students.length, noId: all.noId || 0 };
 }
 
 // ---------------- Weather (the leader's card) ----------------
