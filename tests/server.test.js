@@ -1545,6 +1545,7 @@ assert(post({action:'busMove',token:TA,studentId:'9701',leg:'go',to:'1',clientId
 assert(post({action:'busMove',token:TA,studentId:'9701',leg:'go',to:'2'}).code==='SAME','the same bus is refused');assert(!post({action:'busMove',token:TA,studentId:'9701',leg:'go',to:'77'}).success,'an unknown bus is refused');
 m=post({action:'busMove',token:TA,studentId:'9703',leg:'back',to:'guardian'});assert(m.success&&R('9703')[n0]==='ولي الأمر'&&String(R('9703')[cBus])==='1','only the return is changed to «with his guardian»');
 const f=post({action:'busMoveFind',token:TA,q:''});assert(f.hasBack&&f.withGuardian.some(s=>s.id==='9703')&&f.withGuardian.some(s=>s.id==='9702')&&!JSON.stringify(f).includes('9999'),'the list of those with a guardian, without phones');
+assert(f.movedList.length===2&&f.movedList.every(s=>s.moved)&&f.movedList.some(s=>s.id==='9701')&&!JSON.stringify(f.movedList).includes('9999'),'the list of moved students, without phones');
 assert(post({action:'checkStudentSheet',token:TA}).report.notes.some(n=>n.includes('باص الرجوع')),'the sheet check reports the return buses');
 for(const x of ['receptionFind','custodyFind','medFind','shirtFind','gateCheck'])assert((post({action:x,token:TA,q:'S1234'}).results||[]).some(s=>s.id==='9701'),x+': found by the teaching number of the passport');
 const pl=post({action:'printList',token:TA}).students.find(s=>s.id==='9701');assert(pl.busGo==='2'&&pl.busBack==='2'&&pl.tid==='s1234','the print list carries both buses');

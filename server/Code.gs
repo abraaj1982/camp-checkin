@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-27.2';
+const BUILD = '2026-12-27.3';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -1717,7 +1717,7 @@ function handleBusMoveFind_(data) {
     r.students.forEach(function(s) { [s.busGo, s.busBack].forEach(function(b) { if (b && b !== GUARDIAN_CELL_) t[b] = 1; }); });
     const sc = scanStates_(), moved = sc.moved, view = function(s) { return { withdrew: s.withdrew || '', state: sc.states[s.id] ? sc.states[s.id].state : '', counter: sc.counter[s.id] ? fmtTime_(sc.counter[s.id].at) : '', id: s.id, name: s.name, cls: s.cls, team: s.team, tid: s.tid || '', go: s.busGo, back: s.busBack, manual: !!s.manual, moved: moved[s.id] || '' }; };
     const count = {}; r.students.forEach(function(s) { const g = gradeOf_(s.cls), k = g !== null && g <= 6 ? '4-6' : '7-11'; [['go', s.busGo], ['back', s.busBack]].forEach(function(x) { const key = x[0] + '|' + k + '|' + x[1]; count[key] = (count[key] || 0) + 1; }); });
-    return { success: true, gone: r.gone.map(view), total: r.students.length, leg: r.leg, hasBack: r.cols.back !== -1, buses: Object.keys(t).sort(function(a, b) { return Number(a) - Number(b); }), count: count,
+    return { success: true, gone: r.gone.map(view), movedList: r.students.filter(function(s) { return moved[s.id]; }).map(view), total: r.students.length, leg: r.leg, hasBack: r.cols.back !== -1, buses: Object.keys(t).sort(function(a, b) { return Number(a) - Number(b); }), count: count,
       withGuardian: r.students.filter(function(s) { return s.busGo === GUARDIAN_CELL_ || s.busBack === GUARDIAN_CELL_; }).map(view),
       results: q ? r.students.filter(function(s) { return s.id.toLowerCase().indexOf(q) === 0 || String(s.tid || '').toLowerCase() === q || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); }).slice(0, 12).map(view) : [] };
   });
