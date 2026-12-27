@@ -14,6 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <script src="calls.js" defer></script>
 <style>
@@ -444,7 +445,7 @@ setInterval(() => { if (!document.hidden && navigator.onLine) poll(); }, POLL_MS
 setInterval(() => { if (!document.hidden && navigator.onLine) loadWeather(); }, 1800000);
 setInterval(() => { if (!document.hidden && navigator.onLine) loadProgram(); }, 600000); // the card follows the clock; the programme itself rarely changes // the weather changes slowly: every 30 minutes
 setInterval(() => { const e = $('cd'); if (e && st.extra && st.extra.nextEvent) e.textContent = countdown(st.extra.nextEvent.startsAt); }, 30000);
-render(); poll(); loadWeather(); loadProgram();
+render(); poll(); mkFast(loadWeather, ['weather']); mkFast(loadProgram, ['dayProgram']);
 </script>
 <div id="printArea"></div>
 </body></html>

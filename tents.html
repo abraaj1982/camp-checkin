@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <script src="outbox.js"></script>
 <script src="calls.js" defer></script>
@@ -103,7 +104,7 @@ $('app').addEventListener('click', e => {
 });
 $('app').addEventListener('input', e => { if (e.target.id === 'note') note = e.target.value; });
 MKOutbox.init({ name: 'tents', api: api, onDone: x => { const b = x.body; if (S) S.done[[b.activity, b.cat, b.grp, b.team].join('|')] = { scores: b.scores, total: b.scores.reduce((a, n) => a + n, 0), note: b.note }; if (!team) render(); }, onChange: () => { if (S && !team) render(); } });
-load();
+mkFast(load, ['tentState']);
 setInterval(() => { if (!document.hidden && !team) load(); }, 45000);
 </script>
 </body></html>

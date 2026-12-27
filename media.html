@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <style>
 /* Media committee: pick the day, check its program, then four big actions. Nothing reaches the screen before «نشر». */
@@ -476,6 +477,6 @@ document.addEventListener('click', async e => {
 });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
-render(); load();
+render(); mkFast(load, can('announce') ? ['mediaList', 'programList', 'prayerList'] : ['mediaList']);
 </script>
 </body></html>

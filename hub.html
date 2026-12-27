@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <script src="calls.js" defer></script>
 <script src="lib/qrcode.js" defer></script>
@@ -829,6 +830,12 @@ async function printCards() {
 document.getElementById('printCardsBtn').addEventListener('click', printCards);
 
 // ---- Staff activity (permission «activity»): who is online, what they did last, how many operations today. No student data.
+// The connection failed: what is already shown stays, with a clear note above it (the next good answer removes it).
+function notRefreshed(b) {
+  if (!b.children.length) { b.textContent = 'تعذّر الاتصال'; return; }
+  if (b.querySelector('.oldNote')) return;
+  const n = document.createElement('div'); n.className = 'oldNote'; n.style.cssText = 'color:var(--bad);font-weight:700;padding:6px 0'; n.textContent = 'تعذّر الاتصال: البيانات أدناه من آخر تحديث'; b.prepend(n);
+}
 async function loadActivity() {
   const b = document.getElementById('actBody'), btn = document.getElementById('actBtn');
   const esc = v => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -849,7 +856,7 @@ async function loadActivity() {
     });
     b.innerHTML = h;
     document.getElementById('actSearch').hidden = false;
-  } catch (e) { b.textContent = 'تعذّر الاتصال'; }
+  } catch (e) { notRefreshed(b); }
   finally { btn.disabled = false; btn.textContent = 'إخفاء'; }
 }
 document.getElementById('actSearch').addEventListener('input', () => { clearTimeout(actSearchT); actSearchT = setTimeout(loadActivity, 200); });
@@ -857,11 +864,12 @@ let actSearchT = null;
 document.getElementById('actBtn').addEventListener('click', () => {
   const b = document.getElementById('actBody'), btn = document.getElementById('actBtn');
   if (actTimer) { clearInterval(actTimer); actTimer = null; b.innerHTML = ''; document.getElementById('actSearch').hidden = true; btn.textContent = 'عرض'; return; }
-  btn.disabled = true; btn.textContent = 'جارٍ التحميل...'; b.textContent = 'جارٍ التحميل…'; loadActivity(); actTimer = setInterval(() => { if (!document.hidden) loadActivity(); }, 30000); // refreshes by itself while open
+  btn.disabled = true; btn.textContent = 'جارٍ التحميل...'; b.textContent = 'جارٍ التحميل…'; mkFast(loadActivity, ['staffActivity']); actTimer = setInterval(() => { if (!document.hidden) loadActivity(); }, 30000); // refreshes by itself while open
 });
 
 // ---- Camp readiness (permission «readiness»): what is still missing before the day, at one glance.
-document.getElementById('readyBtn').addEventListener('click', async () => {
+document.getElementById('readyBtn').addEventListener('click', () => mkFast(loadReady, ['readiness']));
+async function loadReady() {
   const b = document.getElementById('readyBody'), btn = document.getElementById('readyBtn');
   const esc = v => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   btn.disabled = true; btn.textContent = 'جارٍ الفحص...';
@@ -882,9 +890,9 @@ document.getElementById('readyBtn').addEventListener('click', async () => {
       + okc(d.backup.on, 'النسخة الاحتياطية الليلية: ' + (d.backup.on ? 'مفعّلة' + (d.backup.last && d.backup.last.at ? ' · آخر نسخة ' + new Date(d.backup.last.at).toLocaleString('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) : '') : '<b>غير مفعّلة</b>: شغّل SETUP_nightlyBackup من محرر السكربت مرة واحدة'))
       + okc(d.resetPin, 'رقم PIN لإعادة الضبط: ' + (d.resetPin ? 'مضبوط' : '<b>غير مضبوط</b> (من إدارة المستخدمين ← إعادة الضبط)'))
       + okc(d.close.auto, 'إغلاق المخيم تلقائيًا: ' + (d.close.done ? 'تمّ' : close.toLocaleDateString('ar-u-nu-latn', { timeZone: 'Asia/Muscat', dateStyle: 'long' }) + ' (تُعطَّل حسابات الكوادر وتُحذف صور الطلاب، ويبقى الأدمن)') + (d.close.auto ? '' : ' · <b>يحتاج تفعيل النسخة الليلية</b>'));
-  } catch (e) { b.textContent = 'تعذّر الاتصال'; }
+  } catch (e) { notRefreshed(b); }
   finally { btn.disabled = false; btn.textContent = 'تحديث'; }
-});
+}
 
 function cell(text) { const td = document.createElement('td'); td.textContent = text; return td; }
 
@@ -1249,9 +1257,9 @@ async function loadDocBadge() {
 }
 renderHeader();
 renderTiles();
-window.__hubReady = true; paintLang();
-loadBulletin();
-loadDocBadge(); setInterval(() => { if (!document.hidden) loadDocBadge(); }, 30000);
+window.__hubReady = true; paintLang(); // it also asks for the exit-request badge (it used to be asked for twice)
+mkFast(loadBulletin, ['bulletin']);
+setInterval(() => { if (!document.hidden) loadDocBadge(); }, 30000);
 
 // The server is the source of truth: refresh permissions once, then draw the admin parts if allowed.
 (async function init() {

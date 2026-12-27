@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <style>
 .stu2{display:flex;gap:12px;align-items:center}.stu2 .av{width:54px;height:54px;border-radius:16px;background:var(--soft);display:grid;place-items:center;font-size:26px;flex:none}
@@ -123,6 +124,6 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
   if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.ask) { st.ask = b.dataset.ask; render(); } else if (b.dataset.out) setStatus(st.cur, 'out'); else if (b.dataset.back) setStatus(st.d.gone.find(x => x.id === b.dataset.back), 'back'); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
-render(); load();
+render(); mkFast(load, ['busMoveFind']);
 </script>
 </body></html>

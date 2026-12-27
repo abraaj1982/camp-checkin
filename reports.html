@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <style>
 :root{--g-att:#372A25;--g-exit:#B3261E;--g-shirt:#2F6FB0;--g-res:#B7791F;--g-sum:#6B46C1}
@@ -328,6 +329,6 @@ document.addEventListener('click', e => {
 });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
-render(); init();
+render(); mkFast(init, ['reportOptions']);
 </script>
 </body></html>

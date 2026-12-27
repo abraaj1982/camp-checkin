@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-27.3';
+const BUILD = '2026-12-27.4';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -169,6 +169,7 @@ const ACTIONS_ = {
 
 function doPost(e) {
   const startedMs_ = Date.now();
+  REQ_ = {};
   try {
     if (!e || !e.postData || !e.postData.contents || e.postData.contents.length > 200000) {
       return json_({ success: false, error: 'Bad request' });
@@ -189,7 +190,7 @@ function doPost(e) {
     Logger.log('doPost error: ' + error + '\n' + (error && error.stack));
     noteServerError_(); // counted for the leader screen («server health»)
     return json_({ success: false, error: 'Server error' }); // never leak internals
-  }
+  } finally { REQ_ = null; }
 }
 
 // Unique record id: time + random suffix (two records created in the same millisecond never collide).
@@ -305,7 +306,7 @@ function busCell_(v) { const t = String(v === undefined || v === null ? '' : v).
 // The sheet as it is (cached): bus / busBack hold a number, «ولي الأمر» or ''.
 function readStudentRows_(fresh) {
   const cache = CacheService.getScriptCache();
-  if (!fresh) { const hit = cache.get('students_v2'); if (hit) { try { return JSON.parse(hit); } catch (e) { /* fall through */ } } }
+  if (!fresh) { const hit = (REQ_ && REQ_.students) || cache.get('students_v2'); if (hit) { try { const got = JSON.parse(hit); if (REQ_) REQ_.students = hit; return got; } catch (e) { /* fall through */ } } }
   const startedAt = Date.now();
   const sheet = SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(SHEET_NAME);
   if (!sheet) throw new Error('تبويب Bus غير موجود في كشف الطلاب');
@@ -342,12 +343,14 @@ function readStudentRows_(fresh) {
   try {
     // A student added while we were reading must not be hidden by our older copy (see clearStudentsCache_):
     // cache it, THEN check, so whichever order the two run in, a stale copy is always removed.
-    cache.put('students_v2', JSON.stringify(result), 180); // the student list rarely changes; every app-made change clears it (see clearStudentsCache_), a manual edit in the sheet shows within 3 minutes
+    const text = JSON.stringify(result); if (REQ_) REQ_.students = text;
+    cache.put('students_v2', text, 180); // the student list rarely changes; every app-made change clears it (see clearStudentsCache_), a manual edit in the sheet shows within 3 minutes
     if ((Number(cache.get('students_cleared_at')) || 0) >= startedAt) cache.remove('students_v2');
   } catch (e) { /* too large: skip cache */ }
   return result;
 }
 function clearStudentsCache_() {
+  if (REQ_) REQ_.students = null;
   try { const cache = CacheService.getScriptCache(); cache.put('students_cleared_at', String(Date.now()), 600); cache.remove('students_v2'); } catch (e) { /* ignore */ }
 }
 
@@ -752,7 +755,7 @@ function stagesSheetOrNull_() { try { return getSheetByName_('Stages'); } catch 
 // whether a stage is "now" is always computed from the clock, never cached.
 function readStages_() {
   const cache = CacheService.getScriptCache();
-  try { const hit = cache.get('stages_v2'); if (hit) { const o = JSON.parse(hit); return o.list || null; } } catch (e) { /* fall through */ }
+  try { const hit = (REQ_ && REQ_.stages) || cache.get('stages_v2'); if (hit) { const o = JSON.parse(hit); if (REQ_) REQ_.stages = hit; return o.list || null; } } catch (e) { /* fall through */ }
   const sh = stagesSheetOrNull_();
   let list = null;
   if (sh) {
@@ -778,7 +781,7 @@ function readStages_() {
   try { cache.put('stages_v2', JSON.stringify({ list: list }), 60); } catch (e) { /* ignore */ }
   return list;
 }
-function clearStagesCache_() { try { CacheService.getScriptCache().remove('stages_v2'); } catch (e) { /* ignore */ } }
+function clearStagesCache_() { if (REQ_) REQ_.stages = null; try { CacheService.getScriptCache().remove('stages_v2'); } catch (e) { /* ignore */ } }
 function stageStatusAt_(x, ms) { return !x.startMs ? 'none' : ms < x.startMs ? 'next' : ms <= x.endMs ? 'live' : 'done'; }
 // Stages open for scanning at that moment (the window plus the 15-minute grace for scans made offline).
 function openStages_(stages, ms) { return (stages || []).filter(function(x) { return x.startMs && ms >= x.startMs && ms <= x.endMs + STAGE_GRACE_MS_; }); }
@@ -946,7 +949,10 @@ function handleBusStatus_(data) {
     }
     let trip = null;
     const lock = LockService.getScriptLock();
-    lock.waitLock(10000);
+    // The automatic check (no button pressed) gives way when others are saving: the phone sends the next one by itself.
+    // It used to queue with the boarding records, slow them down and fail after 10 s.
+    if (status) lock.waitLock(10000);
+    else if (!lock.tryLock(1500)) return { success: true, busy: true, boarded: c.boarded, total: c.total, missing: c.missing.length };
     try {
       const sheet = busLiveSheet_();
       const vals = sheet.getDataRange().getValues();
@@ -1152,6 +1158,7 @@ function ADMIN_testWeather() { const w = fetchWeather_(); Logger.log('الطقس
 // ONE round trip for the whole leader screen (summary + buses + cases): authorises once instead of three times.
 function handleLeaderAll_(data) {
   return withAuth_(data, requireAnyPerm_(['dashboard', 'stats', 'livemap']), function(user) {
+    return readOnce_(function() {
     const out = { success: true };
     if (hasPerm_(user, 'dashboard') || hasPerm_(user, 'stats')) out.summary = leaderSummaryCached_();
     if (hasPerm_(user, 'dashboard') || hasPerm_(user, 'livemap')) out.buses = liveBuses_();
@@ -1167,6 +1174,7 @@ function handleLeaderAll_(data) {
     out.canMarkArrived = user.Role === 'admin';
     if (hasPerm_(user, 'dashboard')) out.health = serverHealth_();
     return out;
+    });
   });
 }
 
@@ -2129,17 +2137,17 @@ function autoCloseCamp_(force) {
 // One look for whoever has «readiness»: buses without a supervisor, who never signed in, who has notifications / face
 // sign-in on, the students' sheet check, the nightly backup, the reset PIN and the closing date.
 function handleReadiness_(data) {
-  return withAuth_(data, requirePerm_('readiness'), function() {
+  return withAuth_(data, requirePerm_('readiness'), function() { return readOnce_(function() {
     const users = readUsersCached_().filter(function(u) { return u.Active === true && u.Role !== 'admin'; });
     const isSup = function(u) { return hasPerm_(u, 'checkin') || hasPerm_(u, 'counter'); };
     const activeSet = function(tab, col) { const set = {}; try { readSheetAsObjects_(tab).rows.forEach(function(r) { if (r.Active === true) set[String(r[col])] = true; }); } catch (e) { /* tab missing */ } return set; };
     const push = activeSet('PushSubs', 'Username'), pk = activeSet(PASSKEY_SHEET, 'Username');
+    let sheet = null; try { sheet = checkStudentSheet_(); } catch (e) { sheet = { ok: false, problems: ['تعذّر فحص الشيت'] }; } // first: it reads the sheet afresh, the lines below reuse that reading
     const buses = {}; try { readStudents_().students.forEach(function(s) { if (s.bus) buses[s.bus] = true; }); } catch (e) { /* no sheet */ }
     const supByBus = {}; users.forEach(function(u) { if (isSup(u)) userBuses_(u).forEach(function(b) { (supByBus[b] = supByBus[b] || []).push(u.FullName || u.Username); }); });
     const person = function(u) { return { name: u.FullName || u.Username, username: u.Username, bus: String(u.AssignedBus || ''), phone: String(u.Phone || '') }; };
     const neverIn = users.filter(function(u) { return !u.LastLogin; }).map(person);
     const noPush = users.filter(function(u) { return u.LastLogin && !push[u.Username]; }).map(person);
-    let sheet = null; try { sheet = checkStudentSheet_(); } catch (e) { sheet = { ok: false, problems: ['تعذّر فحص الشيت'] }; }
     let backupOn = false; try { backupOn = ScriptApp.getProjectTriggers().some(function(t) { return t.getHandlerFunction() === 'nightlyBackup'; }); } catch (e) { /* no rights */ }
     let lastBackup = null; try { const b = getSetting_('LastBackup'); if (b) lastBackup = JSON.parse(b); } catch (e) { /* ignore */ }
     return { success: true,
@@ -2149,7 +2157,7 @@ function handleReadiness_(data) {
       sheet: { ok: !!(sheet && sheet.ok), problems: (sheet && sheet.problems || []).slice(0, 10), notes: (sheet && sheet.notes || []).length },
       backup: { on: backupOn, last: lastBackup }, resetPin: !!resetPinState_(),
       close: { at: new Date(campCloseAt_()).toISOString(), done: String(getSetting_('CampClosedAt') || ''), auto: backupOn } };
-  });
+  }); });
 }
 
 
@@ -2175,17 +2183,18 @@ function handleStaffActivity_(data) {
       }
     } catch (e) { /* no Scans tab */ }
     try {
-      const v = getSheetByName_(AUDIT_SHEET).getDataRange().getValues(), from = Math.max(1, v.length - 1500);
-      for (let r = from; r < v.length; r++) { const t = v[r][0] instanceof Date ? v[r][0].getTime() : new Date(v[r][0]).getTime(); if (!(t > 0)) continue;
+      const sh = getSheetByName_(AUDIT_SHEET), end = sh.getLastRow(), from = Math.max(2, end - 1499), v = end >= 2 ? sh.getRange(from, 1, end - from + 1, 3).getValues() : []; // only the end of a log that keeps growing
+      for (let r = 0; r < v.length; r++) { const t = v[r][0] instanceof Date ? v[r][0].getTime() : new Date(v[r][0]).getTime(); if (!(t > 0)) continue;
         const lab = ACT_AUDIT_LABELS_[String(v[r][2])]; if (lab) note(String(v[r][1] || ''), t, lab); }
     } catch (e) { /* no audit tab */ }
+    const devs = allDeviceInfo_();
     const users = readUsersCached_().filter(function(u) { return u.Active === true && u.Role !== 'admin'; }).map(function(u) {
       const seen = u.LastActivityAt ? new Date(u.LastActivityAt).getTime() : 0, lg = u.LastLogin ? new Date(u.LastLogin).getTime() : 0, lastSeen = Math.max(seen || 0, lg || 0);
       const l = last[u.Username];
       return { username: u.Username, name: u.FullName || u.Username, role: u.Role, bus: String(u.AssignedBus || ''), phone: String(u.Phone || ''),
         seenAt: lastSeen ? new Date(lastSeen).toISOString() : '', ageMin: lastSeen ? Math.max(0, Math.round((now - lastSeen) / 60000)) : null,
         status: !lg ? 'never' : (lastSeen && now - lastSeen <= 10 * 60000) ? 'online' : (lastSeen && now - lastSeen <= 2 * 3600000) ? 'recent' : 'idle',
-        today: count[u.Username] || 0, lastAction: l ? l.label : '', lastActionAt: l ? new Date(l.at).toISOString() : '', device: deviceInfoOf_(u.Username).label };
+        today: count[u.Username] || 0, lastAction: l ? l.label : '', lastActionAt: l ? new Date(l.at).toISOString() : '', device: devs(u.Username).label };
     });
     const order = { online: 0, recent: 1, idle: 2, never: 3 };
     users.sort(function(a, b) { return order[a.status] - order[b.status] || (a.ageMin || 0) - (b.ageMin || 0); });

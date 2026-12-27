@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <script src="outbox.js"></script>
 <script src="calls.js" defer></script>
@@ -219,7 +220,7 @@ document.addEventListener('click', e => {
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
 MKOutbox.init({ name: 'custody', api: api, alreadyDone: {}, onDone: () => { loadAll().then(render); }, onFail: () => { loadAll().then(render); }, onChange: () => { applyPending(); if (!document.activeElement || !document.activeElement.id) render(); } });
-render(); loadAll().then(render);
+render(); mkFast(() => loadSummary().then(render), ['custodySummary']); Promise.all([loadWds(), loadDocs()]).then(render); // exit permissions always wait for the server
 setInterval(() => { if (!document.hidden && !document.activeElement.id) loadAll().then(render); }, 20000);
 </script>
 </body></html>

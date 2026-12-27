@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <script src="outbox.js"></script>
 <script src="sbscenes.js"></script>
@@ -184,7 +185,7 @@ $('app').addEventListener('click', e => {
   else if (d.on) send({ action: 'marketSet', off: { key: d.on, off: false } }, '✓ رجعت');
 });
 $('app').addEventListener('input', e => { const d = e.target.dataset; if (d.f) (D[d.k] = D[d.k] || {})[d.f] = e.target.value; else if (d.n) N[d.n] = e.target.value; });
-load();
+mkFast(load, ['marketState']);
 setInterval(() => { const typing = document.activeElement && document.activeElement.tagName === 'INPUT'; if (!document.hidden && !busy && !typing) load(); }, SHOW ? 20000 : 45000);
 </script>
 </body></html>

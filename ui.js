@@ -12,6 +12,9 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
 })();
 
+// A screen without fast.js (bus supervisor, gate) saves things other screens show: their early copies are dropped when it opens.
+if (!window.mkFast) { try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('mk_f_') === 0) sessionStorage.removeItem(k); }); } catch (e) {} }
+
 // Signing out removes the student data a screen keeps on this phone for offline use (the bus roster, the leader's last data).
 // Records not yet sent (the supervisor's queue) are kept, so nothing recorded without internet is lost.
 window.mkWipeLocal = function () {
@@ -26,7 +29,7 @@ window.mkWipeLocal = function () {
 // Version stamp: every page shows its own build and the server's (known after the last sign-in / hub open), so it is clear at a glance
 // that the NEW page and the NEW server are both live. If the server is older than the page, a warning says what to do.
 // PAGE_BUILD must equal BUILD in server/Code.gs (a test checks it): change both whenever either side changes.
-var PAGE_BUILD = '2026-12-27.3';
+var PAGE_BUILD = '2026-12-27.4';
 // Speed check: the last save shows «⏱ total (server)» in seconds under the page, so a slow step can be traced (phone/network vs server).
 window.mkTiming = function (totalMs, serverMs) { try { window.__mkT = (totalMs / 1000).toFixed(1) + 's' + (serverMs ? ' (server ' + (serverMs / 1000).toFixed(1) + 's)' : ''); var e = document.getElementById('mkBuild'); if (e) window.mkShowBuild(); } catch (e) {} };
 window.mkShowBuild = function () {

@@ -683,7 +683,7 @@ async function postStatus(status, withGeo, ovr) {
   const body = { action: 'busStatus' }; if (status) body.status = status; if (ovr) { body.override = true; body.overrideReason = ovr; }
   if (status === 'departed' && st.leftBehind) body.leftBehind = st.leftBehind;
   if (withGeo && lastPos) { body.lat = lastPos.latitude; body.lng = lastPos.longitude; body.acc = lastPos.accuracy; }
-  try { const r = await api(body); if (r.success) { if (withGeo) st.lastSent = new Date().toTimeString().slice(0, 5); if (r.trip) setTrip(r.trip); } return r; } catch (e) { return { success: false }; }
+  try { const r = await api(body); if (r.success) { if (withGeo && !r.busy) st.lastSent = new Date().toTimeString().slice(0, 5); if (r.trip) setTrip(r.trip); } return r; } catch (e) { return { success: false }; }
 }
 function hhmm(iso) { const d = new Date(iso); return !iso || isNaN(d) ? '' : d.toTimeString().slice(0, 5); }
 function tripAskOpen() { st.tripAsking = true; st.leftBehind = ''; render(); if (!notOnBus().length) setTimeout(() => { if (st.tripAsking && !notOnBus().length) { st.tripAsking = false; render(); } }, 8000); }

@@ -13,8 +13,8 @@ const props={},cache={};
 const ctx={console,Logger:{log:()=>{}},Date,
  SpreadsheetApp:{openById:()=>ss},
  CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>{cache[k]=v},remove:k=>{delete cache[k]},removeAll:ks=>ks.forEach(k=>{delete cache[k]}),putAll:(o)=>{Object.keys(o).forEach(k=>{cache[k]=o[k]})}})},
- PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})},
- LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
+ PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,getProperties:()=>Object.assign({},props),setProperty:(k,v)=>props[k]=v})},
+ LockService:{getScriptLock:()=>({waitLock(){},tryLock:()=>true,releaseLock(){}})},
  UrlFetchApp:{fetch:(u)=>{fetchLog.push(u);if(fetchFail)return{getResponseCode:()=>500,getContentText:()=>''};const days=[];for(let i=0;i<16;i++){days.push(new Date(Date.UTC(2026,11,25+i)).toISOString().slice(0,10));}return{getResponseCode:()=>200,getContentText:()=>JSON.stringify({daily:{time:days,weather_code:days.map(()=>2),temperature_2m_max:days.map(()=>27.4),temperature_2m_min:days.map(()=>15.6),precipitation_probability_max:days.map((d,i)=>i===7?60:5),precipitation_sum:days.map(()=>0),wind_speed_10m_max:days.map(()=>14.2)}})};}},
  ScriptApp:{_t:[],getProjectTriggers(){return this._t.slice();},deleteTrigger(t){this._t=this._t.filter(x=>x!==t);},newTrigger(f){const self=this,o={f};const b={timeBased:()=>b,atHour:h=>(o.h=h,b),everyDays:d=>(o.d=d,b),inTimezone:z=>(o.z=z,b),create:()=>{const t={getHandlerFunction:()=>f,o};self._t.push(t);return t;}};return b;}},
  ContentService:{createTextOutput:t=>({t,setMimeType(){return this;}}),MimeType:{JSON:1}},
@@ -92,6 +92,12 @@ r=post({action:'busState',token:t1});assert(r.success&&r.boarded===1&&r.total===
 r=post({action:'busStatus',token:t1,status:'departed',lat:23.58,lng:58.4,acc:12});assert(r.success,'busStatus departed + location');
 r=post({action:'busStatus',token:t1,lat:23.6,lng:58.5});assert(r.success&&book.BusLive.rows.length===2,'location update upserts (one row per bus)');
 assert(book.BusLive.rows[1][1]==='departed','status preserved when only location is sent');
+{ // the automatic position check gives way when others are saving; a button press still waits its turn
+ const LS=run('LockService'),was=LS.getScriptLock,before=JSON.stringify(book.BusLive.rows);let waited=0;
+ LS.getScriptLock=()=>({waitLock(){waited++;},tryLock:()=>false,releaseLock(){}});
+ r=post({action:'busStatus',token:t1,lat:23.7,lng:58.6});assert(r.success&&r.busy===true&&JSON.stringify(book.BusLive.rows)===before&&waited===0,'busy lock: the position check changes nothing and does not queue');
+ LS.getScriptLock=was;
+}
 r=post({action:'busStatus',token:t1,status:'weird'});assert(!r.success,'invalid status rejected');
 r=post({action:'busStatus',token:t1,lat:999,lng:1});assert(r.success&&book.BusLive.rows[1][2]===23.6,'out-of-range coordinates ignored');
 // "forgot password?": the request reaches the secretariat; nothing changes until they set a new password

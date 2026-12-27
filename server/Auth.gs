@@ -62,7 +62,24 @@ function requireAnyPerm_(keys) {
 // Speed: opening the spreadsheet costs ~0.3 s and a request touches 5-10 tabs, so open it ONCE per request and reuse the tab handles.
 let SS_MEMO_ = null;
 const SHEET_MEMO_ = {};
+// Speed: what ONE request has already read from the cache (settings, students) is not asked for again (each cache call costs time;
+// the leader screen made 43). Lives only while that request runs: doPost starts it and drops it.
+let REQ_ = null;
+// For screens that only READ and look at the same tab several times (leader, readiness): each tab is read once.
+// Never used around a save. Any other use of the tab (a range, a new row) forgets the copy.
+let READ_ONCE_ = null;
+function readOnce_(fn) { READ_ONCE_ = {}; try { return fn(); } finally { READ_ONCE_ = null; } }
 function getSheetByName_(name) {
+  if (!READ_ONCE_) return realSheet_(name);
+  if (READ_ONCE_[name]) return READ_ONCE_[name];
+  const real = realSheet_(name); let vals = null; const w = {
+    getDataRange: function() { return { getValues: function() { if (!vals) vals = real.getDataRange().getValues(); return vals.map(function(r) { return r.slice(); }); } }; }
+  };
+  ['getRange', 'appendRow', 'getLastRow', 'getLastColumn', 'getMaxRows', 'insertRowsAfter', 'deleteRow', 'deleteRows'].forEach(function(m) { w[m] = function() { vals = null; return real[m].apply(real, arguments); }; });
+  READ_ONCE_[name] = w;
+  return w;
+}
+function realSheet_(name) {
   if (SHEET_MEMO_[name]) return SHEET_MEMO_[name];
   if (!SS_MEMO_) SS_MEMO_ = SpreadsheetApp.openById(SHEET_ID);
   const sheet = SS_MEMO_.getSheetByName(name);
@@ -130,18 +147,20 @@ function setCellByColumnName_(sheet, headers, rowNumber, columnName, value) {
 
 // Settings rarely change: cache them for 2 minutes (setSetting_ clears the cache).
 function getSetting_(key) {
-  const cache = CacheService.getScriptCache();
-  let all = null;
-  try { const hit = cache.get('settings_v1'); if (hit) all = JSON.parse(hit); } catch (e) { all = null; }
+  let all = REQ_ && REQ_.settings ? REQ_.settings : null;
+  const cache = all ? null : CacheService.getScriptCache();
+  if (!all) try { const hit = cache.get('settings_v1'); if (hit) all = JSON.parse(hit); } catch (e) { all = null; }
   if (!all) {
     all = {};
     readSheetAsObjects_(SETTINGS_SHEET).rows.forEach(function(r) { if (r.Key) all[r.Key] = r.Value === undefined ? '' : r.Value; });
     try { cache.put('settings_v1', JSON.stringify(all), 120); } catch (e) { /* ignore */ }
   }
+  if (REQ_) REQ_.settings = all;
   return Object.prototype.hasOwnProperty.call(all, key) ? all[key] : null;
 }
 
 function setSetting_(key, value) {
+  if (REQ_) REQ_.settings = null;
   try { CacheService.getScriptCache().remove('settings_v1'); } catch (e) { /* ignore */ }
   const { rows, headers, sheet } = readSheetAsObjects_(SETTINGS_SHEET);
   const existing = rows.find(r => r.Key === key);
@@ -348,7 +367,9 @@ function cleanDeviceId_(d) { return String(d || '').replace(/[^A-Za-z0-9_-]/g, '
 // What kind of device each person signed in from last (a short label), kept with the device binding; shown to the administrator only.
 function cleanDeviceInfo_(d) { return String(d || '').replace(/[^A-Za-z0-9 \u00B7\u0600-\u06FF\-]/g, '').slice(0, 40).trim(); }
 function noteDeviceInfo_(username, info) { const v = cleanDeviceInfo_(info); if (!v) return; try { PropertiesService.getScriptProperties().setProperty('DEVINFO_' + String(username).toLowerCase(), v + '|' + Date.now()); } catch (e) {} }
-function deviceInfoOf_(username) { try { const v = String(PropertiesService.getScriptProperties().getProperty('DEVINFO_' + String(username).toLowerCase()) || ''); const i = v.lastIndexOf('|'); return i === -1 ? { label: '', at: 0 } : { label: v.slice(0, i), at: Number(v.slice(i + 1)) || 0 }; } catch (e) { return { label: '', at: 0 }; } }
+function readDevInfo_(raw) { const v = String(raw || ''), i = v.lastIndexOf('|'); return i === -1 ? { label: '', at: 0 } : { label: v.slice(0, i), at: Number(v.slice(i + 1)) || 0 }; }
+// For a list of people: ONE call for everybody instead of one call per person.
+function allDeviceInfo_() { let all = {}; try { all = PropertiesService.getScriptProperties().getProperties(); } catch (e) { all = {}; } return function(username) { return readDevInfo_(all['DEVINFO_' + String(username).toLowerCase()]); }; }
 function clearDeviceBinding_(username) { try { PropertiesService.getScriptProperties().deleteProperty(devKey_(username)); } catch (e) {} }
 // Call under the lock BEFORE writeLoginSuccessRow_ (it overwrites LastActivityAt). Returns true when this login must be refused.
 // Otherwise it binds the device and, when the device changed, bumps cur.TokenEpoch so any older session of this account stops working.
