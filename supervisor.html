@@ -930,7 +930,7 @@ function counterCard(c) {
   const pick = v => st.cPhone === v ? 'background:#A8D285;color:#2B3A1C;border:2px solid #7FA85E' : '';
   let act;
   if (c.state === 'withdrawn') act = `<div class="banner bad" style="margin-top:12px">${l.withdrawn}</div>`;
-  else if (c.counter) act = `<div class="banner ok" style="margin-top:12px">${esc(k.already(c.counter.at, c.counter.phone))}</div>${busLine(c)}<div class="big2" style="margin-top:6px">${esc(goText(c))}</div>${photoOf(c.id) || c.hasPhoto ? '' : `<button class="btn alt full" style="margin-top:10px" onclick="photoOpen()">${k.addPhoto}</button>`}`;
+  else if (c.counter) act = `<div class="banner ok" style="margin-top:12px">${esc(k.already(c.counter.at, c.counter.phone))}</div>${busLine(c)}<div class="big2" style="margin-top:6px">${esc(goText(c))}</div>${photoOf(c.id) || c.hasPhoto ? '' : `<button class="btn alt full" style="margin-top:10px" onclick="photoOpen()">${k.addPhoto}</button>`}${c.state !== 'boarded' ? `${photoOf(c.id) || c.hasPhoto ? `<button class="btn alt full" style="margin-top:10px" onclick="photoOpen()">${k.retake}</button>` : ''}<button class="btn alt full" style="margin-top:10px" onclick="counterCancel()">↩ ${k.undoC}</button>` : ''}`;
   else act = `${c.mine ? '' : `<div class="banner warn" style="margin-top:12px">${esc(c.bus ? k.otherDesk(c.bus) : k.withG)}</div>`}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ${st.cPhoto || photoOk(c) ? 'alt' : ''}" style="flex:2" onclick="photoOpen()">${st.cPhoto || photoOf(c.id) ? k.retake : k.takePhoto}</button>${st.cPhoto || photoOf(c.id) ? '' : `<button class="btn alt" style="flex:1;${st.cNoPhoto ? 'background:#F3D9A4;border:2px solid #EBBA4E' : ''}" onclick="toggleNoPhoto()">${k.noPhoto}</button>`}</div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ${st.cPhone === 'yes' ? '' : 'alt'}" style="flex:1;${pick('yes')}" onclick="setCPhone('yes')">${k.phoneYes}</button><button class="btn ${st.cPhone === 'no' ? '' : 'alt'}" style="flex:1;${pick('no')}" onclick="setCPhone('no')">${k.phoneNo}</button></div>
@@ -960,6 +960,13 @@ function counterUndo() {
   const x = st.lastC; if (!x) return; const s = rosterFind(x.id); if (s) s.counter = null;
   enqueue('counter', { action: 'counter', op: 'undo', studentId: x.id });
   st.lastC = null; st.banner = { cls: 'ok', msg: LK().undoneC }; render();
+}
+// A reception can be cancelled later too (not only right after it), from the student's card, by the reception desk or the administrator.
+function counterCancel() {
+  const c = st.cur; if (!c || !c.counter || !confirm(LK().undoC + ' — ' + (c.name || c.id) + '؟')) return;
+  const s = rosterFind(c.id); if (s) { s.counter = null; store.set('roster', st.roster); }
+  enqueue('counter', { action: 'counter', op: 'undo', studentId: c.id });
+  st.lastC = null; st.cur = null; st.q = ''; st.remote = []; st.banner = { cls: 'ok', msg: LK().undoneC }; render();
 }
 function lastCCard() {
   const l = L(), k = LK(), x = st.lastC;
