@@ -330,7 +330,7 @@ const SCREEN_LINKS = {
   tenteval: 'tents.html'
 };
 const SCREEN_NAMES = {
-  directory: 'الإدارة الرئيسية', stats: 'الإحصائيات', actenter: 'مشرف الأنشطة', tenteval: 'تقييم الخيم',
+  directory: 'إدارة الطلبة', stats: 'الإحصائيات', actenter: 'مشرف الأنشطة', tenteval: 'تقييم الخيم',
   checkin: 'تسجيل الحضور', counter: 'نقطة الاستلام', dashboard: 'لوحة المعلومات', committee: 'مصاريف اللجنة',
   finance: 'اعتماد المصاريف', shirts: 'توزيع القمصان',
   lostfound: 'المفقودات',
@@ -344,7 +344,7 @@ const HL = {
   ar: { hello: 'مرحباً،', tiles: 'شاشاتك', none: 'لا توجد شاشات مفعّلة لحسابك بعد. تواصل مع السكرتارية.', bull: '📢 إعلانات', logout: 'خروج', open: 'فتح', soon: 'قريباً', tv: 'شاشة العرض', tvS: 'فتح على التلفاز', manage: 'إدارة المستخدمين', support: 'الدعم الفني', manageS: 'المستخدمون والصلاحيات', dark: '🌙 داكن', light: '☀ فاتح', lang: 'English', back: '→ رجوع إلى الشاشات' },
   en: { hello: 'Welcome,', tiles: 'Your screens', none: 'No screens are enabled for your account yet. Contact the secretariat.', bull: '📢 Announcements', logout: 'Log out', open: 'Open', soon: 'Soon', tv: 'Display screen', tvS: 'Open on the TV', manage: 'User management', support: 'Technical support', manageS: 'Users and permissions', dark: '🌙 Dark', light: '☀ Light', lang: 'العربية', back: '← Back to screens' }
 };
-const SCREEN_NAMES_EN = { directory: 'Master Management', tenteval: 'Tent evaluation', actenter: 'Activities supervisor', lostfound: 'Lost and found', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Dashboard', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
+const SCREEN_NAMES_EN = { directory: 'Student management', tenteval: 'Tent evaluation', actenter: 'Activities supervisor', lostfound: 'Lost and found', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Dashboard', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
 const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', camp_leader: 'Camp leader', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', activity_supervisor: 'Activities supervisor', activity_head: 'Activities head', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
 let hlang = 'ar'; try { hlang = localStorage.getItem('mk_pref_lang') === 'en' ? 'en' : 'ar'; } catch (e) {}
 const H = () => HL[hlang];
@@ -530,7 +530,7 @@ const PERM_META = {
   print: ['serv', 'الطباعة', 'ملصقات الجوازات والكشوف'],
   dashboard: ['follow', 'لوحة المعلومات', 'متابعة الباصات والحضور مباشرة (لقائد المخيم)'],
   reports: ['follow', 'التقارير', 'استخراج الكشوف وطباعتها'],
-  directory: ['follow', 'الإدارة الرئيسية (بحث الطلاب)', 'البحث في أسماء الطلبة بالفريق أو الباص. النقل للأدمن فقط', 1],
+  directory: ['follow', 'إدارة الطلبة (بحث الطلاب)', 'البحث في أسماء الطلبة بالفريق أو الباص. النقل للأدمن فقط', 1],
   readiness: ['follow', 'جاهزية المخيم', 'من دخل، ومن فعّل التنبيهات والوجه، والباصات بلا مشرف'],
   activity: ['follow', 'متابعة الكوادر', 'من متصل الآن وآخر عملياته (بلا بيانات طلاب)'],
   callsin: ['follow', 'استقبال النداءات', 'يستقبل نداءات المشرفين بصوت وتنبيه'],
