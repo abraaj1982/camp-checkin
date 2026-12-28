@@ -1093,7 +1093,10 @@ r=post({action:'photoSave',token:tdp,studentId:bus1.id,image:IMG});assert(r.succ
 r=post({action:'photoSave',token:tdp,studentId:bus1.id,image:IMG.replace('AAAA','BBBB')});assert(r.success&&book.Photos.rows.length===2,'a new photo of the same student replaces the old one');
 r=post({action:'photoSave',token:tdp,studentId:bus2.id,image:IMG});assert(r.success,'a student of another bus (any desk)');
 r=post({action:'roster',token:t1});assert(r.students.find(x=>x.id===bus1.id).hasPhoto===true&&r.photoEpoch!==undefined,'the bus roster says who has a photo');
-r=post({action:'photoGet',token:t1,ids:[bus1.id,bus2.id]});assert(r.success&&/BBBB/.test(r.photos[bus1.id])&&!r.photos[bus2.id],'the bus supervisor gets the photos of HIS bus only');
+r=post({action:'photoGet',token:t1,ids:[bus1.id,bus2.id]});assert(r.success&&/BBBB/.test(r.photos[bus1.id])&&!!r.photos[bus2.id],'the bus supervisor may get any student photo (a student at the wrong bus is recognised)');
+r=post({action:'photoGet',token:t1,list:true});assert(r.success&&r.others.some(x=>x.id===bus2.id&&x.at>0&&x.bus===bus2.bus)&&!r.others.some(x=>x.id===bus1.id)&&!/image|phone/i.test(JSON.stringify(r.others)),'the list of photographed students of the other buses: no photos, no phones');
+assert(!post({action:'photoGet',list:true}).success,'the list needs a sign-in');
+assert(!post({action:'pkLogin',clientDataJSON:'x'}).success&&book.AuditLog.rows.some(x=>x[2]==='PASSKEY_REFUSED'),'a refused face sign-in leaves its reason in the audit log');
 r=post({action:'photoGet',token:tdp,ids:[bus1.id,bus2.id]});assert(r.success&&r.photos[bus1.id]&&r.photos[bus2.id],'reception may see any photo');
 r=post({action:'roster',token:tdp,mode:'counter'});assert(r.students.filter(x=>x.hasPhoto).length===2,'the reception list marks who has a photo');
 r=post({action:'photosDeleteAll',token:t1});assert(!r.success,'only users managers may delete all photos');

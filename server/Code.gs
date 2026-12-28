@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-28.6';
+const BUILD = '2026-12-28.7';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -33,7 +33,7 @@ const ACTIONS_ = {
   pkRegOptions: function(d) { return handlePkRegOptions_(d); },
   pkRegister: function(d) { return handlePkRegister_(d); },
   pkLoginOptions: function(d) { return handlePkLoginOptions_(d); },
-  pkLogin: function(d) { return handlePkLogin_(d); },
+  pkLogin: function(d) { const r = handlePkLogin_(d); if (!r.success) notePkFail_(r.code, d); return r; },
   pkList: function(d) { return handlePkList_(d); },
   pkRevoke: function(d) { return handlePkRevoke_(d); },
   callSend: function(d) { return handleCallSend_(d); },
@@ -1335,8 +1335,17 @@ function handleTempExit_(data) {
   });
 }
 
+// Why a face sign-in was refused, for the administrator (AuditLog). No name is known yet; each reason at most once a minute.
+function notePkFail_(code, d) {
+  try {
+    const c = CacheService.getScriptCache(), k = 'pkfail_' + String(code || '').slice(0, 30); if (c.get(k)) return; c.put(k, '1', 60);
+    writeAudit_('-', 'PASSKEY_REFUSED', String(code || ''), String(d.deviceInfo || '').replace(/[^\w .·-]/g, '').slice(0, 40));
+  } catch (e) { /* never blocks a sign-in */ }
+}
+
 // ---------------- Student photos taken at the reception point ----------------
-// For the bus supervisor's EYES only (he compares the face himself): no face recognition, no face data.
+// The faces are compared on the supervisor's phone only: no face data on the server. A supervisor may ask for the photos of the other
+// buses too (owner's decision, 28 Dec), so that a student at the wrong bus is recognised and sent to his own; his phone does not store them.
 // One row per student in the «Photos» tab: StudentID | Time | By | Image (a small JPEG as a data URL, about 10 KB).
 // Photos live in the private sheet only, never in the repository; «delete all» wipes them and tells every phone to drop its copies.
 const PHOTO_MAX_ = 45000;
@@ -1385,13 +1394,16 @@ function handlePhotoSave_(data) {
 function handlePhotoGet_(data) {
   return withAuth_(data, requireAnyPerm_(['checkin', 'counter']), function(user) {
     const want = (Array.isArray(data.ids) ? data.ids : []).map(String).slice(0, 15);
+    if (data.list === true) { // who has a photo in the OTHER buses, and when it was taken (the phone asks only for the new ones)
+      const shL = photosSheet_(), n = shL.getLastRow(), at = {}, mine = workBus_(user, data);
+      if (n >= 2) shL.getRange(2, 1, n - 1, 2).getValues().forEach(function(r) { const id = String(r[0] === undefined || r[0] === null ? '' : r[0]).trim(), t = new Date(r[1]).getTime(); if (id) at[id] = t || 1; });
+      return { success: true, epoch: photoEpoch_(), others: readStudents_().students.filter(function(s) { return at[s.id] && (!mine || s.bus !== mine); }).map(function(s) { return { id: s.id, name: s.name, team: s.team, bus: s.bus, at: at[s.id] }; }) };
+    }
     const ids = photoIds_(), out = {};
     if (!want.length || !Object.keys(ids).length) return { success: true, photos: out, epoch: photoEpoch_() };
-    const sh = photosSheet_(), any = hasPerm_(user, 'counter') || hasPerm_(user, 'allbuses'), myBuses = userBuses_(user);
-    const students = any ? null : readStudents_().students;
+    const sh = photosSheet_();
     want.forEach(function(id) {
       const row = ids[id]; if (!row) return;
-      if (!any) { const s = students.filter(function(x) { return x.id === id; })[0]; if (!s || myBuses.indexOf(s.bus) === -1) return; }
       const v = String(sh.getRange(row, 4, 1, 1).getValues()[0][0] || '');
       if (PHOTO_RE_.test(v)) out[id] = v;
     });
