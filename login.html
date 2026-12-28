@@ -166,6 +166,7 @@ function pkClientChallenge() {
 }
 (async () => { if ((PK.get().on || []).length && await pkSupported()) { $('pkBtn').hidden = false; $('pkOr').hidden = false; } })();
 const pkLabel = txt => { $('pkTxt').textContent = txt; };
+let pkFailed = false; // the face button did not work: after the password, offer to set it up again
 $('pkBtn').onclick = async () => {
   const t = T[S.lang]; msg('', ''); $('pkBtn').disabled = true;
   try {
@@ -174,8 +175,9 @@ $('pkBtn').onclick = async () => {
     const rs = cred.response;
     const d = await api0({ action: 'pkLogin', deviceId: devId(), deviceInfo: devInfo(), credId: b2u(cred.rawId), clientDataJSON: b2u(rs.clientDataJSON), authenticatorData: b2u(rs.authenticatorData), signature: b2u(rs.signature) });
     if (d.success) { saveSession(d); msg('ok', t.ok); goOn(d); return; }
+    if (d.code === 'UNKNOWN_DEVICE') pkFailed = true;
     msg('bad', d.code === 'ALREADY_IN' ? d.error : d.code === 'DISABLED' ? t.disabled : d.code === 'LOCKED' ? t.locked : d.code === 'UNKNOWN_DEVICE' ? t.pkGone : t.pkFail + ' (' + (d.code || d.error || '?') + ')');
-  } catch (e) { msg('warn', e && e.name === 'NotAllowedError' ? t.pkCancel : e && (e.name === 'TypeError' || e.name === 'AbortError') ? t.net : t.pkFail + ' (' + (e && e.name || 'err') + ')'); }
+  } catch (e) { if (!e || (e.name !== 'TypeError' && e.name !== 'AbortError')) pkFailed = true; msg('warn', e && e.name === 'NotAllowedError' ? t.pkCancel : e && (e.name === 'TypeError' || e.name === 'AbortError') ? t.net : t.pkFail + ' (' + (e && e.name || 'err') + ')'); }
   $('pkBtn').disabled = false; pkLabel(t.pk);
 };
 // After a password sign-in: offer it once on this device (not if already set up here, or if he said «do not ask again»).
@@ -223,6 +225,7 @@ $('form').addEventListener('submit', async e => {
   $('btn').disabled = true; $('btn').textContent = t.going;
   try {
     const who = $('username').value.trim().toLowerCase(), pk = PK.get();
+    if (pkFailed && pk.on.indexOf(who) !== -1) { pk.on.splice(pk.on.indexOf(who), 1); PK.set(pk); }
     const wantPk = !!who && pk.on.indexOf(who) === -1 && pk.never.indexOf(who) === -1 && await pkSupported();
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000); // never stay on «signing in…» forever
     let res; try { res = await fetch(APPS_SCRIPT_URL, { method: 'POST', signal: ac.signal, body: JSON.stringify({ action: 'login', deviceId: devId(), deviceInfo: devInfo(), wantPk, username: $('username').value.trim(), password: $('password').value }) }); } finally { clearTimeout(to); }
