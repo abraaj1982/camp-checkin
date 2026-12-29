@@ -86,7 +86,7 @@ const T = {
   eta: (m, km) => 'يصل خلال ~' + m + ' د (' + km + ' كم)', arrivedOk: 'وصل المخيم ✓', ping: '🔔 نبّه المشرف', pinged: '✓ أُرسل التنبيه', wa: '💬 واتساب', waMsg: (b, u) => 'السلام عليكم، نرجو فتح صفحة تسجيل الحضور لتشغيل تتبع الباص ' + b + ':\n' + u, pingFail: 'تعذّر إرسال التنبيه', speed: k => k + ' كم/س', call: '📞 اتصال', missingBtn: n => '👥 لم يصعدوا بعد (' + n + ')', allIn: 'اكتمل الباص ✓', noPhone: 'لا رقم للمشرف',
   medOpen: 'حالات طبية مفتوحة', medUrgent: n => n + ' عاجلة', phones: 'هواتف بالأمانات', bags: 'حقائب بالأمانات', withdrawOpen: 'استئذان خروج مفتوح',
   nextEvent: 'الفعالية القادمة', d: 'ي', h: 'س', m: 'د', setCamp: '📍 تحديد موقع المخيم', setCampHint: 'اضغط على الخريطة في مكان المخيم', campSaved: 'حُفظ موقع المخيم', campNone: 'لم يُحدَّد موقع المخيم بعد (لحساب وقت الوصول والوصول التلقائي).',
-  sound: '🔔 صوت التنبيهات', soundOff: '🔕 الصوت متوقف', printReport: '🖨 طباعة التقرير', printAbsent: '🖨 كشف من لم يصعد', absentTitle: 'كشف من لم يصعد', reportTitle: 'تقرير حالة المخيم', at: 'في',
+  sound: '🔔 صوت التنبيهات', soundOff: '🔕 الصوت متوقف', printReport: '🖨 طباعة التقرير', printRoster: '🖨 تقرير حالة الطلاب', rosterTitle: 'تقرير حالة الطلاب: الإضافات والانسحابات', grpW: 'المجموعة', g46: 'الصفوف 4–6', g711: 'الصفوف 7–11', sumW: 'المجموع', busW: 'الباص', addWhen: 'أُضيف في', addWho: 'أضافه', goneWhy: 'وقت الانسحاب والسبب', nobody: 'لا يوجد', printAbsent: '🖨 كشف من لم يصعد', absentTitle: 'كشف من لم يصعد', reportTitle: 'تقرير حالة المخيم', at: 'في',
   noMap: 'تعذّر تحميل الخريطة. تظهر الحالة في القائمة.', offline: 'غير متصل. تُعرض آخر بيانات.', loading: 'جارٍ التحميل...', stale: t => 'آخر تحديث ' + t + ' · يتجدد تلقائيًا', err: 'تعذّر تحميل البيانات.', note: 'الموقع من هاتف المشرف، ويتحدّث ما دامت شاشته مفتوحة.',
   withGuardian: '🚗 حضر مع ولي الأمر (ليس بالباص)', actions: { board: 'صعد', undo: 'تراجع', withdraw: 'استأذن للخروج', readmit: 'أُعيد للمخيم' }, num: '#', student: 'الطالب', team: 'الفريق', cls: 'الصف' },
  en: { dir: 'ltr', title: 'Dashboard', sub: 'Live camp overview', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light', of: 'of', bus: n => 'Bus ' + n,
@@ -96,7 +96,7 @@ const T = {
   eta: (m, km) => 'Arrives in ~' + m + ' min (' + km + ' km)', arrivedOk: 'At camp ✓', ping: '🔔 Alert supervisor', pinged: '✓ Alert sent', wa: '💬 WhatsApp', waMsg: (b, u) => 'Please open the bus check-in page to switch on tracking for bus ' + b + ':\n' + u, pingFail: 'Could not send the alert', speed: k => k + ' km/h', call: '📞 Call', missingBtn: n => '👥 Not boarded yet (' + n + ')', allIn: 'Bus complete ✓', noPhone: 'No supervisor phone',
   medOpen: 'Open medical cases', medUrgent: n => n + ' urgent', phones: 'Phones in custody', bags: 'Bags in custody', withdrawOpen: 'Open withdrawals',
   nextEvent: 'Next event', d: 'd', h: 'h', m: 'm', setCamp: '📍 Set camp location', setCampHint: 'Click the camp location on the map', campSaved: 'Camp location saved', campNone: 'Camp location not set yet (needed for arrival time and automatic arrival).',
-  sound: '🔔 Alert sound', soundOff: '🔕 Sound off', printReport: '🖨 Print report', printAbsent: '🖨 Not-boarded list', absentTitle: 'Students not boarded', reportTitle: 'Camp status report', at: 'at',
+  sound: '🔔 Alert sound', soundOff: '🔕 Sound off', printReport: '🖨 Print report', printRoster: '🖨 Student changes report', rosterTitle: 'Student status: added and withdrawn', grpW: 'Group', g46: 'Grades 4–6', g711: 'Grades 7–11', sumW: 'Total', busW: 'Bus', addWhen: 'Added at', addWho: 'Added by', goneWhy: 'Withdrawn at, and why', nobody: 'None', printAbsent: '🖨 Not-boarded list', absentTitle: 'Students not boarded', reportTitle: 'Camp status report', at: 'at',
   noMap: 'Could not load the map. Status is shown in the list.', offline: 'Offline. Showing the latest data.', loading: 'Loading...', stale: t => 'Last update ' + t + ' · renews by itself', err: 'Could not load data.', note: 'Location comes from the supervisor’s phone and updates while his screen is open.',
   withGuardian: '🚗 arrived with guardian (not by bus)', actions: { board: 'boarded', undo: 'undone', withdraw: 'asked to leave', readmit: 're-admitted' }, num: '#', student: 'Student', team: 'Team', cls: 'Class' }
 };
@@ -371,6 +371,27 @@ function printReport() {
   window.print();
 }
 
+// Registered + added - withdrew = coming, for each group, then the names (the same numbers as the «أعداد الطلاب» card).
+function whenOf(iso) { const d = new Date(iso); return !iso || isNaN(d) ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d).replace(',', ''); }
+function printRoster() {
+  const l = L_(), x = st.extra || {}, added = x.added || [], gone = x.gone || [], coming = Number(x.coming) || 0, reg = x.registered !== undefined ? x.registered : coming + gone.length - added.length;
+  const when = new Date().toLocaleString(st.lang === 'ar' ? 'ar' : 'en');
+  const young = s => { const m = /\d+/.exec(String(s.cls)); return m ? Number(m[0]) <= 6 : null; };
+  // How many are coming in each group: from the teams (a team belongs to one group). Left out if a team is not known, so no wrong number is printed.
+  const small = typeof TEAM_NAMES_ === 'undefined' ? [] : TEAM_NAMES_['4-6'].split('|').map(teamKey_), big = typeof TEAM_NAMES_ === 'undefined' ? [] : (TEAM_NAMES_['7-9'] + '|' + TEAM_NAMES_['10-11']).split('|').map(teamKey_);
+  const teams = x.byTeam || [], sumOf = keys => teams.filter(t => keys.indexOf(teamKey_(t.team)) !== -1).reduce((n, t) => n + (Number(t.total) || 0), 0);
+  const c1 = sumOf(small), c2 = sumOf(big), sure = c1 + c2 === coming && added.concat(gone).every(s => young(s) !== null);
+  const line = (t, n, y) => { const a = added.filter(s => young(s) === y).length, g = gone.filter(s => young(s) === y).length; return `<tr><td>${t}</td><td>${n + g - a}</td><td>${a}</td><td>${g}</td><td><b>${n}</b></td></tr>`; };
+  const names = (list, heads, more) => list.length ? `<table><tr><th>${l.num}</th><th>${l.student}</th><th>${l.cls}</th><th>${l.team}</th><th>${l.busW}</th>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${byTeamName(list).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)} · ${esc(s.id)}</td><td>${esc(s.cls)}</td><td>${esc(s.team)}</td><td>${esc(s.bus)}</td>${more(s).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>` : `<div>${l.nobody}</div>`;
+  $('printArea').innerHTML = `${printHead(l.rosterTitle, when)}
+   <div class="pr-k"><div><b>${reg}</b><span>${l.nReg}</span></div><div><b>${added.length}</b><span>${l.nAdd}</span></div><div><b>${gone.length}</b><span>${l.nGone}</span></div><div><b>${coming}</b><span>${l.nSum}</span></div></div>
+   ${sure ? `<table><tr><th>${l.grpW}</th><th>${l.nReg}</th><th>${l.nAdd}</th><th>${l.nGone}</th><th>${l.sumW}</th></tr>${line(l.g46, c1, true)}${line(l.g711, c2, false)}<tr><th>${l.sumW}</th><th>${reg}</th><th>${added.length}</th><th>${gone.length}</th><th>${coming}</th></tr></table>` : ''}
+   ${x.noId ? `<div>⚠ ${esc(l.noId(x.noId))}</div>` : ''}
+   <h2>${l.addT} (${added.length})</h2>${names(added, [l.addWhen, l.addWho], s => [whenOf(s.at), s.by || ''])}
+   <h2>${l.goneT} (${gone.length})</h2>${names(gone, [l.goneWhy], s => [s.note || ''])}<div class="pr-ft"></div>`;
+  window.print();
+}
+
 /* ---------- render ---------- */
 function render() {
   const keepMap = map ? $('map') : null; if (keepMap) keepMap.remove();   // the live map survives re-renders
@@ -414,7 +435,7 @@ function render() {
   // The live sum: registered + added by hand - withdrew = coming, then the names. The administrator and the leader see the same card.
   const who = (s, col, more) => `<div style="padding:9px 0;border-top:1px solid var(--line)"><b style="color:var(--${col})">${esc(s.id)} · ${esc(s.name)}</b><div class="muted" style="font-size:13px">${esc([l.clsW + ' ' + s.cls, s.team, s.bus ? l.bus(s.bus) : ''].filter(Boolean).join(' · '))}</div>${more ? `<div style="font-size:13px">${esc(more)}</div>` : ''}</div>`;
   const numRow = (t, n, sign, col) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span>${t}</span><b dir="ltr" style="font-size:20px;color:var(--${col})">${n ? sign : ''}${n}</b></div>`;
-  const when = iso => { const d = new Date(iso); return !iso || isNaN(d) ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d).replace(',', ''); };
+  const when = whenOf;
   const added = ex.added || [], reg = ex.registered !== undefined ? ex.registered : (ex.coming || 0) + (ex.gone || []).length;
   const goneCard = ex.gone ? `<section class="card" id="goneCard"><h2 class="h2" style="margin:0 0 8px">📋 ${l.numT}</h2>
     ${numRow(l.nReg, reg, '', 'ink')}${ex.added === undefined ? '' : numRow('➕ ' + l.nAdd, added.length, '+', added.length ? 'ok' : 'ink')}${numRow('⛔ ' + l.nGone, ex.gone.length, '−', ex.gone.length ? 'bad' : 'ink')}
@@ -434,7 +455,7 @@ function render() {
   const feed = st.extra ? `<section class="card feed"><h2 class="h2" style="margin-bottom:6px">${l.feed}</h2>${(ex.feed || []).length ? ex.feed.map(f => `<div><span>${f.action === 'board' ? '🟢' : f.action === 'undo' ? '↩️' : '🚪'} ${esc(f.name)} · ${f.via === 'guardian' && f.action === 'board' ? l.withGuardian : (l.actions[f.action] || esc(f.action)) + ' · ' + l.bus(esc(f.bus))}</span><span class="muted">${esc(new Date(f.time).toTimeString().slice(0, 5))}</span></div>`).join('') : `<div class="muted">${l.noFeed}</div>`}</section>` : '';
   const casesHtml = st.cases.length ? st.cases.map(c => `<div class="bus" style="margin-bottom:8px"><div class="top"><b>${esc(x.ty[c.type] || c.type)}${c.bus ? ' · ' + l.bus(esc(c.bus)) : ''}</b><span class="pill ${c.status === 'open' ? 'bad' : c.status === 'ack' ? 'warn' : 'ok'}">${esc(x.stt[c.status] || c.status)}</span></div><div class="muted" style="font-size:12.5px;margin-top:4px">🕒 ${caseTime(c.time)}${c.byName ? (st.lang === 'en' ? ' · reported by ' : ' · بلّغ: ') + esc(c.byName) : ''}</div><div style="margin:6px 0">${esc(c.text)}</div>${c.status !== 'closed' ? `<div style="display:flex;gap:8px">${c.status === 'open' ? `<button class="btn" data-case="${esc(c.id)}" data-st="ack">${x.ack}</button>` : ''}<button class="btn" data-case="${esc(c.id)}" data-st="closed">${x.close}</button></div>` : ''}</div>`).join('') : `<div class="muted">${x.noCases}</div>`;
   $('app').innerHTML = `${healthBar()}${arrivedBanner()}${st.stale ? `<div class="muted" style="font-size:12.5px;text-align:center;margin:0 0 8px">${esc(l.stale(st.savedAt ? new Date(st.savedAt).toLocaleString(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', hour12: false }, Date.now() - st.savedAt > 43200000 ? { day: 'numeric', month: 'long' } : {})) : ''))}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
-  <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button></div>
+  <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button>${ex.gone && ex.added ? `<button class="mini" id="rosterBtn">${l.printRoster}</button>` : ''}</div>
   ${ev}
   ${goneCard}
   ${guardCard}
@@ -458,6 +479,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'alBtn') { const nb = ((st.sum && st.sum.alerts) || []).filter(a => a.level === 'bad' && a.type !== 'no_report').length; setAlHidden(!alHidden, nb); return render(); }
   if (t.id === 'absentBtn') return printAbsent();
   if (t.id === 'reportBtn') return printReport();
+  if (t.id === 'rosterBtn') return printRoster();
   if (t.id === 'campBtn') { st.picking = !st.picking; st.msg = ''; return render(); }
   if (t.dataset.case && (can('dashboard') || can('manage'))) {
     t.disabled = true;
