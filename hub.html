@@ -633,9 +633,12 @@ function permEditor(o) {
   let busVal = String(o.bus || '').split(',').map(b => b.trim()).filter(Boolean);
   const buses = () => busVal.slice();
   function paintBuses() {
-    const items = busOpts.loaded ? busOpts.buses.map(b => ({ key: String(b.bus), label: 'باص ' + b.bus + ' · ' + b.total + ' طالبًا' })) : Array.from({ length: 12 }, (_, i) => ({ key: String(i + 1), label: 'باص ' + (i + 1) }));
-    busVal.forEach(b => { if (!items.some(x => x.key === b)) items.push({ key: b, label: '⚠ باص ' + b + ' (غير موجود في شيت الطلاب)' }); });
+    const items = busOpts.loaded ? busOpts.buses.map(b => ({ key: String(b.bus), label: 'باص ' + b.bus + ' · ' + b.total + ' طالبًا' })) : []; // only the buses of the student sheet, never made-up ones
+    busVal.forEach(b => { if (!items.some(x => x.key === b)) items.push({ key: b, label: busOpts.loaded ? '⚠ باص ' + b + ' (غير موجود في شيت الطلاب)' : 'باص ' + b }); });
     renderTicks(busTicks, items, busVal);
+    if (busOpts.loaded) return;
+    const h = document.createElement('div'); h.className = 'hint busWait'; h.textContent = busOpts.failed ? 'تعذّر تحميل الباصات.' : busOpts.empty ? 'لا توجد باصات في سجل الطلاب.' : 'جارٍ تحميل الباصات…'; busTicks.appendChild(h);
+    if (busOpts.failed) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn secondary'; b.textContent = 'إعادة المحاولة'; b.addEventListener('click', () => { busOpts.failed = false; paintBuses(); loadBusOptions(); }); busTicks.appendChild(b); }
   }
   paintBuses();
   busTicks.addEventListener('change', e => { if (e.target.type !== 'checkbox') return; busVal = ticked(busTicks); paint(); if (o.onChange) o.onChange(busVal.length > 1 ? 'حُفظت الباصات (' + busVal.join('، ') + ')' : 'حُفظ الباص'); });
@@ -957,7 +960,7 @@ async function loadPwRequests() {
 
 // The buses of the student sheet (with the supervisors already tied to each): a drop-down, never free text.
 let busOpts = { loaded: false, buses: [] };
-async function loadBusOptions() { try { const d = await api({ action: 'busOptions' }); if (d.success) busOpts = { loaded: !!d.loaded, buses: d.buses || [] }; } catch (e) {} PE_LIVE.forEach(ed => { if (ed.el.isConnected) ed.refreshBuses(); }); }
+async function loadBusOptions() { try { const d = await api({ action: 'busOptions' }); if (d.success) busOpts = { loaded: !!d.loaded, buses: d.buses || [], empty: !d.loaded }; else busOpts.failed = true; } catch (e) { busOpts.failed = true; } PE_LIVE.forEach(ed => { if (ed.el.isConnected) ed.refreshBuses(); }); }
 async function loadUsersList() {
   // if the answer is slow, say so and offer a retry (the list must never sit on «loading» without a way out)
   const slowT = setTimeout(() => { if (usersListBody.querySelector('td') && /جاري التحميل/.test(usersListBody.textContent)) { usersListBody.innerHTML = '<tr><td colspan="5" style="text-align:center"><div class="hint">القائمة تأخرت. ما زال الطلب يعمل.</div></td></tr>'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn secondary'; b.textContent = 'إعادة التحميل'; b.addEventListener('click', loadUsersList); usersListBody.querySelector('td').appendChild(b); } }, 12000);
@@ -976,7 +979,7 @@ async function loadUsersList() {
       return;
     }
     usersListBody.innerHTML = '';
-    data.users.forEach(u => {
+    data.users.slice().reverse().forEach(u => { // the newest account first: it is the one being looked for
       const tr = document.createElement('tr'); tr.dataset.user = u.username; tr.dataset.find = (u.fullName + ' ' + u.username).toLowerCase();
       const tdWho = document.createElement('td'); tdWho.className = 'who';
       const nm = document.createElement('b'); nm.textContent = u.fullName; const sm = document.createElement('span'); sm.className = 'psum';
