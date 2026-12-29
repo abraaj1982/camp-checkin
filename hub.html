@@ -32,6 +32,9 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
 .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
 .who-badge{display:inline-flex;margin-top:8px;padding:4px 12px;border-radius:999px;background:var(--soft);color:var(--brand);font-weight:600;font-size:13px}
 /* tiles */
+.tgrp{border:1px solid rgba(var(--g),.55);background:rgba(var(--g),.13);border-radius:18px;padding:10px;margin-top:10px}
+.tgrp h3{margin:0 2px 8px;font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px}.tgrp h3::before{content:"";width:6px;height:18px;border-radius:99px;background:rgb(var(--g));flex:none}
+.tgrp .tile{gap:8px;padding:10px 8px}.tgrp .tile .i{width:36px;height:36px;font-size:18px}.tgrp .tile .t{font-size:14px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .tile{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:10px 12px;background:var(--card);min-height:62px;transition:border-color .15s,transform .05s}
 .tile .pill{flex-basis:100%}
@@ -399,6 +402,30 @@ function renderHeader() {
   document.getElementById('whoName').textContent = fullName;
 }
 
+// Many screens (the secretariat): related ones are gathered in a coloured box, the camp-day ones first. A few screens stay as a plain list.
+const TILE_GROUPS = [ // [colour, Arabic title, English title, the screens in this order]
+  ['218,156,40', 'الوصول والباصات', 'Arrival and buses', ['supervisor.html', 'supervisor.html#counter', 'reception.html', 'stages.html']],
+  ['190,108,62', 'المتابعة والإدارة', 'Follow-up and management', ['leader.html', 'reports.html', '#readiness', '#activity', '#users']],
+  ['74,122,160', 'الطلبة', 'Students', ['directory.html', 'busmove.html', 'newstudent.html']],
+  ['184,74,66', 'الصحة والخروج', 'Health and leaving', ['medical.html', 'custody.html', 'gate.html', 'nutrition.html']],
+  ['116,140,62', 'الأنشطة والإعلام', 'Activities and media', ['activities.html', 'tents.html', 'market.html', 'media.html', 'display.html']],
+  ['128,112,100', 'الخدمات', 'Services', ['shirts.html', 'lostfound.html', 'wristbands.html']]
+];
+function groupTiles(box) {
+  const all = Array.from(box.children);
+  box.className = 'tiles';
+  if (all.length <= 6) return;
+  const left = new Set(all), add = (colour, title, list) => {
+    if (!list.length) return;
+    const g = document.createElement('section'); g.className = 'tgrp'; g.style.setProperty('--g', colour);
+    const h = document.createElement('h3'); h.textContent = title; const t = document.createElement('div'); t.className = 'tiles';
+    list.forEach(a => { left.delete(a); t.appendChild(a); }); g.append(h, t); box.appendChild(g);
+  };
+  box.className = '';
+  TILE_GROUPS.forEach(x => add(x[0], hlang === 'en' ? x[2] : x[1], x[3].map(href => all.find(a => a.getAttribute('href') === href)).filter(Boolean)));
+  add('128,112,100', hlang === 'en' ? 'Other' : 'أخرى', Array.from(left));
+}
+
 function renderTiles() {
   const box = document.getElementById('tiles');
   box.innerHTML = '';
@@ -453,6 +480,7 @@ function renderTiles() {
     window.__pwAsk.then(showPwBadge);
   }
   document.getElementById('noTiles').style.display = box.children.length ? 'none' : 'block';
+  groupTiles(box);
   document.getElementById('adminArea').style.display = (can('manage') || can('support')) ? 'block' : 'none';
   // Support staff help with passwords/unlock only: no creating users, no editing permissions.
   document.getElementById('newUserBtn').style.display = can('manage') ? '' : 'none';
