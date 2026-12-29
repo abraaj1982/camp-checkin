@@ -394,7 +394,7 @@ function printReport() {
 function whenOf(iso) { const d = new Date(iso); return !iso || isNaN(d) ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d).replace(',', ''); }
 // What the report needs beyond the screen (the number of each class, the moves) is fetched ahead, so the button prints at once: a phone may refuse
 // to print when the press was seconds ago. Fetched again when the numbers of the screen change, and every 3 minutes.
-const ros = { sig: '', at: 0, busy: false, cls: null, moves: null, tid: null, fail: 0, why: '' };
+const ros = { special: [], sig: '', at: 0, busy: false, cls: null, moves: null, tid: null, fail: 0, why: '' };
 function rosNeeds() { return can('*') || can('reports'); }
 // The button waits from the first moment (also while the saved screen of last time is shown), until the data is here or two tries failed.
 function rosWait() { return rosNeeds() && !ros.cls && ros.fail < 2; }
@@ -412,6 +412,7 @@ async function rosLoad() {
       const [r, now, out] = await Promise.all([api('moveList'), api('printList').catch(() => null), api('busMoveFind').catch(() => null)]);
       // the teaching number of each student (today's students + those who withdrew); the report is printed without it if this fails
       if (now && now.success) { const m = {}; now.students.concat((out && out.gone) || []).forEach(s => { m[s.id] = s.tid || ''; }); ros.tid = m; }
+      if (out && out.success) ros.special = (out.movedList || []).filter(s => s.day && (s.day === 'fri') === (Number(s.cls) >= 7)); // he comes on the day of the other group
       if (r && r.success) { const n = {}; r.students.forEach(s => { n[s.cls] = (n[s.cls] || 0) + 1; }); ros.cls = Object.keys(n).sort((a, b) => a - b).map(k => ({ k: k, n: n[k] })); ros.moves = movesOf(r); } else ros.why = String((r && (r.code || r.error)) || 'NO_ANSWER').slice(0, 60);
     } else { const r = await api('reportData', { report: 'boardingSummary', filters: { groupBy: 'cls' } }); if (r && r.success) ros.cls = r.rows.map(x => ({ k: x.key, n: x.total })); }
   } catch (e) { ros.why = String((e && e.name) || 'ERROR'); /* printed without them, and the report says so, with the reason */ }
@@ -425,6 +426,13 @@ function movesOf(r) {
   (r.log || []).forEach(m => { const same = r.students.filter(s => s.name === m.name), who = same.length === 1 ? same[0] : {};
     String(m.note).split(' · ').forEach(part => { const x = /^(الفريق|الذهاب|الرجوع): نُقل من (.+?) إلى (.+?)(?: \((.*)\))?$/.exec(part); if (x) out.push({ name: m.name, id: who.id || '', cls: who.cls || '', kind: x[1], from: x[2], to: x[3], at: m.at, by: m.by }); }); });
   out.full = (r.log || []).length >= 30; return out;
+}
+// Students who arrive on the day of the other group: shown on the screen and first in the report.
+const busSay = b => /^\d+$/.test(b) ? L_().bus(b) : (b || '—');
+const dayOf = s => { const en = st.lang === 'en', f = en ? 'Friday' : 'الجمعة', w = en ? 'Wednesday' : 'الأربعاء', x = s.day === 'fri' ? [f, w, '4-6'] : [w, f, '7-11']; return en ? `${x[0]} instead of ${x[1]}, with grades ${x[2]}` : `${x[0]} بدل ${x[1]}، مع صفوف \u2066${x[2]}\u2069`; };
+function specialCard() {
+  if (!ros.special.length) return ''; const en = st.lang === 'en', l = L_();
+  return `<section class="card" id="specialCard" style="border:3px solid #C8372D;background:#FFF1D6;color:#3A1510"><h2 class="h2" style="margin:0 0 6px;color:inherit">⭐ ${en ? 'Special cases' : 'حالات خاصة'} (${ros.special.length})</h2>${ros.special.map(s => `<div style="padding:6px 0;line-height:1.7"><b>${esc(s.name)}</b> · ${esc(s.tid || s.id)} · ${esc(l.clsW + ' ' + s.cls)}<br>${en ? 'Comes on' : 'يأتي'} ${esc(dayOf(s))}<br>${en ? 'Arrival' : 'الذهاب'}: <b>${esc(busSay(s.go))}</b> · ${en ? 'Return' : 'الرجوع'}: <b>${esc(busSay(s.back))}</b></div>`).join('')}</section>`;
 }
 function printRoster() {
   if (rosWait()) return;
@@ -459,6 +467,7 @@ function printRoster() {
   pageMargin(false);
   $('printArea').innerHTML = `${printHead(l.rosterTitle, when)}
    <div class="pr-k"><div><b>${reg}</b><span>${l.nReg}</span></div><div><b>${added.length}</b><span>${l.nAdd}</span></div><div><b>${gone.length}</b><span>${l.nGone}</span></div><div><b>${coming}</b><span>${l.nSum}</span></div></div>
+   ${ros.special.length ? `<div class="keep"><h2>⭐ ${st.lang === 'en' ? 'Special cases: arriving on the day of the other group' : 'حالات خاصة: يصل في غير يوم صفّه'} (${ros.special.length})</h2><table class="upd"><tr><th>${l.student}</th>${tidH}<th>${l.cls}</th><th>${st.lang === 'en' ? 'Arrival day' : 'يوم الوصول'}</th><th>${st.lang === 'en' ? 'Arrival bus' : 'باص الذهاب'}</th><th>${st.lang === 'en' ? 'Return bus' : 'باص الرجوع'}</th></tr>${ros.special.map(s => `<tr class="chg"><td><b>${esc(s.name)}</b></td>${tidC(s.id)}<td>${esc(s.cls)}</td><td><b>${esc(dayOf(s))}</b></td><td>${esc(busSay(s.go))}</td><td>${esc(busSay(s.back))}</td></tr>`).join('')}</table></div>` : ''}
    ${can('*') ? `<div class="keep tm"><h2>${l.tmT}${moves ? ' (' + tMoves.length + ')' : ''}</h2>${!moves ? `<div>${l.movNo}${ros.why ? ' (' + esc(ros.why) + ')' : ''}</div>` : tMoves.length ? `<table><tr><th>${l.num}</th><th>${l.student}</th>${tidH}<th>${l.cls}</th><th>${l.tmFrom}</th><th>${l.tmTo}</th><th>${l.whenW}</th><th>${l.byW}</th></tr>${tMoves.map((m, i) => `<tr><td>${i + 1}</td><td><b>${esc(m.name)}</b></td>${tidC(m.id)}<td>${esc(m.cls)}</td><td class="fr">${esc(m.from)}</td><td class="to">${esc(m.to)}</td><td>${esc(whenOf(m.at))}</td><td>${esc(m.by)}</td></tr>`).join('')}</table>` : `<div>${l.tmNo}</div>`}</div>` : ''}
    ${sure ? `<table><tr><th>${l.grpW}</th><th>${l.nReg}</th><th>${l.nAdd}</th><th>${l.nGone}</th><th>${l.sumW}</th></tr>${line(l.g46, c1, true)}${line(l.g711, c2, false)}<tr><th>${l.sumW}</th><th>${reg}</th><th>${added.length}</th><th>${gone.length}</th><th>${coming}</th></tr></table>` : ''}
    ${x.noId ? `<div>⚠ ${esc(l.noId(x.noId))}</div>` : ''}
@@ -538,7 +547,7 @@ function render() {
   $('app').innerHTML = `${healthBar()}${arrivedBanner()}${st.stale ? `<div class="muted" style="font-size:12.5px;text-align:center;margin:0 0 8px">${esc(l.stale(st.savedAt ? new Date(st.savedAt).toLocaleString(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', hour12: false }, Date.now() - st.savedAt > 43200000 ? { day: 'numeric', month: 'long' } : {})) : ''))}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
   <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button>${ex.gone && ex.added ? `<button class="mini" id="rosterBtn" ${rosWait() ? 'disabled' : ''}>${rosWait() ? l.wait : l.printRoster}</button>` : ''}</div>
   ${grp('190,108,62', 'المتابعة', 'Follow-up', [alertsCard, `<div class="kpis">${hero}${kpi(l.remaining, left, '', left ? 'warn' : 'ok')}${kpi(l.arrivedBuses, arrived + ' / ' + buses.length, '', arrived === buses.length && buses.length ? 'ok' : '')}${kpi(l.withdrawn, s.withdrawn, l.withdrawnNote, s.withdrawn ? 'bad' : '')}</div>`, `<section class="card"><h2 class="h2" style="margin-bottom:8px">${x.cases}</h2>${casesHtml}</section>`])}
-  ${grp('74,122,160', 'الطلبة', 'Students', [goneCard, guardCard, byTeam ? `<section class="card"><h2 class="h2" style="margin-bottom:6px">${l.byTeam}</h2>${byTeam}</section>` : ''])}
+  ${grp('74,122,160', 'الطلبة', 'Students', [specialCard(), goneCard, guardCard, byTeam ? `<section class="card"><h2 class="h2" style="margin-bottom:6px">${l.byTeam}</h2>${byTeam}</section>` : ''])}
   ${grp('218,156,40', 'الوصول والباصات', 'Arrival and buses', [st.extra ? stagesHtml(ex) : '', donutHtml(s), `<div class="cols"><section class="card c2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 class="h2">${l.map}</h2><span style="display:flex;gap:6px;align-items:center">${st.canSetCamp ? `<button class="mini" id="campBtn">${st.picking ? l.setCampHint : l.setCamp}</button>` : ''}<span class="pill ok">● ${l.live}</span></span></div><div id="map"></div><div class="muted" style="font-size:12.5px;margin-top:8px">${st.camp ? l.note : l.campNone}</div></section>
   <aside class="c1" style="display:flex;flex-direction:column;gap:10px">${cards}</aside></div>`, `<section class="card"><h2 class="h2" style="margin-bottom:6px">${l.byBus}</h2>${buses.map(b => `<div class="brow"><span>${l.bus(esc(b.bus))}</span><div class="bar" style="margin:0"><i style="width:${b.total ? Math.round(b.boarded / b.total * 100) : 0}%"></i></div><span class="muted" style="text-align:end"><b style="color:var(--ink)">${b.boarded}</b> / ${b.total}${b.guardian ? ` · 🚗${b.guardian}` : ''}</span></div>`).join('')}</section>`, feed])}
   ${grp('184,74,66', 'الصحة والخروج', 'Health and leaving', [comm, st.extra ? clinicHtml(ex) : '', wds])}

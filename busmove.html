@@ -101,7 +101,7 @@ async function setStatus(s, op) {
   st.busy = false; st.ask = ''; render(); window.scrollTo({ top: 0 });
 }
 const chip = (k, v, t) => `<button class="chip ${st[k] === v ? 'on' : ''}" data-set="${k}" data-v="${esc(v)}">${esc(t)}</button>`;
-const row = s => `<button class="res" data-stu="${esc(s.id)}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="muted" style="font-size:13px">${esc(L().cls + ' ' + s.cls)} · ${esc(L().go + ': ' + say(s.go))} · ${esc(L().back + ': ' + say(s.back))}</span></span></button>`;
+const row = s => `<button class="res" data-stu="${esc(s.id)}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="muted" style="font-size:13px">${esc(L().cls + ' ' + s.cls)} · ${esc(L().go + ': ' + say(s.go))} · ${esc(L().back + ': ' + say(s.back))}</span>${s.day ? `<br><b style="color:#C8372D">⭐ ${esc(L().day + ': ' + L()[s.day])}</b>` : ''}</span></button>`;
 function view() {
   const l = L(), d = st.d, c = st.cur, msg = st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '';
   if (!d) return msg || '<div class="card muted">…</div>';

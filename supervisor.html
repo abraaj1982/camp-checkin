@@ -358,6 +358,23 @@ function stageCheck(s) { // does this student belong to the chosen stage? (the s
   if ((s.stagesOk || []).indexOf(x.id) === -1) return { ok: false, msg: L().notInStage(x.name) };
   return { ok: true, stage: x };
 }
+// A special case: he arrives with the other group (his class is not one of the classes of the arrival he belongs to), so nobody is surprised by him.
+function otherDay(s) {
+  const all = (st.roster && st.roster.allStages || []).filter(x => x.dir === 'in' && !x.tripOnly), g = Number(s.cls), ok = s.stagesOk || [], cur = chosenStage(); if (!g || !cur || cur.dir !== 'in' || cur.tripOnly) return null; // on the way home he is like the others
+  const has = x => { const n = (String(x.who).match(/\d+/g) || []).map(Number); return !n.length || (/\d-\d/.test(x.who) ? g >= n[0] && g <= n[1] : n.indexOf(g) !== -1); };
+  const now = all.find(x => ok.indexOf(x.id) !== -1 && !has(x)); return now ? { now: now, usual: all.find(x => has(x)) || null } : null;
+}
+const dayWord = x => x ? String(x.day || x.name).replace(/\s*\d.*$/, '') : '';
+function otherDayText(s, o) {
+  const en = st.lang === 'en', n = dayWord(o.now), u = dayWord(o.usual), cl = String(o.now.who).replace(/^\D*/, '');
+  return (en ? `Grade ${s.cls}. Comes on ${n} instead of ${u}, with grades ${cl}` : `الصف ${s.cls}. يأتي ${n} بدل ${u} مع صفوف \u2066${cl}\u2069`) + (s.back ? (en ? `. Returns on ${/^\d+$/.test(s.back) ? 'bus ' + s.back : s.back}` : `. رجوعه: ${/^\d+$/.test(s.back) ? 'باص ' + s.back : s.back}`) : '');
+}
+const OTHER_CSS = 'border:3px solid #C8372D;background:#FFF1D6;color:#3A1510;border-radius:14px;padding:12px;font-size:15px;line-height:1.7';
+function otherDayCard() {
+  const cur = chosenStage(); if (st.cur || MODE !== 'bus' || !st.roster || !cur || cur.dir !== 'in' || cur.tripOnly) return '';
+  const en = st.lang === 'en', l = st.roster.students.map(s => ({ s: s, o: otherDay(s) })).filter(x => x.o && x.s.state !== 'withdrawn'); if (!l.length) return '';
+  return `<section id="otherDay" style="${OTHER_CSS}"><b style="font-size:17px">⭐ ${en ? 'Special case on your bus' : 'حالة خاصة على باصك'}</b>${l.map(({ s, o }) => `<div style="margin-top:6px"><b>${esc(s.name)}</b> · ${esc(s.tid || s.id)}<br>${esc(otherDayText(s, o))}<br><b>${s.state === 'boarded' ? '✓ ' + (en ? 'Boarded' : 'صعد') : cur.id === o.now.id ? (en ? 'Expected with you now' : 'انتظره معك في هذه الرحلة') : (en ? 'Do not wait for him in this trip' : 'لا تنتظره في هذه الرحلة')}</b></div>`).join('')}</section>`;
+}
 function stageCard() {
   const l = L(), sn = stagesNow(), cur = chosenStage(); if (!sn || !cur) return '';
   const sug = sn.open, m = (st.roster.mineByStage || {})[cur.id];
@@ -859,6 +876,7 @@ function render() {
   $('app').innerHTML = `${failBox()}${busGone}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
   ${pickCard()}
   ${MODE === 'counter' ? '' : stageCard()}
+  ${otherDayCard()}
   ${countCard(c, left, l)}
   ${card}
   
@@ -1072,7 +1090,7 @@ function listCard(R, l) {
   return `<section class="card" id="lists"><div class="tabs" role="tablist">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
   <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span>${movedTag(s)}</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${pillOf(s)}</span></div>`).join('') : `<div class="muted">${tab === 'done' ? l.noneBoarded : l.allIn}</div>`}</div></section>`;
 }
-const movedTag = s => s.moved ? ` <span class="pill warn">🔁 ${L().dir === 'rtl' ? 'منقول' : 'Moved'}</span>` : '';
+const movedTag = s => MODE === 'bus' && otherDay(s) ? ` <span class="pill" style="background:#C8372D;color:#fff">⭐ ${st.lang === 'en' ? 'Special case' : 'حالة خاصة'}</span>` : s.moved ? ` <span class="pill warn">🔁 ${L().dir === 'rtl' ? 'منقول' : 'Moved'}</span>` : '';
 const thumb = id => { const u = photoOf(id); return u ? `<img src="${esc(u)}" alt="" style="width:34px;height:42px;object-fit:cover;border-radius:8px;flex:none">` : ''; };
 // The airport idea: the students who passed the reception point and are not on the bus yet, with their photos (latest first). A tap opens his card.
 function waitGrid() {
@@ -1190,7 +1208,7 @@ function curCard() {
   if (c.counter && c.state !== 'boarded' && perms.indexOf('*') !== -1) act += `<button class="btn alt full" style="margin-top:10px" onclick="counterCancel()">↩ ${k.undoC}</button>`;
   const exp = c.bagsExpected || 0;
   const bags = ''; // the bag count step is switched off (the bags team works outside the system)
-  return `<div class="card" style="border-color:${c.mine && !dup && !wd ? 'var(--brand)' : 'var(--line)'}"><div style="display:flex;gap:14px;align-items:center">${photoBox(c)}<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700">${l.student} ${esc(c.id)}${c.tid ? ` · <span class="muted" style="font-weight:600">${LK().tid} <bdi>${esc(c.tid)}</bdi></span>` : ''}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${capTag(c.team)}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}${c.bus ? `<span class="pill ${c.mine ? 'ok' : 'bad'}">${l.bus(c.bus)}</span>` : ''}${busNotes(c)}</div></div></div>${c.mine && (needC || c.counter) ? marks(c) : ''}${act}${bags}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.closeC}</button></div>`;
+  return `<div class="card" style="border-color:${c.mine && !dup && !wd ? 'var(--brand)' : 'var(--line)'}"><div style="display:flex;gap:14px;align-items:center">${photoBox(c)}<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700">${l.student} ${esc(c.id)}${c.tid ? ` · <span class="muted" style="font-weight:600">${LK().tid} <bdi>${esc(c.tid)}</bdi></span>` : ''}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${capTag(c.team)}${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}${c.bus ? `<span class="pill ${c.mine ? 'ok' : 'bad'}">${l.bus(c.bus)}</span>` : ''}${busNotes(c)}</div></div></div>${c.mine && otherDay(c) ? `<div style="${OTHER_CSS};margin-top:12px"><b>⭐ ${st.lang === 'en' ? 'Special case' : 'حالة خاصة'}</b><br>${esc(otherDayText(c, otherDay(c)))}</div>` : ''}${c.mine && (needC || c.counter) ? marks(c) : ''}${act}${bags}<button class="btn alt full" style="margin-top:8px;min-height:44px;font-size:14px" onclick="resetCur()">${l.closeC}</button></div>`;
 }
 // My reports: only what THIS supervisor sent, with the status the leader gave it.
 async function loadMyReports() { if (!navigator.onLine) return; try { const r = await api({ action: 'myCases' }); if (r.success) { st.myRep = r.cases; store.set('myrep', r.cases); render(); } } catch (e) {} }
