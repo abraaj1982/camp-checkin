@@ -99,7 +99,7 @@ const T = {
   eta: (m, km) => 'يصل خلال ~' + m + ' د (' + km + ' كم)', arrivedOk: 'وصل المخيم ✓', ping: '🔔 نبّه المشرف', pinged: '✓ أُرسل التنبيه', wa: '💬 واتساب', waMsg: (b, u) => 'السلام عليكم، نرجو فتح صفحة تسجيل الحضور لتشغيل تتبع الباص ' + b + ':\n' + u, pingFail: 'تعذّر إرسال التنبيه', speed: k => k + ' كم/س', call: '📞 اتصال', missingBtn: n => '👥 لم يصعدوا بعد (' + n + ')', allIn: 'اكتمل الباص ✓', noPhone: 'لا رقم للمشرف',
   medOpen: 'حالات طبية مفتوحة', medUrgent: n => n + ' عاجلة', phones: 'هواتف بالأمانات', bags: 'حقائب بالأمانات', withdrawOpen: 'استئذان خروج مفتوح',
   nextEvent: 'الفعالية القادمة', d: 'ي', h: 'س', m: 'د', setCamp: '📍 تحديد موقع المخيم', setCampHint: 'اضغط على الخريطة في مكان المخيم', campSaved: 'حُفظ موقع المخيم', campNone: 'لم يُحدَّد موقع المخيم بعد (لحساب وقت الوصول والوصول التلقائي).',
-  sound: '🔔 صوت التنبيهات', soundOff: '🔕 الصوت متوقف', printReport: '🖨 طباعة التقرير', printRoster: '🖨 تقرير حالة الطلاب', rosterTitle: 'تقرير حالة الطلاب: الإضافات والانسحابات', grpW: 'المجموعة', g46: 'الصفوف 4–6', g711: 'الصفوف 7–11', sumW: 'المجموع', busW: 'الباص', addWhen: 'أُضيف في', addWho: 'أضافه', goneWhy: 'وقت الانسحاب والسبب', nobody: 'لا يوجد', clsN: g => 'الصفوف ' + g, updCls: 'تحديث عدد الطلبة في كل صف', updTeam: 'تحديث عدد الطلبة في كل فريق', wasN: 'قبل', plusN: 'أُضيف', minusN: 'انسحب', nowN: 'العدد الآن', chg: 'أين صار التغيير', chgNote: 'السطر الملوّن = فيه تغيير', noCls: 'تعذّر تحميل أعداد الصفوف، أعد الطباعة.', wait: '⏳ يُجهَّز تقرير حالة الطلاب…', movT: 'تغيير الباصات: من وإلى', tmT: 'تغيير الصفوف (الفرق): من وإلى', tidW: 'رقم التدريس', tmFrom: 'من فريق', tmTo: 'إلى فريق', tmNo: 'لم ينتقل أحد من فريق إلى فريق', cameFrom: 'جاء من', wentTo: 'انتقل إلى', movW: 'التغيير في', fromW: 'من', toW: 'إلى', whenW: 'متى', byW: 'من عمله', movK: { 'الفريق': 'الفريق', 'الذهاب': 'باص الذهاب', 'الرجوع': 'باص الرجوع' }, mov30: 'آخر 30 حركة فقط', movNo: 'تعذّر تحميل حركات التغيير، حدّث الصفحة وأعد الطباعة.', printAbsent: '🖨 كشف من لم يصعد', absentTitle: 'كشف من لم يصعد', reportTitle: 'تقرير حالة المخيم', at: 'في',
+  sound: '🔔 صوت التنبيهات', soundOff: '🔕 الصوت متوقف', printReport: '🖨 طباعة التقرير', printRoster: '🖨 تقرير حركة الطلاب', rosterTitle: 'تقرير حركة الطلاب: الإضافات والانسحابات والتنقلات', grpW: 'المجموعة', g46: 'الصفوف 4–6', g711: 'الصفوف 7–11', sumW: 'المجموع', busW: 'الباص', addWhen: 'أُضيف في', addWho: 'أضافه', goneWhy: 'وقت الانسحاب والسبب', nobody: 'لا يوجد', clsN: g => 'الصفوف ' + g, updCls: 'تحديث عدد الطلبة في كل صف', updTeam: 'تحديث عدد الطلبة في كل فريق', wasN: 'قبل', plusN: 'أُضيف', minusN: 'انسحب', nowN: 'العدد الآن', chg: 'أين صار التغيير', chgNote: 'السطر الملوّن = فيه تغيير', noCls: 'تعذّر تحميل أعداد الصفوف، أعد الطباعة.', wait: '⏳ يُجهَّز تقرير حالة الطلاب…', movT: 'تغيير الباصات: من وإلى', tmT: 'تغيير الصفوف (الفرق): من وإلى', tidW: 'رقم التدريس', tmFrom: 'من فريق', tmTo: 'إلى فريق', tmNo: 'لم ينتقل أحد من فريق إلى فريق', cameFrom: 'جاء من', wentTo: 'انتقل إلى', movW: 'التغيير في', fromW: 'من', toW: 'إلى', whenW: 'متى', byW: 'من عمله', movK: { 'الفريق': 'الفريق', 'الذهاب': 'باص الذهاب', 'الرجوع': 'باص الرجوع' }, mov30: 'آخر 30 حركة فقط', movNo: 'تعذّر تحميل حركات التغيير، حدّث الصفحة وأعد الطباعة.', printAbsent: '🖨 كشف من لم يصعد', absentTitle: 'كشف من لم يصعد', reportTitle: 'تقرير حالة المخيم', at: 'في',
   noMap: 'تعذّر تحميل الخريطة. تظهر الحالة في القائمة.', offline: 'غير متصل. تُعرض آخر بيانات.', loading: 'جارٍ التحميل...', stale: t => 'آخر تحديث ' + t + ' · يتجدد تلقائيًا', err: 'تعذّر تحميل البيانات.', note: 'الموقع من هاتف المشرف، ويتحدّث ما دامت شاشته مفتوحة.',
   withGuardian: '🚗 حضر مع ولي الأمر (ليس بالباص)', actions: { board: 'صعد', undo: 'تراجع', withdraw: 'استأذن للخروج', readmit: 'أُعيد للمخيم' }, num: '#', student: 'الطالب', team: 'الفريق', cls: 'الصف' },
  en: { dir: 'ltr', title: 'Dashboard', sub: 'Live camp overview', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light', of: 'of', bus: n => 'Bus ' + n,
@@ -109,7 +109,7 @@ const T = {
   eta: (m, km) => 'Arrives in ~' + m + ' min (' + km + ' km)', arrivedOk: 'At camp ✓', ping: '🔔 Alert supervisor', pinged: '✓ Alert sent', wa: '💬 WhatsApp', waMsg: (b, u) => 'Please open the bus check-in page to switch on tracking for bus ' + b + ':\n' + u, pingFail: 'Could not send the alert', speed: k => k + ' km/h', call: '📞 Call', missingBtn: n => '👥 Not boarded yet (' + n + ')', allIn: 'Bus complete ✓', noPhone: 'No supervisor phone',
   medOpen: 'Open medical cases', medUrgent: n => n + ' urgent', phones: 'Phones in custody', bags: 'Bags in custody', withdrawOpen: 'Open withdrawals',
   nextEvent: 'Next event', d: 'd', h: 'h', m: 'm', setCamp: '📍 Set camp location', setCampHint: 'Click the camp location on the map', campSaved: 'Camp location saved', campNone: 'Camp location not set yet (needed for arrival time and automatic arrival).',
-  sound: '🔔 Alert sound', soundOff: '🔕 Sound off', printReport: '🖨 Print report', printRoster: '🖨 Student changes report', rosterTitle: 'Student status: added and withdrawn', grpW: 'Group', g46: 'Grades 4–6', g711: 'Grades 7–11', sumW: 'Total', busW: 'Bus', addWhen: 'Added at', addWho: 'Added by', goneWhy: 'Withdrawn at, and why', nobody: 'None', clsN: g => 'Grades ' + g, updCls: 'Students in each class now', updTeam: 'Students in each team now', wasN: 'Before', plusN: 'Added', minusN: 'Withdrew', nowN: 'Now', chg: 'What changed', chgNote: 'Coloured line = changed', noCls: 'The class numbers did not load; print again.', wait: '⏳ Preparing the student report…', movT: 'Bus changes (from and to)', tmT: 'Moved from team to team', tidW: 'Teaching no.', tmFrom: 'From team', tmTo: 'To team', tmNo: 'Nobody moved between teams', cameFrom: 'came from', wentTo: 'moved to', movW: 'Changed', fromW: 'From', toW: 'To', whenW: 'When', byW: 'By', movK: { 'الفريق': 'Team', 'الذهاب': 'Bus going', 'الرجوع': 'Bus back' }, mov30: 'The latest 30 only', movNo: 'The changes did not load; refresh the page and print again.', printAbsent: '🖨 Not-boarded list', absentTitle: 'Students not boarded', reportTitle: 'Camp status report', at: 'at',
+  sound: '🔔 Alert sound', soundOff: '🔕 Sound off', printReport: '🖨 Print report', printRoster: '🖨 Student changes report', rosterTitle: 'Student changes: added, withdrawn and moved', grpW: 'Group', g46: 'Grades 4–6', g711: 'Grades 7–11', sumW: 'Total', busW: 'Bus', addWhen: 'Added at', addWho: 'Added by', goneWhy: 'Withdrawn at, and why', nobody: 'None', clsN: g => 'Grades ' + g, updCls: 'Students in each class now', updTeam: 'Students in each team now', wasN: 'Before', plusN: 'Added', minusN: 'Withdrew', nowN: 'Now', chg: 'What changed', chgNote: 'Coloured line = changed', noCls: 'The class numbers did not load; print again.', wait: '⏳ Preparing the student report…', movT: 'Bus changes (from and to)', tmT: 'Moved from team to team', tidW: 'Teaching no.', tmFrom: 'From team', tmTo: 'To team', tmNo: 'Nobody moved between teams', cameFrom: 'came from', wentTo: 'moved to', movW: 'Changed', fromW: 'From', toW: 'To', whenW: 'When', byW: 'By', movK: { 'الفريق': 'Team', 'الذهاب': 'Bus going', 'الرجوع': 'Bus back' }, mov30: 'The latest 30 only', movNo: 'The changes did not load; refresh the page and print again.', printAbsent: '🖨 Not-boarded list', absentTitle: 'Students not boarded', reportTitle: 'Camp status report', at: 'at',
   noMap: 'Could not load the map. Status is shown in the list.', offline: 'Offline. Showing the latest data.', loading: 'Loading...', stale: t => 'Last update ' + t + ' · renews by itself', err: 'Could not load data.', note: 'Location comes from the supervisor’s phone and updates while his screen is open.',
   withGuardian: '🚗 arrived with guardian (not by bus)', actions: { board: 'boarded', undo: 'undone', withdraw: 'asked to leave', readmit: 're-admitted' }, num: '#', student: 'Student', team: 'Team', cls: 'Class' }
 };
@@ -406,25 +406,39 @@ function rosNeeds() { return can('*') || can('reports'); }
 // The button waits from the first moment (also while the saved screen of last time is shown), until the data is here or two tries failed.
 function rosWait() { return rosNeeds() && !ros.cls && ros.fail < 2; }
 function rosSig() { const x = st.extra || {}; return JSON.stringify([x.coming, (x.added || []).map(s => s.id), (x.gone || []).map(s => s.id), (x.byTeam || []).map(t => [t.team, t.total])]); }
+// Asked the moment the page opens, together with the screen itself (not after it), so the report is ready sooner.
+let rosEarly = null;
+async function rosFetch() {
+  const o = { cls: null, moves: null, tid: null, special: null, n: null, why: '' };
+  // the print fonts are on the phone before the press
+  const fonts = document.fonts ? Promise.race([Promise.all(['400', '700'].map(w => document.fonts.load(w + ' 12px PlexArabic', 'اب 12'))).catch(() => 0), new Promise(z => setTimeout(z, 3000))]) : 0;
+  try {
+    if (can('*')) { // the administrator: one request brings the students (for the classes) and the moves
+      const [r, now, out] = await Promise.all([api('moveList'), api('printList').catch(() => null), api('busMoveFind').catch(() => null)]);
+      // the teaching number of each student (today's students + those who withdrew); the report is printed without it if this fails
+      if (now && now.success) { const m = {}; now.students.concat((out && out.gone) || []).forEach(s => { m[s.id] = s.tid || ''; }); o.tid = m; }
+      if (out && out.success) o.special = (out.movedList || []).filter(s => s.day && (s.day === 'fri') === (Number(s.cls) >= 7)).map(s => ({ id: s.id, name: s.name, tid: s.tid, cls: s.cls, day: s.day, go: s.go, back: s.back })); // he comes on the day of the other group
+      if (r && r.success) { const n = {}; r.students.forEach(s => { n[s.cls] = (n[s.cls] || 0) + 1; }); o.n = r.students.length; o.cls = Object.keys(n).sort((a, b) => a - b).map(k => ({ k: k, n: n[k] })); o.moves = movesOf(r); } else o.why = String((r && (r.code || r.error)) || 'NO_ANSWER').slice(0, 60);
+    } else { const r = await api('reportData', { report: 'boardingSummary', filters: { groupBy: 'cls' } }); if (r && r.success) o.cls = r.rows.map(x => ({ k: x.key, n: x.total })); }
+  } catch (e) { o.why = String((e && e.name) || 'ERROR'); /* printed without them, and the report says so, with the reason */ }
+  await fonts; return o;
+}
+// Kept on this phone for 10 minutes and used only if the numbers of the screen are the same; fast.js drops it with any save and it goes at sign-out.
+const rosKey = () => 'mk_f_ros' + String(token || '').slice(-16);
+function rosKept(sig) { try { const k = JSON.parse(sessionStorage.getItem(rosKey()) || 'null'); if (!k || k.sig !== sig || Date.now() - k.at > 600000) return; ros.cls = k.cls; ros.moves = k.moves; if (k.moves) k.moves.full = k.full; ros.tid = k.tid; ros.special = k.special || []; } catch (e) {} }
 async function rosLoad() {
   if (!st.extra || !rosNeeds() || ros.busy) return;
   if (st.stale || st.err) { if (!ros.cls && ros.fail < 2) { ros.fail++; ros.why = 'NO_CONNECTION'; if (ros.fail < 2) setTimeout(poll, 2000); render(); } return; } // no connection twice: print what the screen has
   const sig = rosSig(); if (sig === ros.sig && Date.now() - ros.at < 180000) return;
-  if (sig !== ros.sig) { ros.cls = null; ros.fail = 0; } // old numbers must not be printed
+  if (sig !== ros.sig) { ros.cls = null; ros.fail = 0; rosKept(sig); } // old numbers must not be printed
   ros.busy = true; ros.why = ''; render();
-  try {
-    // the print fonts are on the phone before the press
-    if (document.fonts) await Promise.race([Promise.all(['400', '700'].map(w => document.fonts.load(w + ' 12px PlexArabic', 'اب 12'))).catch(() => 0), new Promise(z => setTimeout(z, 3000))]);
-    if (can('*')) { // the administrator: one request brings the students (for the classes) and the moves
-      const [r, now, out] = await Promise.all([api('moveList'), api('printList').catch(() => null), api('busMoveFind').catch(() => null)]);
-      // the teaching number of each student (today's students + those who withdrew); the report is printed without it if this fails
-      if (now && now.success) { const m = {}; now.students.concat((out && out.gone) || []).forEach(s => { m[s.id] = s.tid || ''; }); ros.tid = m; }
-      if (out && out.success) ros.special = (out.movedList || []).filter(s => s.day && (s.day === 'fri') === (Number(s.cls) >= 7)); // he comes on the day of the other group
-      if (r && r.success) { const n = {}; r.students.forEach(s => { n[s.cls] = (n[s.cls] || 0) + 1; }); ros.cls = Object.keys(n).sort((a, b) => a - b).map(k => ({ k: k, n: n[k] })); ros.moves = movesOf(r); } else ros.why = String((r && (r.code || r.error)) || 'NO_ANSWER').slice(0, 60);
-    } else { const r = await api('reportData', { report: 'boardingSummary', filters: { groupBy: 'cls' } }); if (r && r.success) ros.cls = r.rows.map(x => ({ k: x.key, n: x.total })); }
-  } catch (e) { ros.why = String((e && e.name) || 'ERROR'); /* printed without them, and the report says so, with the reason */ }
+  const early = rosEarly; rosEarly = null;
+  let o = await (early || rosFetch());
+  if (early && (!o.cls || (o.n !== null && o.n !== Number(st.extra.coming)))) o = await rosFetch(); // asked before the screen's numbers and not the same: ask again
+  if (o.cls) { ros.cls = o.cls; ros.moves = o.moves; ros.tid = o.tid || ros.tid; ros.special = o.special || ros.special; } ros.why = o.why;
   ros.sig = sig; ros.busy = false;
-  if (ros.cls) { ros.at = Date.now(); ros.fail = 0; } else { ros.at = 0; ros.fail++; if (ros.fail < 2) setTimeout(rosLoad, 1500); } // failed: once more now, then with every refresh
+  if (o.cls) { ros.at = Date.now(); ros.fail = 0; try { sessionStorage.setItem(rosKey(), JSON.stringify({ sig: sig, at: ros.at, cls: ros.cls, moves: ros.moves, full: !!(ros.moves && ros.moves.full), tid: ros.tid, special: ros.special })); } catch (e) { /* full: it waits next time */ } }
+  else { ros.at = 0; ros.fail++; if (ros.fail < 2) setTimeout(rosLoad, 1500); } // failed: once more now, then with every refresh
   render();
 }
 // «الرجوع: نُقل من باص 3 إلى باص 1 (السبب) · …» -> one line for each change. The reason is not printed (it may be private).
@@ -589,6 +603,7 @@ setInterval(() => { if (!document.hidden && navigator.onLine) loadWeather(); }, 
 setInterval(() => { if (!document.hidden && navigator.onLine) loadProgram(); }, 600000); // the card follows the clock; the programme itself rarely changes // the weather changes slowly: every 30 minutes
 setInterval(() => { const e = $('cd'); if (e && st.extra && st.extra.nextEvent) e.textContent = countdown(st.extra.nextEvent.startsAt); }, 30000);
 window.mkFastQuiet = true; // the screen shows its own «last update» line
+if (rosNeeds() && navigator.onLine) rosEarly = rosFetch();
 render(); poll(); mkFast(loadWeather, ['weather']); mkFast(loadProgram, ['dayProgram']);
 </script>
 <div id="printArea"></div>
