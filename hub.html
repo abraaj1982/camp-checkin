@@ -69,12 +69,14 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
 .preset:hover{border-color:var(--brand)}
 /* permission editor: a live summary, ready roles, then sections of switches (one row = one permission, with what it opens) */
 .pe{display:flex;flex-direction:column;gap:12px;margin-top:12px}
-.pe-sum{position:sticky;top:0;z-index:4;background:var(--brand);color:var(--btnink);border-radius:16px;padding:12px 14px}
-.pe-sum b{font-size:15.5px}
-.pe-sum .pe-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.pe-sum .pe-chips span{background:rgba(255,255,255,.16);border-radius:999px;padding:2px 10px;font-size:12.5px}
-.pe-sum .pe-warn{margin-top:8px;font-size:13px;line-height:1.6}
-.pe-sum .pe-undo{margin-top:8px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+/* the bar at the top keeps ONE height and lets touches through: it used to grow with every permission, so the rows moved under the finger */
+.pe-sum{position:sticky;top:env(safe-area-inset-top,0px);z-index:4;background:var(--brand);color:var(--btnink);border-radius:14px;padding:0 14px;height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;white-space:nowrap;overflow:hidden}
+.pe-sum b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis}.pe-sum button{pointer-events:auto;flex:none}
+.pe-more{border-radius:16px;padding:12px 14px;background:var(--soft);color:var(--ink)}
+.pe-more .pe-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pe-more .pe-chips span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px}
+.pe-more .pe-warn{margin-top:8px;font-size:13px;line-height:1.6}
+.pe-sum .pe-undo{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
 .pe-roles{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 10px}
 .pe-roles .lbl{width:100%;font-size:13px;color:var(--muted)}
 .pe-roles button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;min-height:38px;cursor:pointer}
@@ -83,7 +85,8 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
 .pe-sec>h4,.pe-sec>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:8px 0;font-size:15px;font-weight:700}
 .pe-sec>summary{cursor:pointer}
 .pe-sec .pe-n{font-size:12.5px;font-weight:500;color:var(--muted)}
-.pe-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.pe-row,.tick,.rowBtn,.pe-roles button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.pe-row{display:flex;align-items:center;gap:12px;padding:10px 0;min-height:52px;border-top:1px solid var(--line);cursor:pointer}
 .pe-row .tx{flex:1;min-width:0}
 .pe-row .tx b{display:block;font-size:14.5px}
 .pe-row .tx small{display:block;color:var(--muted);font-size:12.5px;line-height:1.5}
@@ -103,7 +106,9 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
 .creds{border:1.5px solid var(--field);border-radius:16px;padding:14px;margin-top:10px;background:var(--card)}.creds .ct{font-weight:800;margin-bottom:8px}.creds .cr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--field)}.creds .cr bdi{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700;direction:ltr;unicode-bidi:isolate;user-select:all}.creds .cn{font-size:12.5px;color:var(--muted,#7a6a5f);margin:8px 0}
 .pwbtn{flex:none;border:1px solid var(--field);background:var(--card);color:var(--brand);border-radius:14px;padding:0 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .edHead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.saved{position:sticky;bottom:10px;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--okbg);color:var(--ok);font-weight:600;text-align:center;display:none;box-shadow:var(--shadow)}.saved.show{display:block}.saved.bad{background:var(--badbg);color:var(--bad)}
+.saved{position:sticky;bottom:10px;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--okbg);color:var(--ok);font-weight:600;text-align:center;visibility:hidden;pointer-events:none;box-shadow:var(--shadow)}.saved.show{visibility:visible}.saved button{pointer-events:auto;margin-inline-start:10px;font:inherit;border:1px solid currentColor;background:transparent;color:inherit;border-radius:10px;padding:4px 14px;min-height:40px}
+/* while a user is open, only he is on the screen: the list above no longer moves him, and closing returns to the same place in the list */
+#adminArea.editing>*:not(#usersListCard),#adminArea.editing #usersListCard>h2,#adminArea.editing #usersListCard>.ulHead,#adminArea.editing #usersListCard>table{display:none!important}.saved.bad{background:var(--badbg);color:var(--bad)}
 #bulletinList>div{padding:10px 0;border-top:1px solid var(--line)}#bulletinList>div:first-child{border-top:0;padding-top:0}
 /* printed list of the users and their permissions (never contains passwords) */
 /* the two occasional tools (staff follow-up, readiness): small one-line cards, like a tile, not big blocks */
@@ -380,8 +385,9 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 });
 
 async function api(payload) {
-  const res = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)) });
-  return res.json();
+  const stop = new AbortController(), slow = setTimeout(() => stop.abort(), ['resetEventData', 'photosDeleteAll'].indexOf(payload.action) !== -1 ? 300000 : 45000);
+  try { const res = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)), signal: stop.signal }); return await res.json(); }
+  finally { clearTimeout(slow); }
 }
 
 document.getElementById('feedKeyBtn').addEventListener('click', async () => {
@@ -497,7 +503,6 @@ async function loadAdminData() {
   if (can('manage') || can('support')) loadUsersList(); // first: the list never waits for the permission catalogue
   if (can('manage') && !catalog) newScreens.innerHTML = '<div class="hint">جارٍ تحميل الصلاحيات…</div>';
   if (can('manage')) { try { await ensureCatalog(); applyPresetToNewForm(); } catch (err) { catalog = null; try { applyPresetToNewForm(); } catch (e) {} } }
-  if (role === 'admin') { try { const d = await api({ action: 'resetPreview' }); if (d.success) showPinState(d.hasPin); } catch (e) {} }
 }
 function applyView() {
   const on = location.hash === '#users' && (can('manage') || can('support'));
@@ -592,6 +597,7 @@ function permEditor(o) {
   keys.sort((a, b) => secIdx(a) - secIdx(b) || ((metaOrder.indexOf(a) + 1 || 999) - (metaOrder.indexOf(b) + 1 || 999)));
   const root = document.createElement('div'); root.className = 'pe';
   const sum = document.createElement('div'); sum.className = 'pe-sum'; sum.setAttribute('aria-live', 'polite'); root.appendChild(sum);
+  const more = document.createElement('div'); more.className = 'pe-more'; // the names and the warnings: last, where their height moves nothing
   let undoList = null;
 
   // ready roles: folded by default (13 buttons would push the permissions down); applying one can be undone
@@ -649,17 +655,19 @@ function permEditor(o) {
   commBox.appendChild(cl); commBox.appendChild(comm); renderTicks(comm, catalog ? actCommItems() : [], (o.committees || []).filter(c => ACT_COMMS.indexOf(c) !== -1));
   comm.addEventListener('change', e => { if (e.target.type === 'checkbox' && o.onChange) o.onChange('حُفظت لجنة الأنشطة'); });
   (boxes.act || root).appendChild(commBox);
+  root.appendChild(more);
 
   function paint() {
     const list = keys.filter(k => on.has(k));
-    sum.innerHTML = ''; const t = document.createElement('b'); t.textContent = list.length ? 'سيرى ' + list.length + (list.length === 1 ? ' شاشة / صلاحية' : ' شاشات / صلاحيات') : 'لن يرى أي شاشة بعد'; sum.appendChild(t);
-    if (list.length) { const c = document.createElement('div'); c.className = 'pe-chips'; list.forEach(k => { const x = document.createElement('span'); x.textContent = permName(k); c.appendChild(x); }); sum.appendChild(c); }
+    const noBus = on.has('checkin') && !on.has('allbuses') && !busVal.length;
+    sum.innerHTML = ''; more.innerHTML = ''; const t = document.createElement('b'); t.textContent = list.length ? 'سيرى ' + list.length + (list.length === 1 ? ' شاشة / صلاحية' : ' شاشات / صلاحيات') : 'لن يرى أي شاشة بعد'; if (noBus) t.textContent += ' · ⚠ اختر الباص'; sum.appendChild(t);
+    if (list.length) { const c = document.createElement('div'); c.className = 'pe-chips'; list.forEach(k => { const x = document.createElement('span'); x.textContent = permName(k); c.appendChild(x); }); more.appendChild(c); }
     const warn = [];
-    if (on.has('checkin') && !on.has('allbuses') && !busVal.length) warn.push('⚠ «تسجيل الحضور» مفعّلة بلا باص: اختر الباص من قسم الباصات.');
+    if (noBus) warn.push('⚠ «تسجيل الحضور» مفعّلة بلا باص: اختر الباص من قسم الباصات.');
     if (busVal.length > 1) warn.push('🚌 مسؤول عن ' + busVal.length + ' باصات (' + busVal.join('، ') + '): يختار الباص من شاشته ويتنقّل بينها.');
     if (on.has('results') || on.has('verify')) warn.push('⚠ صلاحية من النظام القديم مفعّلة (تُظهر «اللجنة الإعلامية» القديمة). أطفئها إن لم يكن يحتاجها.');
     const sens = list.filter(k => PERM_META[k] && PERM_META[k][3]).length; if (sens) warn.push('🔒 ' + sens + ' صلاحية حساسة: امنحها لأقل عدد ممكن.');
-    warn.forEach(w => { const d = document.createElement('div'); d.className = 'pe-warn'; d.textContent = w; sum.appendChild(d); });
+    warn.forEach(w => { const d = document.createElement('div'); d.className = 'pe-warn'; d.textContent = w; more.appendChild(d); }); more.hidden = !more.children.length;
     if (undoList) { const u = document.createElement('button'); u.type = 'button'; u.className = 'pe-undo'; u.textContent = 'تراجع عن تطبيق الدور';
       u.addEventListener('click', () => { const back = undoList; undoList = null; setPerms(back, 'أُعيدت الصلاحيات السابقة', false); }); sum.appendChild(u); }
     PERM_SECS.forEach(([id]) => { if (counts[id]) { const n = keys.filter(k => secOf(k) === id && on.has(k)).length; counts[id].textContent = n ? n + ' مفعّلة' : ''; } });
@@ -689,14 +697,19 @@ function ticked(container) {
   return Array.prototype.slice.call(container.querySelectorAll('input:checked')).map(i => i.value);
 }
 
+let catWait = null; // one request at a time, whoever asks
 let catalog = null; // { permissions:[{key,label,group}], committees:[{id,name,type}] }
 
 async function ensureCatalog() {
   if (catalog) return catalog;
-  const data = await api({ action: 'getCatalog' });
-  if (!data.success) throw new Error(data.error || 'تعذّر تحميل الصلاحيات');
-  catalog = data;
-  return catalog;
+  // the names of the permissions hardly ever change: the last ones are used at once, and refreshed behind
+  if (!catWait) catWait = api({ action: 'getCatalog' }).then(data => {
+    if (!data.success) throw new Error(data.error || 'تعذّر تحميل الصلاحيات');
+    try { localStorage.setItem('mk_perm_catalog', JSON.stringify({ permissions: data.permissions, committees: data.committees })); } catch (e) {}
+    return catalog = data;
+  }).finally(() => { catWait = null; });
+  try { const k = JSON.parse(localStorage.getItem('mk_perm_catalog') || 'null'); if (k && k.permissions && k.permissions.length && k.committees) { catWait.catch(() => {}); return catalog = k; } } catch (e) {}
+  return catWait;
 }
 
 // Screens cancelled after the planning meeting (finance/budgets) are hidden from the tick-boxes.
@@ -964,9 +977,9 @@ async function loadBusOptions() { try { const d = await api({ action: 'busOption
 async function loadUsersList() {
   // if the answer is slow, say so and offer a retry (the list must never sit on «loading» without a way out)
   const slowT = setTimeout(() => { if (usersListBody.querySelector('td') && /جاري التحميل/.test(usersListBody.textContent)) { usersListBody.innerHTML = '<tr><td colspan="5" style="text-align:center"><div class="hint">القائمة تأخرت. ما زال الطلب يعمل.</div></td></tr>'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn secondary'; b.textContent = 'إعادة التحميل'; b.addEventListener('click', loadUsersList); usersListBody.querySelector('td').appendChild(b); } }, 12000);
-  const busP = loadBusOptions(); // both requests run at the same time (the list used to wait for the bus numbers first)
+  loadBusOptions(); // on its own: the list never waits for it
   try {
-    const data = await api({ action: 'listUsers' }); await busP;
+    const data = await api({ action: 'listUsers' });
     clearTimeout(slowT);
     if (!data.success) {
       usersListBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: var(--sap-red);"></td></tr>';
@@ -991,9 +1004,7 @@ async function loadUsersList() {
 
       const tdStatus = document.createElement('td'); tdStatus.className = 'stt';
       const badge = document.createElement('span');
-      if (!u.active) { badge.className = 'badge badge-disabled'; badge.textContent = 'معطَّل'; }
-      else if (u.locked) { badge.className = 'badge badge-locked'; badge.textContent = 'مقفول'; }
-      else { badge.className = 'badge badge-active'; badge.textContent = 'نشط'; }
+      paintBadge(badge, u);
       tdStatus.appendChild(badge); tr.appendChild(tdStatus);
 
       const tdActions = document.createElement('td'); tdActions.className = 'act';
@@ -1033,9 +1044,15 @@ function makePassword() {
 }
 
 // User file: every change saves by itself (no "save" button).
+let editTurn = 0;
 async function openEditor(u, passwordOnly) {
+  // the screen answers the touch at once; a second touch meanwhile can never open him twice
+  const turn = ++editTurn, area = document.getElementById('adminArea'), row0 = document.querySelector('tr[data-user="' + CSS.escape(u.username) + '"]');
+  setMsg(usersListMsg, '', ''); editBox.innerHTML = '<div class="editBox"><div class="hint">جارٍ فتح ' + escH(u.fullName) + '…</div></div>';
+  area.classList.add('editing'); editBox.scrollIntoView({ block: 'start' });
+  const closeEditor = () => { editTurn++; editBox.innerHTML = ''; area.classList.remove('editing'); const back = document.querySelector('tr[data-user="' + CSS.escape(u.username) + '"]') || row0; if (back) back.scrollIntoView({ block: 'center' }); };
+  if (!passwordOnly) { try { await ensureCatalog(); } catch (err) { if (turn === editTurn) { closeEditor(); setMsg(usersListMsg, '❌ ' + err.message, 'error'); } return; } if (turn !== editTurn) return; }
   editBox.innerHTML = '';
-  if (!passwordOnly) { try { await ensureCatalog(); } catch (err) { setMsg(usersListMsg, '❌ ' + err.message, 'error'); return; } }
 
   const box = document.createElement('div');
   box.className = 'editBox';
@@ -1043,16 +1060,19 @@ async function openEditor(u, passwordOnly) {
   const title = document.createElement('div'); title.className = 'title'; title.textContent = (passwordOnly ? 'كلمة مرور: ' : 'ملف المستخدم: ') + u.fullName;
   const sub = document.createElement('div'); sub.className = 'hint'; sub.textContent = 'اسم الدخول: ' + u.username;
   const close = document.createElement('button'); close.type = 'button'; close.className = 'rowBtn'; close.textContent = '✕ إغلاق';
-  close.addEventListener('click', () => { editBox.innerHTML = ''; });
+  close.addEventListener('click', closeEditor);
   const t2 = document.createElement('div'); t2.appendChild(title); t2.appendChild(sub);
   head.appendChild(t2); head.appendChild(close); box.appendChild(head);
 
   const qa = document.createElement('div'); qa.className = 'qa';
   if (can('manage')) { const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'rowBtn' + (u.active ? ' danger' : ''); tg.style.margin = '0'; tg.textContent = u.active ? 'تعطيل الحساب' : 'تفعيل الحساب'; tg.addEventListener('click', () => setActiveFor(u, !u.active)); qa.appendChild(tg); }
-  if (u.locked) { const ul = document.createElement('button'); ul.type = 'button'; ul.className = 'rowBtn danger'; ul.style.margin = '0'; ul.textContent = 'فك القفل'; ul.addEventListener('click', () => unlockAccountFor(u.username)); qa.appendChild(ul); }
+  if (u.locked) { const ul = document.createElement('button'); ul.type = 'button'; ul.className = 'rowBtn danger'; ul.style.margin = '0'; ul.textContent = 'فك القفل'; ul.addEventListener('click', () => unlockAccountFor(u.username, () => { u.locked = false; ul.remove(); refreshUserRow(u); })); qa.appendChild(ul); }
   if (qa.children.length) box.appendChild(qa);
   const status = document.createElement('div'); status.className = 'saved'; status.setAttribute('role', 'status');
-  const flash = (text, bad) => { status.textContent = text; status.className = 'saved show' + (bad ? ' bad' : ''); };
+  let flashT = 0;
+  const flash = (text, bad, retry) => { clearTimeout(flashT); status.textContent = text; status.className = 'saved show' + (bad ? ' bad' : '');
+    if (retry) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'احفظ مرة ثانية'; b.addEventListener('click', retry); status.appendChild(b); }
+    if (!bad && text.charAt(0) === '✓') flashT = setTimeout(() => { status.className = 'saved'; }, 3000); }; // said, then out of the way
 
   // ---- password (manage + support)
   const pwSection = document.createElement('div');
@@ -1099,17 +1119,19 @@ async function openEditor(u, passwordOnly) {
     // Save the whole access state; queued so fast clicks never overwrite each other.
     let saving = false, again = false;
     async function saveAccess(what) {
-      if (saving) { again = true; return; }
+      if (saving) { again = true; flash('… جارٍ الحفظ'); return; }
       saving = true; flash('… جارٍ الحفظ');
+      const giveUp = why => flash('❌ لم يُحفظ آخر تغيير' + (why ? ': ' + why : ' (الإنترنت ضعيف).'), true, () => saveAccess('حُفظت التعديلات'));
       try {
         const keepComms = (u.committees || []).filter(c => ACT_COMMS.indexOf(c) === -1); // only the activity committees are edited here
         const payload = { action: 'updateUserAccess', targetUsername: u.username,
           permissions: isAdmin ? [] : ed.perms(), committees: isAdmin ? (u.committees || []) : keepComms.concat(ed.committees()) };
         if (!isAdmin) payload.assignedBus = ed.busAll(); // the saved bus stays even when «تسجيل الحضور» is switched off
-        const d = await api(payload);
+        let d = null;
+        try { d = await api(payload); } catch (e) { flash('… الإنترنت ضعيف، يُعاد الحفظ'); await new Promise(k => setTimeout(k, 1200)); d = await api(payload); } // the whole state is sent each time, so sending it again is safe
         if (d.success) { flash('✓ ' + what + ' — يسري فوراً'); u.permissions = payload.permissions; if (!isAdmin) u.assignedBus = payload.assignedBus; u.committees = payload.committees; refreshUserRow(u); }
-        else { flash('❌ ' + (d.error || 'فشل الحفظ'), true); }
-      } catch (e) { flash('تعذّر الاتصال بالخادم. أعد المحاولة.', true); }
+        else giveUp(d.error || 'فشل الحفظ');
+      } catch (e) { giveUp(''); }
       saving = false;
       if (again) { again = false; saveAccess('حُفظت التعديلات'); }
     }
@@ -1129,7 +1151,8 @@ async function openEditor(u, passwordOnly) {
   // ---- face / fingerprint sign-in: the phones this person set up (a lost phone is cancelled here)
   const pkSec = document.createElement('div');
   const hk = document.createElement('h3'); hk.textContent = 'الدخول بالوجه أو البصمة'; pkSec.appendChild(hk);
-  const pkList = document.createElement('div'); pkList.className = 'hint'; pkList.textContent = 'جاري التحميل...'; pkSec.appendChild(pkList);
+  const pkList = document.createElement('div'); pkList.className = 'hint'; pkSec.appendChild(pkList);
+  const pkShow = document.createElement('button'); pkShow.type = 'button'; pkShow.className = 'rowBtn'; pkShow.style.margin = '0'; pkShow.textContent = 'عرض الأجهزة'; pkShow.addEventListener('click', () => { pkList.textContent = 'جاري التحميل...'; loadPk(); }); pkList.appendChild(pkShow);
   const when = iso => { const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleString('ar', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
   async function loadPk() {
     try {
@@ -1150,10 +1173,10 @@ async function openEditor(u, passwordOnly) {
         pkList.appendChild(all); }
     } catch (e) { pkList.textContent = 'تعذّر الاتصال بالخادم'; }
   }
-  box.appendChild(pkSec); loadPk();
+  box.appendChild(pkSec);
   box.appendChild(status);
   editBox.appendChild(box);
-  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  box.scrollIntoView({ block: 'start' }); // at once: a touch during a smooth scroll only stops the scroll
 }
 
 // Update one user's line in the list without reloading everything.
@@ -1162,6 +1185,12 @@ function refreshUserRow(u) {
   if (i !== -1) usersCache[i] = Object.assign({}, usersCache[i], u);
   const row = document.querySelector('tr[data-user="' + CSS.escape(u.username) + '"] .pchips');
   if (row) paintPermChips(row, Object.assign({}, usersCache[i] || {}, u));
+  const badge = document.querySelector('tr[data-user="' + CSS.escape(u.username) + '"] .stt .badge'); if (badge) paintBadge(badge, u);
+}
+function paintBadge(badge, u) {
+  if (!u.active) { badge.className = 'badge badge-disabled'; badge.textContent = 'معطَّل'; }
+  else if (u.locked) { badge.className = 'badge badge-locked'; badge.textContent = 'مقفول'; }
+  else { badge.className = 'badge badge-active'; badge.textContent = 'نشط'; }
 }
 
 async function setActiveFor(u, active) {
@@ -1169,15 +1198,15 @@ async function setActiveFor(u, active) {
   try {
     const data = await api({ action: 'setUserActive', targetUsername: u.username, active: active });
     if (!data.success) { alert(data.error || 'تعذّر التنفيذ'); return; }
-    loadUsersList();
+    u.active = active; refreshUserRow(u); openEditor(u); loadUsersList(); // the button and the list say it at once
   } catch (e) { alert('تعذّر الاتصال'); }
 }
 
-async function unlockAccountFor(username) {
+async function unlockAccountFor(username, done) {
   setMsg(usersListMsg, '', '');
   try {
     const data = await api({ action: 'unlockAccount', targetUsername: username });
-    if (data.success) { setMsg(usersListMsg, 'تم فك قفل حساب "' + username + '".', 'ok'); loadUsersList(); }
+    if (data.success) { setMsg(usersListMsg, 'تم فك قفل حساب "' + username + '".', 'ok'); if (done) done(); loadUsersList(); }
     else setMsg(usersListMsg, '❌ ' + (data.error || 'فشلت العملية'), 'error');
   } catch (err) {
     setMsg(usersListMsg, 'تعذّر الاتصال بالخادم: ' + err.message, 'error');
@@ -1192,6 +1221,8 @@ function showPinState(has) {
   document.getElementById('pinState').textContent = has ? 'رمز إعادة الضبط: معيَّن ✓ (لا يمكن استرجاعه، يمكن تغييره فقط)' : 'رمز إعادة الضبط: لم يُعيَّن بعد';
   document.getElementById('pinOld').hidden = !has; document.getElementById('pinSaveBtn').textContent = has ? 'تغيير الرمز' : 'تعيين الرمز';
 }
+// asked for only when somebody goes to the code (it counts the rows of every sheet)
+document.getElementById('pinNew').addEventListener('focus', async () => { if (document.getElementById('pinState').textContent) return; try { const d = await api({ action: 'resetPreview' }); if (d.success) showPinState(d.hasPin); } catch (e) {} });
 document.getElementById('pinSaveBtn').addEventListener('click', async () => {
   const m = document.getElementById('resetMsg'), o = document.getElementById('pinOld'), n = document.getElementById('pinNew');
   try {
