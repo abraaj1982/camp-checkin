@@ -179,6 +179,7 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
         <select id="newRole">
           <option value="supervisor">مشرف باص</option>
           <option value="camp_leader">قائد المخيم</option>
+          <option value="viewer">متابع (يشاهد فقط، ليس قائدًا)</option>
           <option value="shirts_coordinator">مسؤول القمصان</option>
           <option value="general_supervisor">مشرف عام (يتراجع ويسجّل لأي باص)</option>
           <option value="doctor">طبيب</option>
@@ -275,6 +276,7 @@ const roleLabels = {
   admin: 'السكرتارية',
   supervisor: 'مشرف باص',
   camp_leader: 'قائد المخيم',
+  viewer: 'متابع',
   shirts_coordinator: 'مسؤول القمصان',
   general_supervisor: 'مشرف عام',
   doctor: 'طبيب',
@@ -291,6 +293,7 @@ const roleLabels = {
 const ROLE_PRESETS = {
   supervisor: ['checkin'],
   camp_leader: ['dashboard'],
+  viewer: ['stats', 'livemap'],
   shirts_coordinator: ['shirts'],
   general_supervisor: ['checkin', 'allbuses', 'undo'],
   doctor: ['medical'],
@@ -330,7 +333,7 @@ const SCREEN_LINKS = {
   tenteval: 'tents.html'
 };
 const SCREEN_NAMES = {
-  directory: 'إدارة الطلبة', stats: 'الإحصائيات', actenter: 'مشرف الأنشطة', tenteval: 'تقييم الخيم',
+  directory: 'إدارة الطلبة', stats: 'متابعة المخيم', actenter: 'مشرف الأنشطة', tenteval: 'تقييم الخيم',
   checkin: 'تسجيل الحضور', counter: 'نقطة الاستلام', dashboard: 'لوحة المعلومات', committee: 'مصاريف اللجنة',
   finance: 'اعتماد المصاريف', shirts: 'توزيع القمصان',
   lostfound: 'المفقودات',
@@ -345,7 +348,7 @@ const HL = {
   en: { hello: 'Welcome,', tiles: 'Your screens', none: 'No screens are enabled for your account yet. Contact the secretariat.', bull: '📢 Announcements', logout: 'Log out', open: 'Open', soon: 'Soon', tv: 'Display screen', tvS: 'Open on the TV', manage: 'User management', support: 'Technical support', manageS: 'Users and permissions', dark: '🌙 Dark', light: '☀ Light', lang: 'العربية', back: '← Back to screens' }
 };
 const SCREEN_NAMES_EN = { directory: 'Student management', tenteval: 'Tent evaluation', actenter: 'Activities supervisor', lostfound: 'Lost and found', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Dashboard', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
-const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', camp_leader: 'Camp leader', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', activity_supervisor: 'Activities supervisor', activity_head: 'Activities head', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
+const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', camp_leader: 'Camp leader', viewer: 'Viewer', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', activity_supervisor: 'Activities supervisor', activity_head: 'Activities head', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
 let hlang = 'ar'; try { hlang = localStorage.getItem('mk_pref_lang') === 'en' ? 'en' : 'ar'; } catch (e) {}
 const H = () => HL[hlang];
 function paintLang() {
@@ -528,7 +531,9 @@ const PERM_META = {
   shirts: ['serv', 'توزيع القمصان', 'تسليم القمصان ومتابعة المخزون'],
   lostfound: ['serv', 'المفقودات', 'تصوير الغرض وعرضه على الشاشة وتسليمه'],
   print: ['serv', 'الطباعة', 'ملصقات الجوازات والكشوف'],
-  dashboard: ['follow', 'لوحة المعلومات', 'متابعة الباصات والحضور مباشرة (لقائد المخيم)'],
+  dashboard: ['follow', 'لوحة المعلومات', 'للقائد: يتابع كل شيء، ويستقبل النداءات العاجلة، ويغلق البلاغات'],
+  stats: ['follow', 'متابعة المخيم (مشاهدة فقط)', 'الأعداد والحضور والبلاغات، بلا أي تعديل ولا نداءات'],
+  livemap: ['follow', 'حالة الباصات (مشاهدة فقط)', 'مواقع الباصات وعدد من صعد، داخل متابعة المخيم'],
   reports: ['follow', 'التقارير', 'استخراج الكشوف وطباعتها'],
   directory: ['follow', 'إدارة الطلبة (بحث الطلاب)', 'البحث في أسماء الطلبة بالفريق أو الباص. النقل للأدمن فقط', 1],
   readiness: ['follow', 'جاهزية المخيم', 'من دخل، ومن فعّل التنبيهات والوجه، والباصات بلا مشرف'],
@@ -544,7 +549,7 @@ const PERM_SECS = [['bus', 'الباصات'], ['arrive', 'الاستقبال و�
 const PERM_DEAD = ['actpublish', 'committee', 'finance', 'approve', 'budget', 'team', 'users'];
 function permName(k) { return PERM_META[k] ? PERM_META[k][1] : (SCREEN_NAMES[k] || ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k).split(':')[0].split('(')[0].trim()); }
 // Ready roles shown as buttons inside the editor (the account type list stays for new accounts).
-const PE_ROLES = ['supervisor', 'general_supervisor', 'camp_leader', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
+const PE_ROLES = ['supervisor', 'general_supervisor', 'camp_leader', 'viewer', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
 
 // The editor. o = { selected, committees, bus, ids: {bus, busBox, comm, commBox}, onChange(text) }.
 // Returns { el, perms(), committees(), bus(), setPerms(list, text) }. Every row is a real checkbox (role=switch), so keyboard and screen readers work.
@@ -553,7 +558,7 @@ function permEditor(o) {
   const on = new Set((o.selected || []).filter(k => PERM_DEAD.indexOf(k) === -1));
   const kept = (o.selected || []).filter(k => PERM_DEAD.indexOf(k) !== -1);   // never removed behind the admin's back
   const keys = (catalog ? catalog.permissions.map(p => p.key) : Object.keys(PERM_META)).filter(k => PERM_DEAD.indexOf(k) === -1);
-  on.forEach(k => { if (keys.indexOf(k) === -1) keys.push(k); });
+  ['stats', 'livemap'].concat(Array.from(on)).forEach(k => { if (keys.indexOf(k) === -1) keys.push(k); }); // the two viewing rights are not in the sheet's catalog
   const secOf = k => PERM_META[k] ? PERM_META[k][0] : 'other';
   const metaOrder = Object.keys(PERM_META), secIdx = k => PERM_SECS.findIndex(x => x[0] === secOf(k));
   keys.sort((a, b) => secIdx(a) - secIdx(b) || ((metaOrder.indexOf(a) + 1 || 999) - (metaOrder.indexOf(b) + 1 || 999)));
