@@ -1,6 +1,6 @@
 // A report as a PDF file, made on the phone itself (no library, nothing is sent anywhere).
 // Why: Safari on iPhone / iPad prints the web address, the date and the page number under every page, and a page cannot turn that off.
-// How: the print styles are applied for a moment, the laid-out report is drawn on A4 pages, and the share window opens with the file.
+// How: the print styles are applied for a moment, the laid-out report is drawn on A4 pages, shown on the screen to read, then sent or printed by a button.
 (function () {
   var W = 794, H = 1123, M = 36, SC = 2; // A4 at 96 dpi, the margin, the sharpness
   var IMGS = ['brand/logo-season.svg', 'brand/strip.png'], cache = {}, busy = false;
@@ -97,23 +97,33 @@
       var bin = atob(cv.toDataURL('image/jpeg', .9).split(',')[1]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); pages.push(u);
     }
     cv.width = cv.height = 0; // gives the memory back at once
-    return file(pages);
+    var out = file(pages); out.pages = pages; return out;
   }
-  // The share window needs a fresh press; when the phone says the press is too old, one button asks for it again.
-  function send(f, lang) {
-    var ask = function () {
-      var old = document.getElementById('mkPdfBar'); if (old) old.remove();
-      var url = URL.createObjectURL(f), d = document.createElement('div'); d.id = 'mkPdfBar';
-      d.style.cssText = 'position:fixed;inset-inline:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9999;display:flex;gap:8px;background:#372A25;border-radius:16px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.35)';
-      var st = 'flex:1;min-height:48px;border:0;border-radius:12px;background:#EBBA4E;color:#372A25;font:700 16px Tajawal,sans-serif;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center';
-      var a = document.createElement(navigator.share ? 'button' : 'a'); a.style.cssText = st; a.textContent = lang === 'en' ? '📄 Report ready: open' : '📄 التقرير جاهز: افتحه';
-      var x = document.createElement('button'); x.style.cssText = st + ';flex:0 0 48px;background:#5A4A42;color:#fff'; x.textContent = '✕'; x.setAttribute('aria-label', lang === 'en' ? 'Close' : 'إغلاق');
-      var shut = function () { d.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); }; x.onclick = shut;
-      if (navigator.share) a.onclick = function () { navigator.share({ files: [f] }).then(shut, function (e) { if (e && e.name === 'AbortError') shut(); }); }; else { a.href = url; a.target = '_blank'; a.onclick = function () { setTimeout(shut, 500); }; }
-      d.append(a, x); document.body.appendChild(d);
+  // First he READS the report on the whole screen; the share window opens only when he presses «send or print».
+  function view(f, title, lang) {
+    var en = lang === 'en', old = document.getElementById('mkPdfView'); if (old) old.remove();
+    var el = function (tag, css, txt) { var e = document.createElement(tag); e.style.cssText = css; if (txt) e.textContent = txt; return e; };
+    var btn = 'min-height:48px;border:0;border-radius:12px;font:700 16px Tajawal,sans-serif;cursor:pointer;padding:0 14px;text-decoration:none;display:flex;align-items:center;justify-content:center;';
+    var urls = f.pages.map(function (j) { return URL.createObjectURL(new Blob([j], { type: 'image/jpeg' })); }), pdf = '';
+    var d = el('div', 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:#5A4A42'); d.id = 'mkPdfView'; d.dir = en ? 'ltr' : 'rtl'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', title);
+    var top = el('div', 'flex:none;display:flex;gap:8px;align-items:center;background:#372A25;color:#FBF3D7;padding:calc(8px + env(safe-area-inset-top)) 12px 8px');
+    var name = el('div', 'flex:1;min-width:0;font:700 15px/1.4 Tajawal,sans-serif', title);
+    var zoom = el('button', btn + 'background:#5A4A42;color:#fff;flex:none', en ? '🔍 Larger' : '🔍 تكبير'), x = el('button', btn + 'background:#5A4A42;color:#fff;flex:none', en ? '✕ Close' : '✕ إغلاق');
+    var mid = el('div', 'flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px'), sheet = el('div', 'width:100%');
+    urls.forEach(function (u, i) { var im = el('img', 'display:block;width:100%;height:auto;aspect-ratio:' + W + '/' + H + ';margin:0 0 10px;background:#fff'); im.src = u; im.alt = (en ? 'Page ' : 'صفحة ') + (i + 1); sheet.appendChild(im); });
+    var low = el('div', 'flex:none;background:#372A25;padding:10px 12px calc(10px + env(safe-area-inset-bottom))');
+    var can = navigator.canShare && navigator.canShare({ files: [f] }), go = el(can ? 'button' : 'a', btn + 'width:100%;box-sizing:border-box;background:#EBBA4E;color:#372A25', en ? '📤 Send or print' : '📤 إرسال أو طباعة');
+    if (can) go.onclick = function () { navigator.share({ files: [f] }).catch(function () {}); }; // closed without sending: the report stays open
+    else { pdf = go.href = URL.createObjectURL(f); go.target = '_blank'; }
+    var big = false, was = document.documentElement.style.overflow;
+    zoom.onclick = function () {
+      var at = mid.scrollTop / mid.scrollHeight; big = !big; sheet.style.width = big ? '230%' : '100%';
+      zoom.textContent = big ? (en ? '🔍 Smaller' : '🔍 تصغير') : (en ? '🔍 Larger' : '🔍 تكبير'); mid.scrollTop = at * mid.scrollHeight; mid.scrollLeft = 0; // the start of the line: right in Arabic, left in English
     };
-    if (!(navigator.canShare && navigator.canShare({ files: [f] }))) { ask(); return; }
-    navigator.share({ files: [f] }).catch(function (e) { if (!e || e.name !== 'AbortError') ask(); });
+    var key = function (e) { if (e.key === 'Escape') shut(); };
+    var shut = function () { d.remove(); document.documentElement.style.overflow = was; document.removeEventListener('keydown', key); setTimeout(function () { urls.concat(pdf || []).forEach(function (u) { URL.revokeObjectURL(u); }); }, 60000); };
+    x.onclick = shut; document.addEventListener('keydown', key);
+    top.append(name, zoom, x); mid.appendChild(sheet); low.appendChild(go); d.append(top, mid, low); document.documentElement.style.overflow = 'hidden'; document.body.appendChild(d); x.focus({ preventScroll: true });
   }
   async function share(root, title, lang) {
     if (busy) return; busy = true;
@@ -121,7 +131,7 @@
       var fonts = document.fonts ? Promise.all(['400', '700'].map(function (w) { return document.fonts.load(w + ' 12px PlexArabic', 'اب 12'); })).catch(function () {}) : 0;
       await Promise.race([Promise.all(IMGS.map(load).concat(fonts)), new Promise(function (z) { setTimeout(z, 2500); })]);
       var name = String(title).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ' + new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10) + '.pdf';
-      send(new File([make(root, lang)], name, { type: 'application/pdf' }), lang);
+      var made = make(root, lang), f = new File([made], name, { type: 'application/pdf' }); f.pages = made.pages; view(f, String(title), lang);
     } catch (e) { window.print(); } // whatever happens, the report can still be printed the old way
     finally { busy = false; }
   }
