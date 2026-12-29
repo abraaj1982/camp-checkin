@@ -75,7 +75,8 @@ async function api(action, extra) {
 const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
 const errText = r => (r && L().codes[r.code]) || (r && r.error) || L().error;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
-async function load() { try { const r = await api('studentAddList'); if (r.success) { st.added = r.added; st.teams = r.teams; st.buses = r.buses; st.backs = r.backs || []; st.hasBack = !!r.hasBack; st.inSheet = !!r.inSheet; st.cols = r.cols || null; st.names = r.names || null; st.classes = r.classes; } else if (r.code === 'FORBIDDEN' || r.error) { location.href = 'hub.html'; return; } } catch (e) {} render(); }
+const BACK_BUSES = ['1', '2', '3']; // Saturday's return has three buses: no other is ever offered
+async function load() { try { const r = await api('studentAddList'); if (r.success) { st.added = r.added; st.teams = r.teams; st.buses = r.buses; st.backs = (r.backs || []).filter(b => BACK_BUSES.includes(b)); st.hasBack = !!r.hasBack; st.inSheet = !!r.inSheet; st.cols = r.cols || null; st.names = r.names || null; st.classes = r.classes; } else if (r.code === 'FORBIDDEN' || r.error) { location.href = 'hub.html'; return; } } catch (e) {} render(); }
 async function addStudent() {
   const f = st.f, ed = st.edit; if (st.busy) return; st.busy = true; st.msg = null; render();
   try {

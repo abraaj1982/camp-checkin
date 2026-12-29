@@ -62,6 +62,7 @@ const api = async (action, extra) => {
   if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
   return r;
 };
+const BACK_BUSES = ['1', '2', '3']; // Saturday's return has three buses: no other is ever offered
 const at = s => st.kind === 'team' ? s.team : st.leg === 'back' ? s.back : s.go;
 const groups = () => st.kind === 'team' ? st.d.teams : st.d.buses;
 const title = v => st.kind === 'team' ? v : 'باص ' + v;
@@ -89,7 +90,7 @@ function pick(id) {
 function rows(s) {
   const d = st.d, seats = (b, leg) => d.students.filter(x => (leg === 'back' ? x.back : x.go) === b && (x.band === '4-6') === (s.band === '4-6')).length;
   const bus = (key, label, leg) => { const now = leg === 'back' ? s.back : s.go; return { key: key, kind: 'bus', leg: leg, label: label, now: now, nowText: busName(now), can: d.buses.includes(now),
-    opts: d.buses.filter(b => b !== now).map(b => { const n = seats(b, leg); return { v: b, t: 'باص ' + b + (n >= d.seats ? ' (ممتلئ)' : ' (' + n + ' من ' + d.seats + ')'), off: n >= d.seats }; }) }; };
+    opts: d.buses.filter(b => b !== now && (leg !== 'back' || BACK_BUSES.includes(b))).map(b => { const n = seats(b, leg); return { v: b, t: 'باص ' + b + (n >= d.seats ? ' (ممتلئ)' : ' (' + n + ' من ' + d.seats + ')'), off: n >= d.seats }; }) }; };
   const team = { key: 'team', kind: 'team', leg: d.leg, label: '👥 الفريق', now: s.team, nowText: s.team || 'بلا فريق', can: d.teams.includes(s.team),
     opts: d.teams.filter(t => t !== s.team && d.students.some(x => x.team === t && x.band === s.band)).map(t => ({ v: t, t: t + ' (' + d.students.filter(x => x.team === t).length + ')' })) };
   return [team, bus('go', '🚌 باص الذهاب', 'go')].concat(d.hasBack ? [bus('back', '🚌 باص الرجوع', 'back')] : []);
@@ -143,12 +144,13 @@ const num = c => Number(String(c).replace(/[٠-٩]/g, x => x.charCodeAt(0) - 0x6
 function render() {
   const d = st.d; if (!d) return;
   if (!groups().includes(st.from)) { st.from = groups()[0] || ''; st.sel.clear(); }
-  if (!groups().includes(st.to) || st.to === st.from) st.to = groups().find(g => g !== st.from) || '';
+  const goals = groups().filter(g => st.kind !== 'bus' || st.leg !== 'back' || BACK_BUSES.includes(g));
+  if (!goals.includes(st.to) || st.to === st.from) st.to = goals.find(g => g !== st.from) || '';
   const all = sorted(inside(st.from)), classes = [...new Set(all.map(s => s.cls))].sort((a, b) => num(a) - num(b));
   if (st.cls && !classes.includes(st.cls)) st.cls = '';
   const left = all.filter(s => !st.cls || s.cls === st.cls), right = sorted(inside(st.to)).sort((a, b) => st.moved.includes(b.id) - st.moved.includes(a.id));
   [...st.sel].forEach(id => { if (!left.some(s => s.id === id)) st.sel.delete(id); }); // only what is on the screen can move
-  const opts = (sel, skip) => groups().filter(g => g !== skip).map(g => `<option value="${esc(g)}" ${g === sel ? 'selected' : ''}>${esc(title(g))}</option>`).join('');
+  const opts = (sel, skip) => (skip ? goals : groups()).filter(g => g !== skip).map(g => `<option value="${esc(g)}" ${g === sel ? 'selected' : ''}>${esc(title(g))}</option>`).join('');
   const keep = document.querySelectorAll('.ls'), top = [...keep].map(x => x.scrollTop);
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg[0]}" role="alert">${esc(st.msg[1])}</div>` : ''}
     <input id="q" type="search" autocomplete="off" placeholder="🔍 اكتب اسم الطالب ثم اضغط عليه" value="${esc(st.q)}" style="width:100%;margin-bottom:6px">
