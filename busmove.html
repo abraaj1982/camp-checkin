@@ -45,13 +45,13 @@ const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']
 const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
 const T = {
  ar: { dir: 'rtl', title: 'نقل باص / انسحاب', sub: 'للأدمن فقط · يُحفظ في سجل الطلاب مباشرة', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
-  day: 'يوم الوصول', dayC: 'حسب صفّه', wed: 'الأربعاء', fri: 'الجمعة', daySave: 'احفظ يوم الوصول', find: 'ابحث بالاسم أو رقم الطالب أو رقم التدريس', none: 'لا نتائج', cls: 'الصف', bus: n => 'باص ' + n, g: 'مع ولي الأمر', noBus: 'بلا باص', go: 'الذهاب', back: 'الرجوع', both: 'الذهاب والرجوع', leg: 'التغيير في', to: 'إلى', why: 'السبب (اختياري)',
+  day: 'يوم الوصول', dayC: 'حسب صفّه', wed: 'الأربعاء', fri: 'الجمعة', find: 'ابحث بالاسم أو رقم الطالب أو رقم التدريس', none: 'لا نتائج', cls: 'الصف', bus: n => 'باص ' + n, g: 'مع ولي الأمر', noBus: 'بلا باص', go: 'الذهاب', back: 'الرجوع', both: 'الذهاب والرجوع', leg: 'التغيير في', to: 'إلى', why: 'السبب (اختياري)',
   save: 'احفظ التغيير', cancel: 'إلغاء', done: 'تم الحفظ', list: 'يأتون أو يرجعون مع ولي الأمر', empty: 'لا أحد', counts: 'عدد الطلاب في كل باص', moved: 'المنقولون', noBack: 'لا يوجد عمود Return Bus في سجل الطلاب: باص واحد للذهاب والرجوع.',
   error: 'تعذّر الاتصال. لم يُحفظ شيء مؤكد، تحقق ثم أعد المحاولة.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.', tid: 'رقم التدريس',
   outT: 'الطالب لن يحضر المخيم؟', outB: '⛔ سجّل انسحابه', outAsk: 'يُحذف من الأعداد وقوائم الوصول والباصات والتقارير، ويبقى اسمه في سجل الطلاب. تقدر تعيده في أي وقت.', outYes: 'نعم، انسحب', outDone: 'سُجّل الانسحاب', outCounter: t => 'مرّ على نقطة الاستلام الساعة ' + t + '. تأكد أنه غادر مع ولي أمره.', arrived: 'مسجَّل صعوده أو وصوله، فلا يُسجَّل منسحبًا. إن نزل قبل التحرك: يتراجع المشرف عن صعوده أولًا. وإن كان في المخيم: من شاشة الاستئذان.',
   gone: 'المنسحبون', goneNo: 'لا يوجد منسحبون', backB: '↩ أعده', backAsk: 'اضغط مرة ثانية للتأكيد', backDone: 'عاد إلى القوائم', total: n => 'القادمون: ' + n },
  en: { dir: 'ltr', title: 'Change bus / withdrew', sub: 'Administrator only · saved in the student sheet', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
-  day: 'Arrival day', dayC: 'By class', wed: 'Wednesday', fri: 'Friday', daySave: 'Save arrival day', find: 'Search by name, student number or teaching number', none: 'No results', cls: 'Class', bus: n => 'Bus ' + n, g: 'With guardian', noBus: 'No bus', go: 'Arrival', back: 'Return', both: 'Both ways', leg: 'Change the', to: 'To', why: 'Reason (optional)',
+  day: 'Arrival day', dayC: 'By class', wed: 'Wednesday', fri: 'Friday', find: 'Search by name, student number or teaching number', none: 'No results', cls: 'Class', bus: n => 'Bus ' + n, g: 'With guardian', noBus: 'No bus', go: 'Arrival', back: 'Return', both: 'Both ways', leg: 'Change the', to: 'To', why: 'Reason (optional)',
   save: 'Save the change', cancel: 'Cancel', done: 'Saved', list: 'Coming or leaving with a guardian', empty: 'Nobody', counts: 'Students on each bus', moved: 'Moved students', noBack: 'No Return Bus column in the register: one bus both ways.',
   error: 'Connection problem. Check, then try again.', sessionEnd: 'Session expired. Please log in again.', tid: 'Teaching no.',
   outT: 'Not coming to the camp?', outB: '⛔ Mark as withdrawn', outAsk: 'He leaves the counts, arrival lists, buses and reports; his name stays in the register. You can bring him back at any time.', outYes: 'Yes, he withdrew', outDone: 'Marked as withdrawn', outCounter: t => 'He passed the reception point at ' + t + '. Make sure he left with his guardian.', arrived: 'Recorded as boarded or arrived, so he cannot be marked withdrawn. If he got off before leaving: the supervisor undoes his boarding first. If he is in the camp: use the exit screen.',
@@ -72,23 +72,20 @@ async function load() {
   render();
 }
 function pickStu(id) { const all = st.d.results.concat(st.d.withGuardian, st.d.movedList || []); st.cur = all.find(x => x.id === id) || null; st.leg = st.cur && (st.cur.manual || !st.d.hasBack) ? 'both' : ''; st.to = ''; st.why = ''; st.ask = ''; st.day = (st.cur && st.cur.day) || ''; st.msg = null; st.opId = uid(); render(); window.scrollTo({ top: 0 }); }
+// One button saves what was changed: the arrival day, the bus, or both.
+const dayChanged = () => !!st.cur && st.cur.day !== undefined && !st.cur.manual && st.day !== (st.cur.day || '');
+const canSave = () => st.to ? !!st.leg : dayChanged();
 async function save() {
-  if (st.busy || !st.cur || !st.leg || !st.to) return; st.busy = true; st.msg = null; render();
+  if (st.busy || !st.cur || !canSave()) return; st.busy = true; st.msg = null; render();
+  const c = st.cur, notes = []; let bad = '';
   try {
-    const r = await api('busMove', { studentId: st.cur.id, leg: !st.d.hasBack && !st.cur.manual ? 'go' : st.leg, to: st.to, reason: st.why, clientId: st.opId });
-    if (r.success) { st.msg = { cls: 'ok', t: '✓ ' + L().done + ': ' + st.cur.name + (r.note ? ' · ' + r.note : '') }; st.cur = null; st.busy = false; await load(); return; }
-    st.msg = { cls: 'bad', t: r.error || L().error };
-  } catch (e) { if (e.message !== 'auth') st.msg = { cls: 'bad', t: L().error }; }
-  st.busy = false; render();
-}
-async function saveDay() {
-  if (st.busy || !st.cur || st.day === (st.cur.day || '')) return; st.busy = true; st.msg = null; render();
-  try {
-    const r = await api('arrivalDay', { studentId: st.cur.id, day: st.day, clientId: st.opId + '-d' });
-    if (r.success) { st.msg = { cls: 'ok', t: '✓ ' + L().done + ': ' + st.cur.name + (r.note ? ' · ' + r.note : '') }; st.cur = null; st.busy = false; await load(); return; }
-    st.msg = { cls: 'bad', t: r.error || L().error };
-  } catch (e) { if (e.message !== 'auth') st.msg = { cls: 'bad', t: L().error }; }
-  st.busy = false; render();
+    if (dayChanged()) { const r = await api('arrivalDay', { studentId: c.id, day: st.day, clientId: st.opId + '-d' }); if (r.success) { c.day = st.day; notes.push(r.note || L().day); } else bad = r.error || L().error; }
+    if (!bad && st.leg && st.to) { const r = await api('busMove', { studentId: c.id, leg: !st.d.hasBack && !c.manual ? 'go' : st.leg, to: st.to, reason: st.why, clientId: st.opId }); if (r.success) notes.push(r.note || ''); else bad = r.error || L().error; }
+  } catch (e) { if (e.message === 'auth') { st.busy = false; return; } bad = L().error; }
+  st.busy = false;
+  const ok = notes.length ? '✓ ' + L().done + ': ' + c.name + ' · ' + notes.filter(Boolean).join(' · ') : '';
+  if (bad) { st.msg = { cls: 'bad', t: (ok ? ok + ' — ' : '') + bad }; render(); window.scrollTo({ top: 0 }); return; }
+  st.msg = { cls: 'ok', t: ok }; st.cur = null; await load();
 }
 // withdrew / came back: always two taps
 async function setStatus(s, op) {
@@ -107,11 +104,11 @@ function view() {
   if (!d) return msg || '<div class="card muted">…</div>';
   if (c) return `${msg}<section class="card" style="border-color:var(--brand)"><div class="big2">${esc(c.name)}</div><div class="muted">${esc(c.id)}${c.tid ? ' · ' + l.tid + ' <bdi>' + esc(c.tid) + '</bdi>' : ''} · ${l.cls} ${esc(c.cls)} · ${esc(c.team)}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="pill">${l.go}: ${esc(say(c.go))}</span><span class="pill">${l.back}: ${esc(say(c.back))}</span></div>${c.moved ? `<div class="banner warn">🔁 ${esc(c.moved)}</div>` : ''}
-    ${c.manual || c.day === undefined ? '' : `<div class="lbl">${l.day}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['', l.dayC], ['wed', l.wed], ['fri', l.fri]].map(x => chip('day', x[0], x[1])).join('')}</div>${st.day !== (c.day || '') ? `<button class="btn full" style="margin-top:10px" data-day="1" ${st.busy ? 'disabled' : ''}>${st.busy ? '…' : l.daySave}</button>` : ''}<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">`}
+    ${c.manual || c.day === undefined ? '' : `<div class="lbl">${l.day}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['', l.dayC], ['wed', l.wed], ['fri', l.fri]].map(x => chip('day', x[0], x[1])).join('')}</div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0">`}
     ${d.hasBack ? `<div class="lbl">${l.leg}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${(c.manual ? ['both'] : ['go', 'back', 'both']).map(k => chip('leg', k, l[k])).join('')}</div>` : `<div class="banner warn">${l.noBack}</div>`}
     <div class="lbl" style="margin-top:12px">${l.to}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${d.buses.map(b => chip('to', b, l.bus(b))).join('')}${chip('to', 'guardian', '🚗 ' + l.g)}</div>
     <label class="lbl" for="why" style="margin-top:12px">${l.why}</label><input id="why" type="text" maxlength="80" value="${esc(st.why)}" autocomplete="off">
-    <button class="btn full" style="margin-top:14px" data-save="1" ${st.leg && st.to && !st.busy ? '' : 'disabled'}>${st.busy ? '…' : l.save}</button><button class="btn alt full" style="margin-top:8px" data-cancel="1">${l.cancel}</button></section>
+    <button class="btn full" style="margin-top:14px" data-save="1" ${canSave() && !st.busy ? '' : 'disabled'}>${st.busy ? '…' : l.save}</button><button class="btn alt full" style="margin-top:8px" data-cancel="1">${l.cancel}</button></section>
     <section class="card"><h2 class="h2">${l.outT}</h2>${c.state ? `<div class="muted">${l.arrived}</div>` : `${c.counter ? `<div class="banner warn">${l.outCounter(esc(c.counter))}</div>` : ''}<div class="muted" style="margin-bottom:10px">${l.outAsk}</div>
     ${st.ask === c.id ? `<button class="btn full" style="background:#8A1C2B;color:#fff" data-out="1" ${st.busy ? 'disabled' : ''}>${st.busy ? '…' : l.outYes + ' · ' + esc(c.name)}</button>` : `<button class="btn alt full" data-ask="${esc(c.id)}">${l.outB}</button>`}`}</section>`;
   const cnt = (leg, g) => d.buses.map(b => [b, d.count[leg + '|' + g + '|' + b] || 0]).filter(x => x[1]).map(x => `<span class="pill">${esc(l.bus(x[0]))} <b>(${x[1]})</b></span>`).join(' ');
@@ -131,7 +128,7 @@ function render() {
 let tm = null;
 document.addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; else if (e.target.id === 'q') { st.q = e.target.value; clearTimeout(tm); tm = setTimeout(load, 350); } });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return;
-  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.day) saveDay(); else if (b.dataset.ask) { st.ask = b.dataset.ask; render(); } else if (b.dataset.out) setStatus(st.cur, 'out'); else if (b.dataset.back) setStatus(st.d.gone.find(x => x.id === b.dataset.back), 'back'); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
+  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.ask) { st.ask = b.dataset.ask; render(); } else if (b.dataset.out) setStatus(st.cur, 'out'); else if (b.dataset.back) setStatus(st.d.gone.find(x => x.id === b.dataset.back), 'back'); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
 render(); mkFast(load, ['busMoveFind']);
