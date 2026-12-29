@@ -64,7 +64,10 @@
  #printArea .tm{border:.6mm solid #EBBA4E;border-radius:3mm;padding:1mm 3mm 3mm;margin:4mm 0}#printArea .tm h2{margin-top:2mm;font-size:15pt}#printArea .tm table{font-size:12pt}#printArea .tm td{background:#fff}#printArea .tm td.fr{background:#F8D7D3;color:#8A1F11;font-weight:700}#printArea .tm td.to{background:#D9EFD9;color:#14532D;font-weight:800}
  #printArea .keep{break-inside:avoid;page-break-inside:avoid}#printArea .nt{font-size:9.5pt;margin-bottom:1.5mm}#printArea tr{break-inside:avoid}#printArea h2{break-after:avoid}#printArea table.upd{font-size:9.5pt;line-height:1.35}#printArea table.upd td,#printArea table.upd th{padding:.9mm 2mm}#printArea table.upd tr td{background:#fff}#printArea table.upd tr.chg td{background:#F6DC9A;font-weight:700}
  .pr-ft{margin-top:6mm;height:9mm;background:url(brand/strip.png) repeat-x center/auto 100%}}
+ /* the student report: no page margin, so the browser has no room for its line (web address, date, page); every part carries its own space */
+ #printArea.nm{padding:9mm 10mm 0}#printArea.nm .keep:not(.tm){padding:7mm 0 1mm}#printArea.nm .keep:not(.tm)>h2{margin-top:0}
 </style>
+<style id="pgCss"></style>
 </head>
 <body>
 <div class="wrap wide">
@@ -350,6 +353,7 @@ function drawMap() {
 
 /* ---------- printing ---------- */
 // The identity head shared by both printouts.
+function pageMargin(on) { $('pgCss').textContent = on ? '' : '@page{size:A4;margin:0}'; $('printArea').className = on ? '' : 'nm'; }
 function printHead(title, when) { return `<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">${esc(($('campT') && $('campT').textContent) || '')}</div><h1>${esc(title)}</h1></div><div class="w">${esc(when)}</div></div>`; }
 // A moved or newly added student sits at the end of the register: every list is put back in team order (camp numbering), then by name.
 function byTeamName(list) {
@@ -361,6 +365,7 @@ function printAbsent() {
   const l = L_(), mb = (st.extra && st.extra.missingByBus) || {};
   const when = new Date().toLocaleString(st.lang === 'ar' ? 'ar' : 'en');
   const total = Object.values(mb).reduce((n, x) => n + x.length, 0);
+  pageMargin(true);
   $('printArea').innerHTML = printHead(l.absentTitle, when) + `<h2>${st.lang === 'en' ? 'Total' : 'إجمالي العدد'}: ${total}</h2>` + Object.keys(mb).sort((a, b) => a - b).map(b => `<h2>${l.bus(esc(b))} (${mb[b].length})</h2>${mb[b].length ? `<table><tr><th>${l.num}</th><th>${l.student}</th><th>${l.team}</th><th>${l.cls}</th></tr>${byTeamName(mb[b]).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)} · ${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.cls)}</td></tr>`).join('')}</table>` : `<div>${l.allIn}</div>`}`).join('') + '<div class="pr-ft"></div>';
   window.print();
 }
@@ -370,6 +375,7 @@ function printReport() {
   const l = L_(), s = st.sum, g = nowOf(s), sumB = k => allBuses().reduce((n, b) => n + (Number(b[k]) || 0), 0), x = st.extra || {}, c = x.committees || {};
   const when = new Date().toLocaleString(st.lang === 'ar' ? 'ar' : 'en');
   const arrived = allBuses().filter(b => b.status === 'arrived').length;
+  pageMargin(true);
   $('printArea').innerHTML = `${printHead(l.reportTitle, when)}
    <div class="pr-k">${g.name ? `<div><b>${g.done} / ${g.expected}</b><span>${esc(g.name)}</span></div>` : ''}<div><b>${g.left}</b><span>${l.remaining}</span></div><div><b>${s.boarded} / ${s.total}</b><span>${l.atCamp}</span></div><div><b>${arrived} / ${allBuses().length}</b><span>${l.arrivedBuses}</span></div><div><b>${s.withdrawn}</b><span>${l.withdrawn}</span></div></div>
    <h2>${l.byBus}</h2><table><tr><th></th><th>${l.boardedCol}</th><th>${l.remaining}</th></tr>${allBuses().map(b => `<tr><td>${TONE_DOT[busTone(b)]} ${l.bus(esc(b.bus))} · ${esc(busLabel(b))}</td><td>${b.boarded} / ${b.total}</td><td>${b.missing}</td></tr>`).join('')}<tr><th>Σ</th><th>${sumB('boarded')} / ${sumB('total')}</th><th>${sumB('missing')}</th></tr></table>
@@ -439,6 +445,7 @@ function printRoster() {
     return parts.filter(p => p.list.length).map(p => `<div class="keep"><h2>${l.updTeam}${p.t ? ' · ' + p.t : ''}</h2><div class="nt">${l.chgNote}</div>${update(byTeamName(p.list), 'team', l.team)}</div>`).join('');
   };
   const names = (list, heads, more) => list.length ? `<table><tr><th>${l.num}</th><th>${l.student}</th><th>${l.cls}</th><th>${l.team}</th><th>${l.busW}</th>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${byTeamName(list).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)} · ${esc(s.id)}</td><td>${esc(s.cls)}</td><td>${esc(s.team)}</td><td>${esc(s.bus)}</td>${more(s).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>` : `<div>${l.nobody}</div>`;
+  pageMargin(false);
   $('printArea').innerHTML = `${printHead(l.rosterTitle, when)}
    <div class="pr-k"><div><b>${reg}</b><span>${l.nReg}</span></div><div><b>${added.length}</b><span>${l.nAdd}</span></div><div><b>${gone.length}</b><span>${l.nGone}</span></div><div><b>${coming}</b><span>${l.nSum}</span></div></div>
    ${can('*') ? `<div class="keep tm"><h2>${l.tmT}${moves ? ' (' + tMoves.length + ')' : ''}</h2>${!moves ? `<div>${l.movNo}${ros.why ? ' (' + esc(ros.why) + ')' : ''}</div>` : tMoves.length ? `<table><tr><th>${l.num}</th><th>${l.student}</th><th>${l.cls}</th><th>${l.tmFrom}</th><th>${l.tmTo}</th><th>${l.whenW}</th><th>${l.byW}</th></tr>${tMoves.map((m, i) => `<tr><td>${i + 1}</td><td><b>${esc(m.name)}</b>${m.id ? ' · ' + esc(m.id) : ''}</td><td>${esc(m.cls)}</td><td class="fr">${esc(m.from)}</td><td class="to">${esc(m.to)}</td><td>${esc(whenOf(m.at))}</td><td>${esc(m.by)}</td></tr>`).join('')}</table>` : `<div>${l.tmNo}</div>`}</div>` : ''}
@@ -446,7 +453,7 @@ function printRoster() {
    ${x.noId ? `<div>⚠ ${esc(l.noId(x.noId))}</div>` : ''}
    <div class="keep"><h2>${l.addT} (${added.length})</h2>${names(added, [l.addWhen, l.addWho], s => [whenOf(s.at), s.by || ''])}</div>
    <div class="keep"><h2>${l.goneT} (${gone.length})</h2>${names(gone, [l.goneWhy], s => [s.note || ''])}</div>
-   ${byCls ? `<div style="break-inside:avoid"><h2>${l.updCls}</h2><div class="nt">${l.chgNote}</div>${update(byCls, 'cls', l.cls)}</div>` : rosNeeds() ? `<h2>${l.updCls}</h2><div>${l.noCls}</div>` : ''}
+   ${byCls ? `<div class="keep"><h2>${l.updCls}</h2><div class="nt">${l.chgNote}</div>${update(byCls, 'cls', l.cls)}</div>` : rosNeeds() ? `<h2>${l.updCls}</h2><div>${l.noCls}</div>` : ''}
    ${teamParts()}
    ${bMoves.length ? `<div class="keep"><h2>${l.movT} (${bMoves.length})</h2><table class="upd"><tr><th>${l.num}</th><th>${l.student}</th><th>${l.cls}</th><th>${l.movW}</th><th>${l.fromW}</th><th>${l.toW}</th><th>${l.whenW}</th><th>${l.byW}</th></tr>${bMoves.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(m.name)}${m.id ? ' · ' + esc(m.id) : ''}</td><td>${esc(m.cls)}</td><td>${esc(l.movK[m.kind])}</td><td>${esc(m.from)}</td><td><b>${esc(m.to)}</b></td><td>${esc(whenOf(m.at))}</td><td>${esc(m.by)}</td></tr>`).join('')}</table>${moves.full ? `<div class="nt">${l.mov30}</div>` : ''}</div>` : ''}<div class="pr-ft"></div>`;
   window.print();
