@@ -17,6 +17,7 @@
 <script src="fast.js"></script>
 <script src="ui.js" defer></script>
 <script src="calls.js" defer></script>
+<script src="pdf.js" defer></script>
 <style>
 .kpi{flex:1 1 160px;padding:14px 16px}
 #map{height:380px;border-radius:12px;background:var(--soft);z-index:0}
@@ -355,6 +356,8 @@ function drawMap() {
 /* ---------- printing ---------- */
 // The identity head shared by both printouts.
 function pageMargin(on) { $('pgCss').textContent = on ? '' : '@page{size:A4;margin:0}'; $('printArea').className = on ? '' : 'nm'; }
+// An iPhone always prints the web address under a page, and no page can stop it: there the report becomes a PDF file made here (pdf.js).
+function printOut(title) { if (window.mkPdf && mkPdf.wanted()) mkPdf.share($('printArea'), title, st.lang); else window.print(); }
 function printHead(title, when) { return `<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">${esc(($('campT') && $('campT').textContent) || '')}</div><h1>${esc(title)}</h1></div><div class="w">${esc(when)}</div></div>`; }
 // A moved or newly added student sits at the end of the register: every list is put back in team order (camp numbering), then by name.
 function byTeamName(list) {
@@ -368,7 +371,7 @@ function printAbsent() {
   const total = Object.values(mb).reduce((n, x) => n + x.length, 0);
   pageMargin(true);
   $('printArea').innerHTML = printHead(l.absentTitle, when) + `<h2>${st.lang === 'en' ? 'Total' : 'إجمالي العدد'}: ${total}</h2>` + Object.keys(mb).sort((a, b) => a - b).map(b => `<h2>${l.bus(esc(b))} (${mb[b].length})</h2>${mb[b].length ? `<table><tr><th>${l.num}</th><th>${l.student}</th><th>${l.team}</th><th>${l.cls}</th></tr>${byTeamName(mb[b]).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)} · ${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.cls)}</td></tr>`).join('')}</table>` : `<div>${l.allIn}</div>`}`).join('') + '<div class="pr-ft"></div>';
-  window.print();
+  printOut(l.absentTitle);
 }
 // The group that travels today; an older server (or no stages) = the whole camp, as before.
 function nowOf(s) { return s.now || { name: '', dir: 'in', expected: s.total, done: s.boarded, direct: s.direct, withdrawn: s.withdrawn, left: s.total - s.boarded - s.withdrawn }; }
@@ -382,7 +385,7 @@ function printReport() {
    <h2>${l.byBus}</h2><table><tr><th></th><th>${l.boardedCol}</th><th>${l.remaining}</th></tr>${allBuses().map(b => `<tr><td>${TONE_DOT[busTone(b)]} ${l.bus(esc(b.bus))} · ${esc(busLabel(b))}</td><td>${b.boarded} / ${b.total}</td><td>${b.missing}</td></tr>`).join('')}<tr><th>Σ</th><th>${sumB('boarded')} / ${sumB('total')}</th><th>${sumB('missing')}</th></tr></table>
    ${x.byTeam ? `<h2>${l.byTeam}</h2><table>${x.byTeam.map(t => `<tr><td>${esc(t.team)}</td><td>${t.present} / ${t.total}</td></tr>`).join('')}</table>` : ''}
    <h2>${l.committees}</h2><table><tr><td>${l.medOpen}</td><td>${c.medOpen || 0}</td></tr><tr><td>${l.withdrawOpen}</td><td>${c.withdrawOpen || 0}</td></tr><tr><td>${l.meals}</td><td>${c.meals || 0}</td></tr></table><div class="pr-ft"></div>`;
-  window.print();
+  printOut(l.reportTitle);
 }
 
 // Registered + added - withdrew = coming, for each group, then the names (the same numbers as the «أعداد الطلاب» card).
@@ -462,7 +465,7 @@ function printRoster() {
    ${byCls ? `<div class="keep"><h2>${l.updCls}</h2><div class="nt">${l.chgNote}</div>${update(byCls, 'cls', l.cls)}</div>` : rosNeeds() ? `<h2>${l.updCls}</h2><div>${l.noCls}</div>` : ''}
    ${teamParts()}
    ${bMoves.length ? `<div class="keep"><h2>${l.movT} (${bMoves.length})</h2><table class="upd"><tr><th>${l.num}</th><th>${l.student}</th>${tidH}<th>${l.cls}</th><th>${l.movW}</th><th>${l.fromW}</th><th>${l.toW}</th><th>${l.whenW}</th><th>${l.byW}</th></tr>${bMoves.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(m.name)}</td>${tidC(m.id)}<td>${esc(m.cls)}</td><td>${esc(l.movK[m.kind])}</td><td>${esc(m.from)}</td><td><b>${esc(m.to)}</b></td><td>${esc(whenOf(m.at))}</td><td>${esc(m.by)}</td></tr>`).join('')}</table>${moves.full ? `<div class="nt">${l.mov30}</div>` : ''}</div>` : ''}<div class="pr-ft"></div>`;
-  window.print();
+  printOut(l.rosterTitle);
 }
 
 /* ---------- render ---------- */

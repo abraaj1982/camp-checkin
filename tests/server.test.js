@@ -792,6 +792,7 @@ r=post({action:'custodySummary',token:tsc});assert(!r.success,'scout has no acce
  q=post({action:'receptionFind',token:tr1,q:'متأخر'});assert(q.results.some(x=>x.id==='X1'&&x.manual===true&&x.arrival===''),'reception search finds him');
  assert(post({action:'shirtFind',token:T,q:'X1'}).results.some(x=>x.id==='X1'&&x.size==='XL'),'his shirt size reaches the shirts screen');
  q=post({action:'reportData',token:T,report:'busAttendance',filters:{bus:'1'}});assert(q.rows.some(x=>x.id==='X1'),'and the attendance sheet');
+ for(const id of ['busAttendance','exits','shirtsPending','studentSheet']){const c=post({action:'reportData',token:T,report:id,filters:{}}).columns;assert(c[0].key==='tid'&&!c.some(k=>k.key==='id'),'the teaching number, not the platform number, is a column of '+id);}
  // arrives with his guardian
  q=post({action:'receptionArrive',token:tr1,studentId:'X1',guardian:'',clientId:'ar0'});assert(!q.success&&q.code==='BAD_REQUEST','guardian name is required');
  q=post({action:'receptionArrive',token:tr1,studentId:'X1',guardian:'محمد سالم',relation:'father',clientId:'ar1'});assert(q.success&&q.student.via==='guardian'&&q.student.state==='boarded','arrival with the guardian recorded');

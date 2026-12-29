@@ -15,6 +15,7 @@ const REPORTS_ = [
   { id: 'rosterChanges', group: 'ملخصات', title: 'المضافون والمنسحبون', filters: [], landscape: false },
   { id: 'campSummary', group: 'ملخصات', title: 'ملخص المخيم', filters: [], landscape: false }
 ];
+// Every list names a student by the teaching number (tid). The platform's own number (id) travels with the row but is never a column.
 const REPORT_MAX_ROWS_ = 2000;
 const STATE_LABEL_ = { boarded: 'صعد', withdrawn: 'خرج بإذن', none: 'لم يصعد', departed: 'غادر', on_trip: 'في الرحلة', guardian: 'حضر مع ولي الأمر' };
 const EXIT_LABEL_ = { open: 'معتمد (بانتظار الخروج)', closed: 'خرج', cancelled: 'مُلغى', reversed: 'أُعيد الطالب' };
@@ -93,10 +94,10 @@ function repBusAttendance_(f) {
     if (bus && s.bus !== bus) return; if (team && s.team !== team) return; if (cls && s.cls !== cls) return;
     const st = states[s.id], state = st ? st.state : 'none';
     if (status === 'boarded' && state !== 'boarded') return; if (status === 'withdrawn' && state !== 'withdrawn') return; if (status === 'missing' && state !== 'none') return; if (status === 'departed' && state !== 'departed') return;
-    rows.push({ id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus, state: st && st.via === 'guardian' ? STATE_LABEL_.guardian : (STATE_LABEL_[state] || state), at: st && st.at && state !== 'none' ? st.at.toISOString() : '' });
+    rows.push({ id: s.id, tid: s.tid || '—', name: s.name, team: s.team, cls: s.cls, bus: s.bus, state: st && st.via === 'guardian' ? STATE_LABEL_.guardian : (STATE_LABEL_[state] || state), at: st && st.at && state !== 'none' ? st.at.toISOString() : '' });
   });
   rows.sort(function(a, b) { return repNum_(a.bus || '', b.bus || '') || repNum_(a.cls || '', b.cls || '') || String(a.name).localeCompare(String(b.name), 'ar'); });
-  return { kind: 'table', columns: [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'cls', label: 'الصف' }, { key: 'bus', label: 'الباص' }, { key: 'state', label: 'الحالة' }, { key: 'at', label: 'الوقت', type: 'time' }], rows: rows,
+  return { kind: 'table', columns: [{ key: 'tid', label: 'رقم التدريس' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'cls', label: 'الصف' }, { key: 'bus', label: 'الباص' }, { key: 'state', label: 'الحالة' }, { key: 'at', label: 'الوقت', type: 'time' }], rows: rows,
     filtersText: [repGrp_(f) && 'الصفوف ' + repGrp_(f), bus && 'الباص ' + bus, team && 'الفريق ' + team, cls && 'الصف ' + cls, status && STATE_LABEL_[status === 'missing' ? 'none' : status]].filter(Boolean).join(' · ') };
 }
 
@@ -118,16 +119,16 @@ function repBoardingSummary_(f) {
 function repExits_(f) {
   const bus = repText_(f.bus, 10), status = ['open', 'closed', 'cancelled', 'reversed'].indexOf(f.exitStatus) !== -1 ? f.exitStatus : '';
   const from = /^\d{4}-\d{2}-\d{2}$/.test(f.from || '') ? f.from : '', to = /^\d{4}-\d{2}-\d{2}$/.test(f.to || '') ? f.to : '';
-  const byId = {}; readStudents_().students.forEach(function(s) { byId[s.id] = s; });
+  const byId = {}, all = readStudents_(); all.gone.concat(all.students).forEach(function(s) { byId[s.id] = s; });
   const rows = [];
   readWithdrawals_().forEach(function(w) {
     const s = byId[w.studentId] || { name: w.studentId, team: '', cls: '', bus: '' };
     const day = w.time.slice(0, 10);
     if (bus && s.bus !== bus) return; if (status && w.status !== status) return; if (from && day < from) return; if (to && day > to) return;
-    rows.push({ id: w.studentId, name: s.name, team: s.team, bus: s.bus, guardian: w.guardian, reason: w.reason, status: EXIT_LABEL_[w.status] || w.status, approvedAt: w.time, approvedBy: repUserName_(w.by), exitedAt: w.status === 'closed' ? w.closedAt : '', exitedBy: w.status === 'closed' ? repUserName_(w.closedBy) : '' });
+    rows.push({ id: w.studentId, tid: s.tid || '—', name: s.name, team: s.team, bus: s.bus, guardian: w.guardian, reason: w.reason, status: EXIT_LABEL_[w.status] || w.status, approvedAt: w.time, approvedBy: repUserName_(w.by), exitedAt: w.status === 'closed' ? w.closedAt : '', exitedBy: w.status === 'closed' ? repUserName_(w.closedBy) : '' });
   });
   rows.sort(function(a, b) { return a.approvedAt < b.approvedAt ? -1 : 1; });
-  return { kind: 'table', columns: [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'bus', label: 'الباص' }, { key: 'guardian', label: 'المستلِم' }, { key: 'reason', label: 'السبب', wide: true }, { key: 'status', label: 'الحالة' },
+  return { kind: 'table', columns: [{ key: 'tid', label: 'رقم التدريس' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'bus', label: 'الباص' }, { key: 'guardian', label: 'المستلِم' }, { key: 'reason', label: 'السبب', wide: true }, { key: 'status', label: 'الحالة' },
     { key: 'approvedAt', label: 'وقت الاعتماد', type: 'datetime' }, { key: 'approvedBy', label: 'اعتمده' }, { key: 'exitedAt', label: 'وقت الخروج', type: 'datetime' }, { key: 'exitedBy', label: 'أكّد الخروج' }], rows: rows, confidential: true,
     filtersText: [bus && 'الباص ' + bus, status && EXIT_LABEL_[status], from && 'من ' + from, to && 'إلى ' + to].filter(Boolean).join(' · ') };
 }
@@ -142,13 +143,13 @@ function repShirtsStock_() {
 
 function repShirtsPending_(f) {
   const kind = ['student', 'staff'].indexOf(f.kind) !== -1 ? f.kind : '', size = normSize_(f.size);
-  const given = activeGiven_(readShirtLog_()), rows = [];
+  const given = activeGiven_(readShirtLog_()), rows = [], tids = {}; readStudents_().students.forEach(function(s) { tids[s.id] = s.tid; });
   shirtPeople_().forEach(function(p) {
     if (given[p.kind + ':' + p.id]) return; if (kind && p.kind !== kind) return; if (size && p.size !== size) return;
-    rows.push({ id: p.kind === 'staff' ? '' : p.id, name: p.name, kind: p.kind === 'staff' ? 'كادر' : 'طالب', team: p.team || '', bus: p.bus || '', size: p.size || 'غير محدد' });
+    rows.push({ id: p.kind === 'staff' ? '' : p.id, tid: p.kind === 'staff' ? '' : (tids[p.id] || '—'), name: p.name, kind: p.kind === 'staff' ? 'كادر' : 'طالب', team: p.team || '', bus: p.bus || '', size: p.size || 'غير محدد' });
   });
   rows.sort(function(a, b) { return String(a.size).localeCompare(String(b.size)) || String(a.name).localeCompare(String(b.name), 'ar'); });
-  return { kind: 'table', columns: [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'kind', label: 'النوع' }, { key: 'team', label: 'الفريق' }, { key: 'bus', label: 'الباص' }, { key: 'size', label: 'المقاس' }], rows: rows,
+  return { kind: 'table', columns: [{ key: 'tid', label: 'رقم التدريس' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'kind', label: 'النوع' }, { key: 'team', label: 'الفريق' }, { key: 'bus', label: 'الباص' }, { key: 'size', label: 'المقاس' }], rows: rows,
     filtersText: [kind && (kind === 'staff' ? 'كادر' : 'طلاب'), size && 'المقاس ' + size].filter(Boolean).join(' · ') };
 }
 
@@ -173,8 +174,8 @@ function repRosterChanges_() {
   r.students.forEach(function(s) { const b = busOf(s); inc(b, repGrpOf_(s) === '4-6' ? 'a' : 'b'); inc(b, 'go'); inc(s.busBack === GUARDIAN_CELL_ ? 'مع ولي الأمر' : (s.busBack || '—'), 'back'); });
   const rows = Object.keys(per).sort(repNum_).map(function(k) { return per[k]; }), tot = { bus: 'المجموع', a: 0, b: 0, go: 0, back: 0 };
   rows.forEach(function(x) { ['a', 'b', 'go', 'back'].forEach(function(k) { tot[k] += x[k]; }); });
-  const who = [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم' }, { key: 'cls', label: 'الصف' }, { key: 'team', label: 'الفريق' }, { key: 'bus', label: 'الباص' }];
-  const line = function(s, more) { return Object.assign({ id: s.id, name: s.name, cls: s.cls, team: s.team, bus: busOf(s) }, more); };
+  const who = [{ key: 'tid', label: 'رقم التدريس' }, { key: 'name', label: 'الاسم' }, { key: 'cls', label: 'الصف' }, { key: 'team', label: 'الفريق' }, { key: 'bus', label: 'الباص' }];
+  const line = function(s, more) { return Object.assign({ id: s.id, tid: s.tid || '—', name: s.name, cls: s.cls, team: s.team, bus: busOf(s) }, more); };
   const out = [
     { title: 'العدد النهائي', kpis: kpi('') }, { title: 'مجموعة 4-6', kpis: kpi('4-6') }, { title: 'مجموعة 7-11', kpis: kpi('7-11') },
     { title: 'العدد النهائي لكل باص', kpis: [], table: { columns: [{ key: 'bus', label: 'الباص' }, { key: 'a', label: 'ذهاب 4-6', type: 'num' }, { key: 'b', label: 'ذهاب 7-11', type: 'num' }, { key: 'go', label: 'مجموع الذهاب', type: 'num' }, { key: 'back', label: 'الرجوع', type: 'num' }], rows: rows, totalRow: tot } },
@@ -217,14 +218,14 @@ function repStudentSheet_(f) {
   const rows = [];
   repStudents_(f).forEach(function(s) {
     if (bus && s.bus !== bus) return; if (team && s.team !== team) return; if (cls && s.cls !== cls) return;
-    const r = { id: s.id, name: s.name, team: s.team, cls: s.cls, bus: s.bus };
+    const r = { id: s.id, tid: s.tid || '—', name: s.name, team: s.team, cls: s.cls, bus: s.bus };
     if (use.indexOf('att') !== -1) { const st = states[s.id], state = st ? st.state : 'none'; r.state = st && st.via === 'guardian' ? STATE_LABEL_.guardian : (STATE_LABEL_[state] || state); r.at = st && st.at && state !== 'none' ? st.at.toISOString() : ''; }
     if (use.indexOf('exit') !== -1) { const w = lastExit[s.id]; r.exit = w ? (EXIT_LABEL_[w.status] || w.status) : ''; r.exitAt = w ? (w.status === 'closed' ? w.closedAt : w.time) : ''; }
     if (use.indexOf('shirt') !== -1) { const g = given['student:' + s.id]; r.size = normSize_(s.shirt) || 'غير محدد'; r.shirt = g ? 'استلم' : 'لم يستلم'; }
     rows.push(r);
   });
   rows.sort(function(a, b) { return repNum_(a.bus || '', b.bus || '') || repNum_(a.cls || '', b.cls || '') || String(a.name).localeCompare(String(b.name), 'ar'); });
-  const cols = [{ key: 'id', label: 'الرقم' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'cls', label: 'الصف' }, { key: 'bus', label: 'الباص' }];
+  const cols = [{ key: 'tid', label: 'رقم التدريس' }, { key: 'name', label: 'الاسم', wide: true }, { key: 'team', label: 'الفريق' }, { key: 'cls', label: 'الصف' }, { key: 'bus', label: 'الباص' }];
   if (use.indexOf('att') !== -1) cols.push({ key: 'state', label: 'الحالة' }, { key: 'at', label: 'الوقت', type: 'time' });
   if (use.indexOf('exit') !== -1) cols.push({ key: 'exit', label: 'الخروج' }, { key: 'exitAt', label: 'وقت الخروج', type: 'datetime' });
   if (use.indexOf('shirt') !== -1) cols.push({ key: 'size', label: 'المقاس' }, { key: 'shirt', label: 'القميص' });
