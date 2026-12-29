@@ -87,7 +87,7 @@ const T = {
   eta: (m, km) => 'يصل خلال ~' + m + ' د (' + km + ' كم)', arrivedOk: 'وصل المخيم ✓', ping: '🔔 نبّه المشرف', pinged: '✓ أُرسل التنبيه', wa: '💬 واتساب', waMsg: (b, u) => 'السلام عليكم، نرجو فتح صفحة تسجيل الحضور لتشغيل تتبع الباص ' + b + ':\n' + u, pingFail: 'تعذّر إرسال التنبيه', speed: k => k + ' كم/س', call: '📞 اتصال', missingBtn: n => '👥 لم يصعدوا بعد (' + n + ')', allIn: 'اكتمل الباص ✓', noPhone: 'لا رقم للمشرف',
   medOpen: 'حالات طبية مفتوحة', medUrgent: n => n + ' عاجلة', phones: 'هواتف بالأمانات', bags: 'حقائب بالأمانات', withdrawOpen: 'استئذان خروج مفتوح',
   nextEvent: 'الفعالية القادمة', d: 'ي', h: 'س', m: 'د', setCamp: '📍 تحديد موقع المخيم', setCampHint: 'اضغط على الخريطة في مكان المخيم', campSaved: 'حُفظ موقع المخيم', campNone: 'لم يُحدَّد موقع المخيم بعد (لحساب وقت الوصول والوصول التلقائي).',
-  sound: '🔔 صوت التنبيهات', soundOff: '🔕 الصوت متوقف', printReport: '🖨 طباعة التقرير', printRoster: '🖨 تقرير حالة الطلاب', rosterTitle: 'تقرير حالة الطلاب: الإضافات والانسحابات', grpW: 'المجموعة', g46: 'الصفوف 4–6', g711: 'الصفوف 7–11', sumW: 'المجموع', busW: 'الباص', addWhen: 'أُضيف في', addWho: 'أضافه', goneWhy: 'وقت الانسحاب والسبب', nobody: 'لا يوجد', updCls: 'تحديث عدد الطلبة في كل صف', updTeam: 'تحديث عدد الطلبة في كل فريق', wasN: 'قبل', plusN: 'أُضيف', minusN: 'انسحب', nowN: 'العدد الآن', chg: 'أين صار التغيير', chgNote: 'السطر الملوّن = فيه تغيير', noCls: 'تعذّر تحميل أعداد الصفوف، أعد الطباعة.', wait: '⏳ لحظة…', printAbsent: '🖨 كشف من لم يصعد', absentTitle: 'كشف من لم يصعد', reportTitle: 'تقرير حالة المخيم', at: 'في',
+  sound: '🔔 صوت التنبيهات', soundOff: '🔕 الصوت متوقف', printReport: '🖨 طباعة التقرير', printRoster: '🖨 تقرير حالة الطلاب', rosterTitle: 'تقرير حالة الطلاب: الإضافات والانسحابات', grpW: 'المجموعة', g46: 'الصفوف 4–6', g711: 'الصفوف 7–11', sumW: 'المجموع', busW: 'الباص', addWhen: 'أُضيف في', addWho: 'أضافه', goneWhy: 'وقت الانسحاب والسبب', nobody: 'لا يوجد', updCls: 'تحديث عدد الطلبة في كل صف', updTeam: 'تحديث عدد الطلبة في كل فريق', wasN: 'قبل', plusN: 'أُضيف', minusN: 'انسحب', nowN: 'العدد الآن', chg: 'أين صار التغيير', chgNote: 'السطر الملوّن = فيه تغيير', noCls: 'تعذّر تحميل أعداد الصفوف، أعد الطباعة.', wait: '⏳ يُجهَّز تقرير حالة الطلاب…', movT: 'حركات التغيير (من وإلى)', movW: 'التغيير في', fromW: 'من', toW: 'إلى', whenW: 'متى', byW: 'من عمله', movK: { 'الفريق': 'الفريق', 'الذهاب': 'باص الذهاب', 'الرجوع': 'باص الرجوع' }, mov30: 'آخر 30 حركة فقط', movNo: 'تعذّر تحميل حركات التغيير، حدّث الصفحة وأعد الطباعة.', printAbsent: '🖨 كشف من لم يصعد', absentTitle: 'كشف من لم يصعد', reportTitle: 'تقرير حالة المخيم', at: 'في',
   noMap: 'تعذّر تحميل الخريطة. تظهر الحالة في القائمة.', offline: 'غير متصل. تُعرض آخر بيانات.', loading: 'جارٍ التحميل...', stale: t => 'آخر تحديث ' + t + ' · يتجدد تلقائيًا', err: 'تعذّر تحميل البيانات.', note: 'الموقع من هاتف المشرف، ويتحدّث ما دامت شاشته مفتوحة.',
   withGuardian: '🚗 حضر مع ولي الأمر (ليس بالباص)', actions: { board: 'صعد', undo: 'تراجع', withdraw: 'استأذن للخروج', readmit: 'أُعيد للمخيم' }, num: '#', student: 'الطالب', team: 'الفريق', cls: 'الصف' },
  en: { dir: 'ltr', title: 'Dashboard', sub: 'Live camp overview', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light', of: 'of', bus: n => 'Bus ' + n,
@@ -97,7 +97,7 @@ const T = {
   eta: (m, km) => 'Arrives in ~' + m + ' min (' + km + ' km)', arrivedOk: 'At camp ✓', ping: '🔔 Alert supervisor', pinged: '✓ Alert sent', wa: '💬 WhatsApp', waMsg: (b, u) => 'Please open the bus check-in page to switch on tracking for bus ' + b + ':\n' + u, pingFail: 'Could not send the alert', speed: k => k + ' km/h', call: '📞 Call', missingBtn: n => '👥 Not boarded yet (' + n + ')', allIn: 'Bus complete ✓', noPhone: 'No supervisor phone',
   medOpen: 'Open medical cases', medUrgent: n => n + ' urgent', phones: 'Phones in custody', bags: 'Bags in custody', withdrawOpen: 'Open withdrawals',
   nextEvent: 'Next event', d: 'd', h: 'h', m: 'm', setCamp: '📍 Set camp location', setCampHint: 'Click the camp location on the map', campSaved: 'Camp location saved', campNone: 'Camp location not set yet (needed for arrival time and automatic arrival).',
-  sound: '🔔 Alert sound', soundOff: '🔕 Sound off', printReport: '🖨 Print report', printRoster: '🖨 Student changes report', rosterTitle: 'Student status: added and withdrawn', grpW: 'Group', g46: 'Grades 4–6', g711: 'Grades 7–11', sumW: 'Total', busW: 'Bus', addWhen: 'Added at', addWho: 'Added by', goneWhy: 'Withdrawn at, and why', nobody: 'None', updCls: 'Students in each class now', updTeam: 'Students in each team now', wasN: 'Before', plusN: 'Added', minusN: 'Withdrew', nowN: 'Now', chg: 'What changed', chgNote: 'Coloured line = changed', noCls: 'The class numbers did not load; print again.', wait: '⏳ One moment…', printAbsent: '🖨 Not-boarded list', absentTitle: 'Students not boarded', reportTitle: 'Camp status report', at: 'at',
+  sound: '🔔 Alert sound', soundOff: '🔕 Sound off', printReport: '🖨 Print report', printRoster: '🖨 Student changes report', rosterTitle: 'Student status: added and withdrawn', grpW: 'Group', g46: 'Grades 4–6', g711: 'Grades 7–11', sumW: 'Total', busW: 'Bus', addWhen: 'Added at', addWho: 'Added by', goneWhy: 'Withdrawn at, and why', nobody: 'None', updCls: 'Students in each class now', updTeam: 'Students in each team now', wasN: 'Before', plusN: 'Added', minusN: 'Withdrew', nowN: 'Now', chg: 'What changed', chgNote: 'Coloured line = changed', noCls: 'The class numbers did not load; print again.', wait: '⏳ Preparing the student report…', movT: 'Changes (from and to)', movW: 'Changed', fromW: 'From', toW: 'To', whenW: 'When', byW: 'By', movK: { 'الفريق': 'Team', 'الذهاب': 'Bus going', 'الرجوع': 'Bus back' }, mov30: 'The latest 30 only', movNo: 'The changes did not load; refresh the page and print again.', printAbsent: '🖨 Not-boarded list', absentTitle: 'Students not boarded', reportTitle: 'Camp status report', at: 'at',
   noMap: 'Could not load the map. Status is shown in the list.', offline: 'Offline. Showing the latest data.', loading: 'Loading...', stale: t => 'Last update ' + t + ' · renews by itself', err: 'Could not load data.', note: 'Location comes from the supervisor’s phone and updates while his screen is open.',
   withGuardian: '🚗 arrived with guardian (not by bus)', actions: { board: 'boarded', undo: 'undone', withdraw: 'asked to leave', readmit: 're-admitted' }, num: '#', student: 'Student', team: 'Team', cls: 'Class' }
 };
@@ -138,6 +138,7 @@ async function poll() {
     } else st.err = L_().err + (r && (r.code || r.error) ? ' (' + String(r.code || r.error).slice(0, 40) + ')' : '');
   } catch (e) { st.err = st.sum ? '' : L_().err + ' (' + (e && e.name ? e.name : 'net') + ')'; }
   render();
+  rosLoad();
 }
 
 /* ---------- helpers ---------- */
@@ -374,12 +375,34 @@ function printReport() {
 
 // Registered + added - withdrew = coming, for each group, then the names (the same numbers as the «أعداد الطلاب» card).
 function whenOf(iso) { const d = new Date(iso); return !iso || isNaN(d) ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d).replace(',', ''); }
-async function printRoster() {
-  const btn = $('rosterBtn'); if (btn && btn.disabled) return; if (btn) { btn.disabled = true; btn.textContent = L_().wait; }
-  // The number of each class comes from the reports (same rule for who is coming); an account without that permission prints the report without it.
-  try { await poll(); } catch (e) { /* the numbers already on the screen */ }
-  let byCls = null; if (can('reports')) { try { const r = await api('reportData', { report: 'boardingSummary', filters: { groupBy: 'cls' } }); if (r.success) byCls = r.rows.map(x => ({ k: x.key, n: x.total })); } catch (e) { /* printed without it */ } }
-  render(); // the button comes back, and the newest numbers are on the screen
+// What the report needs beyond the screen (the number of each class, the moves) is fetched ahead, so the button prints at once: a phone may refuse
+// to print when the press was seconds ago. Fetched again when the numbers of the screen change, and every 3 minutes.
+const ros = { sig: '', at: 0, busy: false, cls: null, moves: null };
+function rosNeeds() { return can('*') || can('reports'); }
+function rosWait() { return ros.busy && !ros.cls; }
+function rosSig() { const x = st.extra || {}; return JSON.stringify([x.coming, (x.added || []).map(s => s.id), (x.gone || []).map(s => s.id), (x.byTeam || []).map(t => [t.team, t.total])]); }
+async function rosLoad() {
+  if (!st.extra || st.stale || !rosNeeds() || ros.busy) return;
+  const sig = rosSig(); if (sig === ros.sig && Date.now() - ros.at < 180000) return;
+  if (sig !== ros.sig) ros.cls = null; // old numbers must not be printed
+  ros.busy = true; render();
+  try {
+    if (can('*')) { // the administrator: one request brings the students (for the classes) and the moves
+      const r = await api('moveList'); if (r && r.success) { const n = {}; r.students.forEach(s => { n[s.cls] = (n[s.cls] || 0) + 1; }); ros.cls = Object.keys(n).sort((a, b) => a - b).map(k => ({ k: k, n: n[k] })); ros.moves = movesOf(r); }
+    } else { const r = await api('reportData', { report: 'boardingSummary', filters: { groupBy: 'cls' } }); if (r && r.success) ros.cls = r.rows.map(x => ({ k: x.key, n: x.total })); }
+  } catch (e) { /* printed without them, and the report says so */ }
+  ros.sig = sig; ros.at = Date.now(); ros.busy = false; render();
+}
+// «الرجوع: نُقل من باص 3 إلى باص 1 (السبب) · …» -> one line for each change. The reason is not printed (it may be private).
+function movesOf(r) {
+  const out = [];
+  (r.log || []).forEach(m => { const same = r.students.filter(s => s.name === m.name), who = same.length === 1 ? same[0] : {};
+    String(m.note).split(' · ').forEach(part => { const x = /^(الفريق|الذهاب|الرجوع): نُقل من (.+?) إلى (.+?)(?: \((.*)\))?$/.exec(part); if (x) out.push({ name: m.name, id: who.id || '', cls: who.cls || '', kind: x[1], from: x[2], to: x[3], at: m.at, by: m.by }); }); });
+  out.full = (r.log || []).length >= 30; return out;
+}
+function printRoster() {
+  if (rosWait()) return;
+  const byCls = ros.cls, moves = ros.moves;
   const l = L_(), x = st.extra || {}, added = x.added || [], gone = x.gone || [], coming = Number(x.coming) || 0, reg = x.registered !== undefined ? x.registered : coming + gone.length - added.length;
   const when = new Date().toLocaleString(st.lang === 'ar' ? 'ar' : 'en');
   const young = s => { const m = /\d+/.exec(String(s.cls)); return m ? Number(m[0]) <= 6 : null; };
@@ -404,7 +427,8 @@ async function printRoster() {
    ${x.noId ? `<div>⚠ ${esc(l.noId(x.noId))}</div>` : ''}
    <h2>${l.addT} (${added.length})</h2>${names(added, [l.addWhen, l.addWho], s => [whenOf(s.at), s.by || ''])}
    <h2>${l.goneT} (${gone.length})</h2>${names(gone, [l.goneWhy], s => [s.note || ''])}
-   ${byCls ? `<div style="break-inside:avoid"><h2>${l.updCls}</h2>${update(byCls, 'cls', l.cls)}</div>` : can('reports') ? `<h2>${l.updCls}</h2><div>${l.noCls}</div>` : ''}
+   ${can('*') ? `<h2>${l.movT}${moves ? ' (' + moves.length + ')' : ''}</h2>${!moves ? `<div>${l.movNo}</div>` : moves.length ? `<table><tr><th>${l.num}</th><th>${l.student}</th><th>${l.cls}</th><th>${l.movW}</th><th>${l.fromW}</th><th>${l.toW}</th><th>${l.whenW}</th><th>${l.byW}</th></tr>${moves.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(m.name)}${m.id ? ' · ' + esc(m.id) : ''}</td><td>${esc(m.cls)}</td><td>${esc(l.movK[m.kind])}</td><td>${esc(m.from)}</td><td><b>${esc(m.to)}</b></td><td>${esc(whenOf(m.at))}</td><td>${esc(m.by)}</td></tr>`).join('')}</table>${moves.full ? `<div>${l.mov30}</div>` : ''}` : `<div>${l.nobody}</div>`}` : ''}
+   ${byCls ? `<div style="break-inside:avoid"><h2>${l.updCls}</h2>${update(byCls, 'cls', l.cls)}</div>` : rosNeeds() ? `<h2>${l.updCls}</h2><div>${l.noCls}</div>` : ''}
    <h2>${l.updTeam}</h2>${update(byTeamName(teams.map(t => ({ team: t.team, name: '', k: t.team, n: Number(t.total) || 0 }))), 'team', l.team)}<div class="pr-ft"></div>`;
   window.print();
 }
@@ -472,7 +496,7 @@ function render() {
   const feed = st.extra ? `<section class="card feed"><h2 class="h2" style="margin-bottom:6px">${l.feed}</h2>${(ex.feed || []).length ? ex.feed.map(f => `<div><span>${f.action === 'board' ? '🟢' : f.action === 'undo' ? '↩️' : '🚪'} ${esc(f.name)} · ${f.via === 'guardian' && f.action === 'board' ? l.withGuardian : (l.actions[f.action] || esc(f.action)) + ' · ' + l.bus(esc(f.bus))}</span><span class="muted">${esc(new Date(f.time).toTimeString().slice(0, 5))}</span></div>`).join('') : `<div class="muted">${l.noFeed}</div>`}</section>` : '';
   const casesHtml = st.cases.length ? st.cases.map(c => `<div class="bus" style="margin-bottom:8px"><div class="top"><b>${esc(x.ty[c.type] || c.type)}${c.bus ? ' · ' + l.bus(esc(c.bus)) : ''}</b><span class="pill ${c.status === 'open' ? 'bad' : c.status === 'ack' ? 'warn' : 'ok'}">${esc(x.stt[c.status] || c.status)}</span></div><div class="muted" style="font-size:12.5px;margin-top:4px">🕒 ${caseTime(c.time)}${c.byName ? (st.lang === 'en' ? ' · reported by ' : ' · بلّغ: ') + esc(c.byName) : ''}</div><div style="margin:6px 0">${esc(c.text)}</div>${c.status !== 'closed' ? `<div style="display:flex;gap:8px">${c.status === 'open' ? `<button class="btn" data-case="${esc(c.id)}" data-st="ack">${x.ack}</button>` : ''}<button class="btn" data-case="${esc(c.id)}" data-st="closed">${x.close}</button></div>` : ''}</div>`).join('') : `<div class="muted">${x.noCases}</div>`;
   $('app').innerHTML = `${healthBar()}${arrivedBanner()}${st.stale ? `<div class="muted" style="font-size:12.5px;text-align:center;margin:0 0 8px">${esc(l.stale(st.savedAt ? new Date(st.savedAt).toLocaleString(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', hour12: false }, Date.now() - st.savedAt > 43200000 ? { day: 'numeric', month: 'long' } : {})) : ''))}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
-  <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button>${ex.gone && ex.added ? `<button class="mini" id="rosterBtn">${l.printRoster}</button>` : ''}</div>
+  <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button>${ex.gone && ex.added ? `<button class="mini" id="rosterBtn" ${rosWait() ? 'disabled' : ''}>${rosWait() ? l.wait : l.printRoster}</button>` : ''}</div>
   ${ev}
   ${goneCard}
   ${guardCard}
