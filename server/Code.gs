@@ -9,7 +9,7 @@ const SHEET_ID = 'PUT_YOUR_MAIN_SHEET_ID_HERE'; // المعرّف بين /d/ و 
 const SHEET_NAME = 'Bus';
 const API_VERSION = '2.0.0';
 // The build stamp: change it EVERY time a server file changes, together with PAGE_BUILD in ui.js. The pages show both and warn when the server is older than the page.
-const BUILD = '2026-12-28.7';
+const BUILD = '2026-12-29.1';
 const UNDO_WINDOW_MS = 2 * 60 * 1000; // a bus supervisor may correct only his LAST record, within 2 minutes
 const MAX_BAGS = 20;
 const BUS_STATUSES = ['boarding', 'departed', 'onway', 'arrived'];
@@ -72,6 +72,7 @@ const ACTIONS_ = {
   tempExit: function(d) { return handleTempExit_(d); },
   busMoveFind: function(d) { return handleBusMoveFind_(d); },
   busMove: function(d) { return handleBusMove_(d); },
+  arrivalDay: function(d) { return handleArrivalDay_(d); },
   moveList: function(d) { return handleMoveList_(d); },
   moveStudents: function(d) { return handleMoveStudents_(d); },
   studentStatus: function(d) { return handleStudentStatus_(d); },
@@ -229,6 +230,7 @@ const STUDENT_HEADERS_ = {
   dob: ['date of birth', 'dob', 'birth date', 'birthdate', 'birthday', 'تاريخ الميلاد', 'تاريخ الولادة'],
   trip: ['trip', 'external trip', 'رحلة', 'الرحلة', 'رحلة خارجية', 'الرحلة الخارجية'],
   note: ['notes', 'note', 'ملاحظات', 'ملاحظة'], // read only for students added by hand
+  arrive: ['arrival day', 'يوم الوصول'], // «الجمعة» / «الأربعاء»: he arrives with the other group (empty = by his class)
   status: ['status', 'الحالة'] // «انسحب» = he withdrew before the camp: kept in the sheet, counted nowhere
 };
 const STUDENT_REQUIRED_ = ['id', 'name', 'bus'];
@@ -313,6 +315,9 @@ function readStudents_(fresh) {
   });
   return r;
 }
+function dayOf_(v) { const t = String(v === undefined || v === null ? '' : v); return /جمع|fri/i.test(t) ? 'fri' : /[أا]ربعا|wed/i.test(t) ? 'wed' : ''; }
+// The grade that decides his ARRIVAL: moved to Friday he travels as grades 4-6, moved to Wednesday as 7-11. His class itself does not change.
+function arriveGrade_(s) { return s.day === 'fri' ? 6 : s.day === 'wed' ? 7 : gradeOf_(s.cls); }
 function busCell_(v) { const t = String(v === undefined || v === null ? '' : v).trim(); return WITH_GUARDIAN_RE_.test(t) ? GUARDIAN_CELL_ : t; }
 // The sheet as it is (cached): bus / busBack hold a number, «ولي الأمر» or ''.
 function readStudentRows_(fresh) {
@@ -346,6 +351,7 @@ function readStudentRows_(fresh) {
       dob: cols.dob !== -1 ? dobText_(cell(data[i], 'dob')) : '', // only the doctor's screen (medInfo) ever sends this
       age: cols.dob !== -1 && cell(data[i], 'dob') !== '' ? ageFromDob_(cell(data[i], 'dob')) : String(cell(data[i], 'age') === undefined || cell(data[i], 'age') === null ? '' : cell(data[i], 'age')).trim().slice(0, 4), // the birth date itself is never sent anywhere, only the age
       trip: isYes_(cell(data[i], 'trip')),
+      day: dayOf_(cell(data[i], 'arrive')),
       withdrew: WITHDREW_RE_.test(String(cell(data[i], 'status') || '')) ? String(cell(data[i], 'status')).replace(/\s*\[[^\]]*\]\s*$/, '').trim() : '',
       _row: i + 1
     });
@@ -812,7 +818,8 @@ function stageIncludes_(stage, s) {
   if (stage.tripOnly && !s.trip) return false;
   // A student whose class cannot be read (an empty or odd cell in the sheet) is NOT turned away at the bus: he is accepted in the grade stages
   // and the sheet check lists him until the cell is fixed.
-  if (stage.grades && gradeOf_(s.cls) !== null && stage.grades.indexOf(gradeOf_(s.cls)) === -1) return false;
+  const g = stage.dir === 'in' && !stage.tripOnly ? arriveGrade_(s) : gradeOf_(s.cls); // the way home stays by his class
+  if (stage.grades && g !== null && stage.grades.indexOf(g) === -1) return false;
   return true;
 }
 function stageWho_(stage) {
@@ -1805,8 +1812,9 @@ function syncReg_(ids, f) {
 }
 // No bus takes more than its seats. Grades 4-6 and 7-11 travel apart with the same bus numbers, so each is counted alone.
 function busFull_(r, leg, to, cls, self) {
-  if (!to || to === GUARDIAN_CELL_) return null; const young = function(x) { return moveBand_({ cls: x }) === '4-6'; };
-  const n = r.students.filter(function(s) { return s.id !== self && (leg === 'back' ? s.busBack : s.busGo) === to && young(s.cls) === young(cls); }).length;
+  if (!to || to === GUARDIAN_CELL_) return null; const young = function(x) { const g = leg === 'back' ? gradeOf_(x.cls) : arriveGrade_(x); return g !== null && g <= 6; };
+  const me = r.students.filter(function(s) { return s.id === self; })[0] || { cls: cls };
+  const n = r.students.filter(function(s) { return s.id !== self && (leg === 'back' ? s.busBack : s.busGo) === to && young(s) === young(me); }).length;
   return n + 1 > BUS_SEATS_ ? { success: false, code: 'BUS_FULL', error: 'باص ' + to + ' ممتلئ في ' + (leg === 'back' ? 'الرجوع' : 'الذهاب') + ' (' + BUS_SEATS_ + ' طالبًا). اختر باصًا آخر' } : null;
 }
 
@@ -1816,8 +1824,8 @@ function handleBusMoveFind_(data) {
   return withAuth_(data, isAdmin_, function() {
     const q = String(data.q || '').trim().toLowerCase(), r = readStudents_(), t = {};
     r.students.forEach(function(s) { [s.busGo, s.busBack].forEach(function(b) { if (b && b !== GUARDIAN_CELL_) t[b] = 1; }); });
-    const sc = scanStates_(), moved = sc.moved, view = function(s) { return { withdrew: s.withdrew || '', state: sc.states[s.id] ? sc.states[s.id].state : '', counter: sc.counter[s.id] ? fmtTime_(sc.counter[s.id].at) : '', id: s.id, name: s.name, cls: s.cls, team: s.team, tid: s.tid || '', go: s.busGo, back: s.busBack, manual: !!s.manual, moved: moved[s.id] || '' }; };
-    const count = {}; r.students.forEach(function(s) { const g = gradeOf_(s.cls), k = g !== null && g <= 6 ? '4-6' : '7-11'; [['go', s.busGo], ['back', s.busBack]].forEach(function(x) { const key = x[0] + '|' + k + '|' + x[1]; count[key] = (count[key] || 0) + 1; }); });
+    const sc = scanStates_(), moved = sc.moved, view = function(s) { return { withdrew: s.withdrew || '', state: sc.states[s.id] ? sc.states[s.id].state : '', counter: sc.counter[s.id] ? fmtTime_(sc.counter[s.id].at) : '', id: s.id, name: s.name, cls: s.cls, team: s.team, tid: s.tid || '', day: s.day || '', go: s.busGo, back: s.busBack, manual: !!s.manual, moved: moved[s.id] || '' }; };
+    const count = {}; r.students.forEach(function(s) { [['go', s.busGo, arriveGrade_(s)], ['back', s.busBack, gradeOf_(s.cls)]].forEach(function(x) { const k = x[2] !== null && x[2] <= 6 ? '4-6' : '7-11', key = x[0] + '|' + k + '|' + x[1]; count[key] = (count[key] || 0) + 1; }); });
     return { success: true, gone: r.gone.map(view), movedList: r.students.filter(function(s) { return moved[s.id]; }).map(view), total: r.students.length, leg: r.leg, hasBack: r.cols.back !== -1, buses: Object.keys(t).sort(function(a, b) { return Number(a) - Number(b); }), count: count,
       withGuardian: r.students.filter(function(s) { return s.busGo === GUARDIAN_CELL_ || s.busBack === GUARDIAN_CELL_; }).map(view),
       results: q ? r.students.filter(function(s) { return s.id.toLowerCase().indexOf(q) === 0 || String(s.tid || '').toLowerCase() === q || (q.length >= 2 && s.name.toLowerCase().indexOf(q) !== -1); }).slice(0, 12).map(view) : [] };
@@ -1854,6 +1862,32 @@ function handleBusMove_(data) {
       appendSafe_(scansSheet_(), [new Date(), s.id, 'busmove', to === GUARDIAN_CELL_ ? '' : to, user.Username, 'admin', clientId, note]);
       writeAudit_(user.Username, 'BUS_MOVE', s.id, note);
       if (!s.manual) syncReg_([s.id]);
+      return { success: true, note: note };
+    } finally { unlock_(lock); }
+  });
+}
+
+// The day he comes (administrator only): for a student who travels with the other group. Written in the student sheet, so it stays.
+function handleArrivalDay_(data) {
+  return withAuth_(data, isAdmin_, function(user) {
+    const day = String(data.day || ''), clientId = String(data.clientId || '').slice(0, 60);
+    if (['', 'wed', 'fri'].indexOf(day) === -1) return { success: false, code: 'BAD_REQUEST', error: 'Invalid request' };
+    const lock = LockService.getScriptLock(); lock.waitLock(10000);
+    try {
+      const sc = scanStates_(); if (clientId && sc.clients[clientId]) return { success: true, repeated: true };
+      const r = readStudents_(true), s = r.students.filter(function(x) { return x.id === String(data.studentId || '').trim(); })[0];
+      if (!s) return { success: false, code: 'NOT_FOUND', error: 'الطالب غير موجود' };
+      if (s.manual) return { success: false, code: 'BAD_REQUEST', error: 'الطالب المضاف يدويًا يتبع صفّه' };
+      if ((s.day || '') === day) return { success: false, code: 'SAME', error: 'هو أصلًا على هذا اليوم' };
+      const sh = SpreadsheetApp.openById(getStudentSpreadsheetId_()).getSheetByName(SHEET_NAME);
+      let col = r.cols.arrive;
+      if (col === -1 || col === undefined) { col = sh.getDataRange().getValues()[0].length; if (sh.getMaxColumns && col + 1 > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), 1); sh.getRange(1, col + 1).setValue('يوم الوصول'); } // the column is made the first time
+      if (String(sh.getRange(s._row, r.cols.id + 1, 1, 1).getValues()[0][0]).trim() !== s.id) return { success: false, code: 'RETRY', error: 'تغيّر ترتيب سجل الطلاب. حاول مرة أخرى' };
+      sh.getRange(s._row, col + 1).setValue(day === 'fri' ? 'الجمعة' : day === 'wed' ? 'الأربعاء' : '');
+      clearStudentsCache_();
+      const note = 'يوم الوصول: ' + (day === 'fri' ? 'الجمعة' : day === 'wed' ? 'الأربعاء' : 'حسب صفّه');
+      appendSafe_(scansSheet_(), [new Date(), s.id, 'busmove', s.busGo === GUARDIAN_CELL_ ? '' : s.busGo, user.Username, 'admin', clientId, note]);
+      writeAudit_(user.Username, 'ARRIVAL_DAY', s.id, note);
       return { success: true, note: note };
     } finally { unlock_(lock); }
   });

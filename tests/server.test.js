@@ -1821,4 +1821,16 @@ const far=m.students.find(s=>s.band&&s.band!==a.band&&s.team);if(far)assert(M({k
   // a problem in the registration tab never stops the change itself
   const w=book['students-2026-12-25'];w.getDataRange=()=>{throw new Error('x');};assert(post({action:'busMove',token:A,studentId:a.id,leg:'back',to:back}).success,'registration tab broken: the move is still saved');
   delete book['students-2026-12-25'];const old=JSON.parse(keep);B.length=0;old.forEach(r=>B.push(r));clr(); }
+// a student who comes with the other group: the arrival day moves him, his class and the way home do not change
+{const A=post({action:'login',username:'Admin',password:'pw-12345'}).token,clr=()=>{for(const k of Object.keys(ctx.__cache||{}))delete ctx.__cache[k];run('clearStudentsCache_')();};
+  run('SETUP_createStages')();clr();
+  clr();const kid=run('readStudents_')(true).students.find(s=>!s.manual&&!s.day&&run('gradeOf_')(s.cls)>=7);
+  assert(!!kid,'arrival day: a grade 7-11 student to test with');
+  if(kid){const inc=()=>{clr();const st=run('readStudents_')(true).students.find(x=>x.id===kid.id);return run('readStages_')().filter(x=>run('stageIncludes_')(x,st)).map(x=>x.id).join(',');};
+    const before=inc(),r=post({action:'arrivalDay',token:A,studentId:kid.id,day:'fri',clientId:'day1'}),after=inc();
+    assert(r.success&&before.split(',').includes('S1')&&after.split(',').includes('S2')&&!after.split(',').includes('S1'),'arrival day: moved to Friday he is in the Friday arrival, not Wednesday');
+    assert(after.split(',').includes('S6')&&!after.split(',').includes('S4'),'arrival day: the way home stays by his class');
+    assert(post({action:'arrivalDay',token:A,studentId:kid.id,day:'fri',clientId:'day2'}).code==='SAME'&&post({action:'arrivalDay',token:A,studentId:kid.id,day:'x',clientId:'day3'}).code==='BAD_REQUEST','arrival day: same day / unknown day are refused');
+    assert(!post({action:'arrivalDay',token:post({action:'login',username:'sup2',password:'p2-12345'}).token,studentId:kid.id,day:'',clientId:'day4'}).success,'arrival day: administrator only');
+    assert(post({action:'arrivalDay',token:A,studentId:kid.id,day:'',clientId:'day5'}).success&&inc()===before,'arrival day: back to «by class» restores him');}}
 console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');
