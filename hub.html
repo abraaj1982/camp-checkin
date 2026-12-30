@@ -186,7 +186,7 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
         <label class="field">نوع الحساب (يعلّم الصلاحيات المناسبة، ويمكنك تعديل العلامات بعده)</label>
         <select id="newRole">
           <option value="supervisor">مشرف باص</option>
-          <option value="organizer">مشرف تنظيم (الاستعلام عن الطلاب)</option>
+          <option value="organizer">مشرف تنظيم</option>
           <option value="camp_leader">قائد المخيم</option>
           <option value="viewer">متابع (يشاهد فقط، ليس قائدًا)</option>
           <option value="shirts_coordinator">مسؤول القمصان</option>
@@ -571,7 +571,7 @@ const PERM_META = {
   stats: ['follow', 'مركز العمليات (مشاهدة)', 'الأعداد والحضور والبلاغات، بلا أي تعديل ولا نداءات'],
   livemap: ['follow', 'حالة الباصات (مشاهدة فقط)', 'مواقع الباصات وعدد من صعد، داخل مركز العمليات'],
   reports: ['follow', 'التقارير', 'استخراج الكشوف وطباعتها'],
-  directory: ['arrive', 'الاستعلام عن الطلاب', 'يكتب اسم الطالب فيظهر صفه وباصه وفريقه. للقراءة فقط، والنقل للأدمن', 1],
+  directory: ['org', 'مشرف تنظيم', 'يبحث باسم الطالب ويخبره بصفه وباصه وفريقه. مشاهدة فقط', 1],
   readiness: ['follow', 'جاهزية المخيم', 'من دخل، ومن فعّل التنبيهات والوجه، والباصات بلا مشرف'],
   activity: ['follow', 'متابعة الكوادر', 'من متصل الآن وآخر عملياته (بلا بيانات طلاب)'],
   callsin: ['follow', 'استقبال النداءات', 'يستقبل نداءات المشرفين بصوت وتنبيه'],
@@ -580,7 +580,7 @@ const PERM_META = {
   results: ['old', 'إدخال النتائج (النظام القديم)', 'استُبدل بالأنشطة. يفتح شاشة اللجنة الإعلامية القديمة'],
   verify: ['old', 'التحقق من النتائج (النظام القديم)', 'استُبدل برئيس الأنشطة']
 };
-const PERM_SECS = [['bus', 'الباصات'], ['arrive', 'الاستقبال والوصول'], ['act', 'الأنشطة'], ['media', 'الإعلام وشاشة العرض'], ['health', 'الطبي والتغذية'], ['exit', 'الخروج والبوابة'], ['serv', 'الخدمات'], ['follow', 'المتابعة والتقارير'], ['admin', 'الإدارة (حساسة)'], ['other', 'أخرى'], ['old', 'صلاحيات قديمة']];
+const PERM_SECS = [['bus', 'الباصات'], ['org', 'التنظيم'], ['arrive', 'الاستقبال والوصول'], ['act', 'الأنشطة'], ['media', 'الإعلام وشاشة العرض'], ['health', 'الطبي والتغذية'], ['exit', 'الخروج والبوابة'], ['serv', 'الخدمات'], ['follow', 'المتابعة والتقارير'], ['admin', 'الإدارة (حساسة)'], ['other', 'أخرى'], ['old', 'صلاحيات قديمة']];
 // No screen and no server check any more: never shown, never counted.
 const PERM_DEAD = ['actpublish', 'committee', 'finance', 'approve', 'budget', 'team', 'users'];
 function permName(k) { return PERM_META[k] ? PERM_META[k][1] : (SCREEN_NAMES[k] || ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k).split(':')[0].split('(')[0].trim()); }
