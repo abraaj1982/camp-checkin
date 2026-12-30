@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أمانات الطلاب — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="fast.js"></script>
+<script src="ui.js" defer></script>
+<style>
+.add{min-height:84px;font-size:19px}
+.it{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:10px;background:var(--card);margin-top:8px}
+.it .th{width:84px;height:84px;flex:none;border-radius:42px 42px 10px 10px;background:var(--soft) center/cover no-repeat}
+.it .bd{flex:1;min-width:0}.it .tt{font-weight:800}.it .mt{color:var(--muted);font-size:12.5px}
+.it .bb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.it .bb .chip{min-height:40px;font-size:13.5px}
+.it button.th{border:0;cursor:pointer;padding:0}.types{display:flex;gap:7px;flex-wrap:wrap}.types .chip{min-height:44px}
+.res{display:block;width:100%;text-align:start;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:10px 12px;margin-top:6px;font:inherit}.res span{display:block;font-size:13px}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:14px;padding:10px 12px}
+.ov{position:fixed;inset:0;background:rgba(20,14,10,.82);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}.ov>div{width:100%;max-width:520px}.ov img{width:100%;max-height:72vh;object-fit:contain;border-radius:14px;margin-bottom:10px}
+.pv{width:100%;max-height:320px;object-fit:contain;border-radius:24px 24px 10px 10px;background:var(--soft);display:block;margin:0 auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" href="hub.html" id="homeBtn"></a><button class="tool" id="langBtn"></button><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/lantern-dark.png" alt=""></div><div><h1 id="hT"></h1><p id="hS"></p></div></section>
+  <main id="app"></main>
+</div>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = [];
+try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
+if (!token) location.href = 'login.html'; else if (!can('lostfound')) location.href = 'hub.html';
+const pref = { get(k, d) { try { return localStorage.getItem('mk_pref_' + k) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('mk_pref_' + k, v); } catch (e) {} } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+async function api(payload) {
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, payload)) })).json();
+  if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
+  return r;
+}
+const T = {
+ ar: { dir: 'rtl', title: 'أمانات الطلاب', sub: 'صوّر الغرض واحفظه باسم الطالب حتى نهاية المخيم', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
+  who: 'ابحث عن الطالب بالاسم', whoPh: 'اكتب اسم الطالب أو رقمه', his: 'أماناته المحفوظة', hisNone: 'لا توجد له أمانات محفوظة.', newIt: 'إضافة أمانة', cnt: n => n + ' محفوظة', other1: 'طالب آخر', noRes: 'لا يوجد طالب بهذا الاسم', type: '1. نوع الغرض', photo: '2. صورة الغرض', shoot: '📷 صوّر الغرض', again: 'إعادة التصوير', note: 'ملاحظة', noteOpt: 'ملاحظة (اختياري)', notePh: 'مثال: سوداء مع شاحن', money: 'المبلغ (عُدّه أمام الطالب)', moneyPh: 'مثال: 5 ريال', other: 'ما هو الغرض؟', otherPh: 'مثال: كتاب',
+  save: 'حفظ الأمانة', bag: (n, id) => 'حُفظت ✓ اكتب على الكيس: ' + n + ' · ' + id + '. يمكنك إضافة أمانة أخرى له.', held: 'كل الأمانات المحفوظة', none: 'لا توجد أمانات محفوظة.', all: 'كل الباصات', back: n => 'رجوع باص ' + n, cls: n => 'صف ' + n, unknown: 'غرض بلا اسم طالب',
+  hand: '✓ تم التسليم', confirmHand: n => 'هل سلّمت هذه الأمانة إلى ' + n + '؟', close: 'إغلاق', by: 'استلمها', cap: 'تظهر آخر 80 غرضًا محفوظًا فقط.',
+  saving: 'جارٍ الحفظ…', done: 'سُجل التسليم.', error: 'لم يُحفظ: تعذّر الاتصال. حاول مرة أخرى.', setup: 'شغّل SETUP_createTabs مرة واحدة.', needDir: 'حسابك يحتاج أيضًا صلاحية «مشرف تنظيم» للبحث باسم الطالب. اطلبها من المدير.', listErr: 'تعذّر تحميل أسماء الطلاب. اضغط للمحاولة مرة أخرى.',
+  tip: 'صوّر الغرض فقط، لا الطالب. الأدوية تذهب إلى اللجنة الطبية.', loading: 'جارٍ التحميل…', big: 'تعذّر تجهيز الصورة. صوّر من مسافة أقرب أو أعد المحاولة.' },
+ en: { dir: 'ltr', title: 'Student belongings', sub: 'Photograph the item and keep it under the student’s name until the end of the camp', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
+  who: 'Find the student by name', whoPh: 'Type the student’s name or number', his: 'His items kept', hisNone: 'Nothing is kept for him.', newIt: 'Add an item', cnt: n => n + ' kept', other1: 'Another student', noRes: 'No student with this name', type: '1. Kind of item', photo: '2. Photo of the item', shoot: '📷 Take the photo', again: 'Retake', note: 'Note', noteOpt: 'Note (optional)', notePh: 'e.g. black, with charger', money: 'Amount (count it in front of the student)', moneyPh: 'e.g. 5 rials', other: 'What is it?', otherPh: 'e.g. a book',
+  save: 'Save', bag: (n, id) => 'Saved ✓ Write on the bag: ' + n + ' · ' + id + '. You can add another item for him.', held: 'Items kept', none: 'Nothing is kept now.', all: 'All buses', back: n => 'Return bus ' + n, cls: n => 'Class ' + n, unknown: 'Item without a student',
+  hand: '✓ Handed over', confirmHand: n => 'Did you hand this item to ' + n + '?', close: 'Close', by: 'Received by', cap: 'Only the latest 80 kept items are shown.',
+  saving: 'Saving…', done: 'Recorded.', error: 'Not saved: connection problem. Try again.', setup: 'Run SETUP_createTabs once.', needDir: 'Your account also needs the «Organiser» permission to search by student name. Ask the administrator.', listErr: 'Could not load the students. Press to try again.',
+  tip: 'Photograph the item only, never the student. Medicines go to the medical committee.', loading: 'Loading…', big: 'Could not prepare the photo. Take it closer or try again.' }
+};
+const TYPES = [['هاتف', '📱', 'Phone'], ['ساعة ذكية', '⌚', 'Smart watch'], ['سماعات', '🎧', 'Earphones'], ['جهاز ألعاب', '🎮', 'Game device'], ['شاحن', '🔌', 'Charger'], ['نقود', '💵', 'Money'], ['أخرى', '📦', 'Other']];
+const L = () => T[st.lang];
+const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), items: [], total: 0, cur: '', draft: null, msg: null, busy: false, loaded: false, q: '', bus: '', view: null, people: null, pErr: false };
+const say = (cls, t) => { st.msg = { cls: cls, t: t }; };
+// Kept in the «LostItems» tab as «student number | kind | note». The student's NAME is never written there: it is looked up on this page only.
+const SEP = ' | ';
+const parse = x => { const p = String(x.desc || '').split(SEP); return p.length >= 2 && TYPES.some(t => t[0] === p[1]) ? { sid: p[0], type: p[1], note: p.slice(2).join(SEP) } : { sid: '', type: '', note: x.desc || '' }; };
+const norm = t => String(t || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/(^|\s)عبد\s+(?=\S)/g, '$1عبد').replace(/\s+/g, ' ').trim();
+const person = id => (st.people || []).find(s => s.id === id);
+const backOf = s => String(s.back || s.bus || '');
+function matches(s, q) { const n = norm(q); if (!n) return false; if (s.id.toLowerCase() === n || (s.tid && s.tid.toLowerCase() === n)) return true; const x = ' ' + norm(s.name); return n.split(' ').every(w => x.indexOf(' ' + w) !== -1); }
+
+// The photo is reduced on the phone first: a JPEG small enough to be kept as text (about 90 KB), plus a tiny thumbnail.
+function drawJpeg(img, maxSide, q) {
+  const k = Math.min(1, maxSide / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+async function prepare(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    let out = '';
+    for (const side of [720, 600, 480, 380]) { for (const q of [.72, .6, .48]) { out = drawJpeg(img, side, q); if (out.length <= 90000) break; } if (out.length <= 90000) break; }
+    if (out.length > 98000) return null;
+    return { img: out, thumb: drawJpeg(img, 96, .5) };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function load() {
+  try { const r = await api({ action: 'lostList' }); if (r.success) { st.total = r.items.length; st.items = r.items.filter(x => parse(x).sid); } else say('bad', r.code === 'NEEDS_SETUP' ? L().setup : (r.error || L().error)); } catch (e) { if (e.message !== 'auth' && !st.loaded) say('bad', L().error); }
+  st.loaded = true; render();
+}
+async function loadPeople() {
+  if (!can('directory')) return;
+  st.pErr = false;
+  try { const r = await api({ action: 'directory' }); if (r.success) st.people = r.students; else st.pErr = true; } catch (e) { st.pErr = true; }
+  render();
+}
+const blank = () => ({ id: uid(), type: '', note: '', img: '', thumb: '' });
+const ready = d => d && st.cur && d.type && d.img && (['نقود', 'أخرى'].indexOf(d.type) === -1 || d.note.trim().length > 0);
+async function saveDraft() {
+  const d = st.draft; if (!ready(d) || st.busy) return; st.busy = true; say('ok', L().saving); render();
+  const s = person(st.cur) || { name: '', id: st.cur }; let ok = false;
+  try {
+    const r = await api({ action: 'lostAdd', img: d.img, thumb: d.thumb, desc: [s.id, d.type, d.note.replace(/\|/g, ' ').trim()].filter(Boolean).join(SEP), clientId: d.id });
+    if (r.success) { ok = true; st.draft = blank(); say('ok', L().bag(s.name, s.id)); } else say('bad', r.code === 'NEEDS_SETUP' ? L().setup : (r.error || L().error));
+  } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
+  st.busy = false; if (ok) { render(); window.scrollTo(0, 0); await load(); } else { render(); window.scrollTo(0, 0); }
+}
+async function handOver(id) {
+  if (st.busy) return; const l = L(), x = st.items.find(i => i.id === id); if (!x) return; const s = person(parse(x).sid);
+  if (!confirm(l.confirmHand(s ? s.name : l.unknown))) return;
+  st.busy = true;
+  try { const r = await api({ action: 'lostReturn', id: id }); say(r.success ? 'ok' : 'bad', r.success ? l.done : (r.error || l.error)); if (r.success) st.view = null; }
+  catch (e) { if (e.message !== 'auth') say('bad', l.error); }
+  st.busy = false; await load();
+}
+async function openPhoto(id) {
+  st.view = { id: id, img: '' }; render();
+  try { const r = await api({ action: 'lostImage', id: id }); if (r.success && st.view && st.view.id === id) { st.view.img = r.img; render(); } } catch (e) {}
+}
+const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(st.lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Muscat' }); };
+const typeName = k => { const t = TYPES.find(x => x[0] === k); return t ? t[1] + ' ' + (st.lang === 'ar' ? t[0] : t[2]) : '📦'; };
+const line = s => [s.id, L().cls(esc(s.cls)), esc(s.team), L().back(esc(backOf(s)))].join(' · ');
+
+function resHtml() {
+  const l = L(); if (!st.q.trim()) return '';
+  if (!st.people) return st.pErr ? `<button class="chip" data-people="1">${l.listErr}</button>` : `<div class="muted" style="padding:8px">${l.loading}</div>`;
+  const r = st.people.filter(s => matches(s, st.q)).slice(0, 8);
+  return r.length ? r.map(s => { const n = st.items.filter(x => parse(x).sid === s.id).length; return `<button class="res" data-pick="${esc(s.id)}"><b>${esc(s.name)}</b>${n ? ` <span class="pill ok" style="display:inline-block">${l.cnt(n)}</span>` : ''}<span class="muted">${line(s)}</span></button>`; }).join('') : `<div class="muted" style="padding:8px">${l.noRes}</div>`;
+}
+const card = (x, s, named) => { const l = L(), p = parse(x); return `<div class="it"><button class="th" data-view="${esc(x.id)}" aria-label="${l.photo}" style="background-image:url(${x.thumb})"></button><div class="bd">${named ? `<div class="tt">${esc(s ? s.name : p.sid)}</div>${s ? `<div class="mt">${line(s)}</div>` : ''}` : ''}<div${named ? '' : ' class="tt"'}>${typeName(p.type)}${p.note ? ' · ' + esc(p.note) : ''}</div><div class="mt">${esc(when(x.at))} · ${l.by} <bdi>${esc(x.by)}</bdi></div>
+  <div class="bb"><button class="chip on" data-ret="${esc(x.id)}">${l.hand}</button></div></div></div>`; };
+// One student: his kept items, and the form to add one more.
+function studentHtml() {
+  const l = L(), d = st.draft, s = person(st.cur), mine = st.items.filter(x => parse(x).sid === st.cur), must = d.type === 'نقود' ? [l.money, l.moneyPh] : d.type === 'أخرى' ? [l.other, l.otherPh] : [l.noteOpt, l.notePh];
+  return `<section class="card"><div class="who"><div><b>${esc(s.name)}</b><div class="muted">${line(s)}</div></div><button class="chip" data-back="1">${l.other1}</button></div>
+    <div class="lbl" style="margin-top:14px">${l.his} (${mine.length})</div>${mine.length ? mine.map(x => card(x, s, false)).join('') : `<div class="muted">${l.hisNone}</div>`}</section>
+    <section class="card" style="margin-top:12px"><h2 class="h2" style="margin:0 0 10px">${l.newIt}</h2><div class="lbl">${l.type}</div><div class="types">${TYPES.map(t => `<button class="chip${d.type === t[0] ? ' on' : ''}" aria-pressed="${d.type === t[0]}" data-type="${t[0]}">${typeName(t[0])}</button>`).join('')}</div>
+    ${d.type ? `<label class="lbl" for="dsc" style="margin-top:12px">${must[0]}</label><input id="dsc" type="text" maxlength="60" placeholder="${must[1]}" value="${esc(d.note)}">` : ''}
+    <div class="lbl" style="margin-top:14px">${l.photo}</div>${d.img ? `<img class="pv" src="${d.img}" alt=""><button class="chip" style="margin-top:8px" data-shoot="1">${l.again}</button>` : `<button class="btn alt full" data-shoot="1">${l.shoot}</button>`}
+    <button class="btn full" id="sv" style="margin-top:14px" data-save="1" ${ready(d) && !st.busy ? '' : 'disabled'}>${l.save}</button><div class="muted" style="font-size:13px;margin-top:8px">${l.tip}</div></section>`;
+}
+function listHtml() {
+  const l = L(); if (!st.loaded) return `<div class="card muted">${l.loading}</div>`;
+  const rows = st.items.map(x => ({ x: x, s: person(parse(x).sid) }));
+  const buses = Array.from(new Set(rows.filter(r => r.s).map(r => backOf(r.s)))).filter(Boolean).sort();
+  if (buses.length < 2 || buses.indexOf(st.bus) === -1) st.bus = ''; // the filter never hides items once its button is gone
+  const show = rows.filter(r => !st.bus || (r.s && backOf(r.s) === st.bus)).sort((a, b) => (a.s ? backOf(a.s) : '~').localeCompare(b.s ? backOf(b.s) : '~') || (a.s ? a.s.name : '').localeCompare(b.s ? b.s.name : '', 'ar'));
+  return (buses.length > 1 ? `<div class="types" style="margin-top:8px"><button class="chip${st.bus ? '' : ' on'}" data-bus="">${l.all}</button>${buses.map(b => `<button class="chip${st.bus === b ? ' on' : ''}" data-bus="${esc(b)}">${l.back(esc(b))}</button>`).join('')}</div>` : '')
+    + (show.length ? show.map(r => card(r.x, r.s, true)).join('') : `<div class="card muted" style="margin-top:8px">${l.none}</div>`);
+}
+function render() {
+  const l = L(); document.documentElement.lang = st.lang; document.documentElement.dir = l.dir; document.documentElement.dataset.theme = st.theme; document.title = l.title + ' — MUKHAYYAM';
+  $('hT').textContent = l.title; $('hS').textContent = l.sub; $('homeBtn').textContent = l.home; $('langBtn').textContent = l.lang; $('themeBtn').textContent = st.theme === 'light' ? l.dark : l.light;
+  const ae = document.activeElement, id = ae && ['who', 'dsc'].indexOf(ae.id) !== -1 ? ae.id : '', at = id ? ae.selectionStart : 0;
+  const msg = st.msg && st.msg.t ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '';
+  const main = st.cur && person(st.cur) ? studentHtml() : (can('directory') ? `<section class="card"><label class="lbl" for="who">${l.who}</label><input id="who" type="search" autocomplete="off" placeholder="${l.whoPh}" value="${esc(st.q)}"><div id="res">${resHtml()}</div></section>` : `<div class="banner warn">${l.needDir}</div>`)
+    + `<div class="lbl" style="margin:16px 2px 6px">${l.held} (${st.items.length})</div>${listHtml()}${st.total >= 80 ? `<div class="banner warn" style="margin-top:8px">${l.cap}</div>` : ''}`;
+  $('app').innerHTML = msg + main + (st.view ? `<div class="ov" data-close="1"><div>${st.view.img ? `<img src="${st.view.img}" alt="">` : `<div class="card">${l.loading}</div>`}<button class="btn full" data-close="1">${l.close}</button></div></div>` : '');
+  if (id && $(id)) { $(id).focus(); try { $(id).setSelectionRange(at, at); } catch (e) {} }
+}
+$('cam').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || !st.draft) return; st.msg = null;
+  try { const p = await prepare(f); if (!p) say('bad', L().big); else if (st.draft) { st.draft.img = p.img; st.draft.thumb = p.thumb; } }
+  catch (err) { say('bad', L().big); }
+  render(); if (ready(st.draft)) $('sv').scrollIntoView({ block: 'end' });
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'dsc' && st.draft) { st.draft.note = e.target.value; const b = $('sv'); if (b) b.disabled = !ready(st.draft) || st.busy; }
+  else if (e.target.id === 'who') { st.q = e.target.value; $('res').innerHTML = resHtml(); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button,.ov'); if (!b || b.disabled) return; const d = b.dataset, w = st.draft;
+  if (d.close) { if (b.tagName === 'BUTTON' || e.target === b) { st.view = null; render(); } }
+  else if (d.people) loadPeople();
+  else if (d.pick) { st.cur = d.pick; st.draft = blank(); st.msg = null; render(); window.scrollTo(0, 0); }
+  else if (d.back) { st.cur = ''; st.draft = null; st.q = ''; st.msg = null; render(); $('who').focus(); }
+  else if (d.type && w) { w.type = d.type; render(); }
+  else if (d.shoot) $('cam').click();
+  else if (d.save) saveDraft();
+  else if ('bus' in d) { st.bus = d.bus; render(); }
+  else if (d.view) openPhoto(d.view);
+  else if (d.ret) handOver(d.ret);
+});
+$('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
+$('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
+render(); loadPeople(); mkFast(load, ['lostList']); setInterval(() => { if (!(st.draft && (st.draft.type || st.draft.img)) && !st.busy && !st.view && navigator.onLine && !st.q) load(); }, 60000);
+</script>
+</body></html>

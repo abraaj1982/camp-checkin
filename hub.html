@@ -347,18 +347,18 @@ const SCREEN_NAMES = {
   directory: 'الاستعلام عن الطلاب', stats: 'مركز العمليات (مشاهدة)', actenter: 'مشرف الأنشطة', tenteval: 'تقييم الخيم',
   checkin: 'تسجيل الحضور', counter: 'نقطة الاستلام', dashboard: 'مركز العمليات', committee: 'مصاريف اللجنة',
   finance: 'اعتماد المصاريف', shirts: 'توزيع القمصان',
-  lostfound: 'أمانات الطلاب',
+  lostfound: 'المفقودات',
   users: 'المستخدمون', results: 'اللجنة الإعلامية', medical: 'الصفحة الطبية', print: 'ملصقات الجوازات والكشوف', custody: 'استئذان الخروج من المخيم', gate: 'البوابة (الكشافة)', nutrition: 'لجنة التغذية', announce: 'الإعلامية والنتائج', reports: 'التقارير', reception: 'الوصول المباشر', addstudent: 'طالب جديد', verify: 'التحقق من النتائج', stages: 'جدول الوصول والمغادرة'
 };
 
-const SCREEN_ICONS = { directory: '🗂️', tenteval: '⛺', actenter: '🏅', counter: '🛂', lostfound: '🔐', stages: '📋', reception: '🚗', addstudent: '➕', reports: '📑', checkin: '🚌', dashboard: '🔭', stats: '📊', shirts: '👕', print: '🖨️', custody: '📝', gate: '🚪', medical: '⚕️', nutrition: '🍽️', announce: '📣', results: '🏆', verify: '✅', team: '👥' };
+const SCREEN_ICONS = { directory: '🗂️', tenteval: '⛺', actenter: '🏅', counter: '🛂', lostfound: '🧳', stages: '📋', reception: '🚗', addstudent: '➕', reports: '📑', checkin: '🚌', dashboard: '🔭', stats: '📊', shirts: '👕', print: '🖨️', custody: '📝', gate: '🚪', medical: '⚕️', nutrition: '🍽️', announce: '📣', results: '🏆', verify: '✅', team: '👥' };
 
 // language (same preference as every other screen): the home page (tiles) has English; user management stays Arabic
 const HL = {
   ar: { hello: 'مرحباً،', tiles: 'شاشاتك', none: 'لا توجد شاشات مفعّلة لحسابك بعد. تواصل مع السكرتارية.', bull: '📢 إعلانات', logout: 'خروج', open: 'فتح', soon: 'قريباً', tv: 'شاشة العرض', tvS: 'فتح على التلفاز', manage: 'إدارة المستخدمين', support: 'الدعم الفني', manageS: 'المستخدمون والصلاحيات', dark: '🌙 داكن', light: '☀ فاتح', lang: 'English', back: '→ رجوع إلى الشاشات' },
   en: { hello: 'Welcome,', tiles: 'Your screens', none: 'No screens are enabled for your account yet. Contact the secretariat.', bull: '📢 Announcements', logout: 'Log out', open: 'Open', soon: 'Soon', tv: 'Display screen', tvS: 'Open on the TV', manage: 'User management', support: 'Technical support', manageS: 'Users and permissions', dark: '🌙 Dark', light: '☀ Light', lang: 'العربية', back: '← Back to screens' }
 };
-const SCREEN_NAMES_EN = { directory: 'Student management', tenteval: 'Tent evaluation', actenter: 'Activities supervisor', lostfound: 'Student belongings', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Operations Center', stats: 'Operations Center (view)', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
+const SCREEN_NAMES_EN = { directory: 'Student management', tenteval: 'Tent evaluation', actenter: 'Activities supervisor', lostfound: 'Lost and found', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Operations Center', stats: 'Operations Center (view)', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
 const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', organizer: 'Organiser', camp_leader: 'Camp leader', viewer: 'Viewer', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', activity_supervisor: 'Activities supervisor', activity_head: 'Activities head', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
 let hlang = 'ar'; try { hlang = localStorage.getItem('mk_pref_lang') === 'en' ? 'en' : 'ar'; } catch (e) {}
 const H = () => HL[hlang];
@@ -418,7 +418,7 @@ const TILE_GROUPS = [ // [colour, Arabic title, English title, the screens in th
   ['218,156,40', 'الوصول والباصات', 'Arrival and buses', ['supervisor.html', 'supervisor.html#counter', 'reception.html', 'stages.html']],
   ['184,74,66', 'الصحة والخروج', 'Health and leaving', ['medical.html', 'custody.html', 'gate.html', 'nutrition.html']],
   ['116,140,62', 'الأنشطة والإعلام', 'Activities and media', ['activities.html', 'tents.html', 'market.html', 'media.html', 'display.html']],
-  ['128,112,100', 'الخدمات', 'Services', ['shirts.html', 'lostfound.html', 'wristbands.html']]
+  ['128,112,100', 'الخدمات', 'Services', ['amanat.html', 'lostfound.html', 'shirts.html', 'wristbands.html']]
 ];
 function groupTiles(box) {
   const all = Array.from(box.children);
@@ -463,6 +463,11 @@ function renderTiles() {
   if (can('*') || sessionStorage.getItem('mukhayyam_role') === 'admin') { // the administrator only
     const a = document.createElement('a'); a.className = 'tile'; a.href = 'busmove.html';
     a.innerHTML = '<div class="i">🔁</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Change bus / withdrew' : 'نقل باص / انسحاب';
+    box.appendChild(a);
+  }
+  if (can('lostfound')) { // items kept under a student's name; «lost and found» is for items whose owner is unknown
+    const a = document.createElement('a'); a.className = 'tile'; a.href = 'amanat.html';
+    a.innerHTML = '<div class="i">🔐</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Student belongings' : 'أمانات الطلاب';
     box.appendChild(a);
   }
   if (can('market') || can('actenter') || can('actpublish')) { // the village market: its own tile, so it can be dropped without touching the activity screens
@@ -565,7 +570,7 @@ const PERM_META = {
   custody: ['exit', 'استئذان الخروج', 'اعتماد خروج الطالب مع ولي أمره'],
   gate: ['exit', 'البوابة (الكشافة)', 'تأكيد خروج من اعتمدت السكرتارية خروجه'],
   shirts: ['serv', 'توزيع القمصان', 'تسليم القمصان ومتابعة المخزون'],
-  lostfound: ['serv', 'أمانات الطلاب', 'تصوير ما يُحفظ من أغراض الطلاب وتسليمه نهاية المخيم. أضف معها «مشرف تنظيم» للبحث بالاسم'],
+  lostfound: ['serv', 'أمانات الطلاب والمفقودات', 'تصوير أغراض الطلاب وحفظها وتسليمها. أضف معها «مشرف تنظيم» للبحث باسم الطالب'],
   print: ['serv', 'الطباعة', 'ملصقات الجوازات والكشوف'],
   dashboard: ['follow', 'مركز العمليات', 'للقائد: يتابع كل شيء، ويستقبل النداءات العاجلة، ويغلق البلاغات'],
   stats: ['follow', 'مركز العمليات (مشاهدة)', 'الأعداد والحضور والبلاغات، بلا أي تعديل ولا نداءات'],
