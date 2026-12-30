@@ -39,7 +39,7 @@ function handleReportOptions_(data) {
 // Student directory (read only, for the administration): names by team, bus and class. No phones, no health data.
 function handleDirectory_(data) {
   return withAuth_(data, requirePerm_('directory'), function(user) {
-    const list = readStudents_().students.map(function(s) { const p = publicStudent_(s, null); return { id: p.id, name: p.name, team: p.team, cls: p.cls, bus: p.bus, back: p.back, guardian: p.guardian }; });
+    const list = readStudents_().students.map(function(s) { const p = publicStudent_(s, null); return { id: p.id, name: p.name, team: p.team, cls: p.cls, bus: p.bus, back: p.back, guardian: p.guardian, tid: p.tid }; });
     // who was moved before (bus or team): shown when his name is pressed. Administrator only, the reason may be private.
     if (isAdmin_(user)) {
       const v = scansSheet_().getDataRange().getValues(), h = v[0] || [], by = {};

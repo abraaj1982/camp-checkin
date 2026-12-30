@@ -1777,7 +1777,7 @@ assert(/^1:\d\/5 2:\d\/2 4:\d\/1$/.test(tot()),'no Stages tab: counted by the nu
  const AN=run('ACT_NAMES_'),AC=run('actCaps_()');let ok=0,n=0;Object.keys(AN).forEach(cat=>AN[cat].forEach((t,i)=>{n++;if(cap(t)&&cap(t)===cap(cat+' · '+(i+1)))ok++;}));
  assert(n===33&&ok===33,'every team name (4-6, 7-9, 10-11) of the activities gets the cap of its number ('+ok+'/33)');
  assert(cap('المؤمّل')===cap('4-6 · 14')&&cap('خاتم الأنبياء')===cap('4-6 · 1')&&cap('الحِلم')===cap('7-9 · 9')&&cap('فريق آخر')===null&&cap('')===null,'4-6 names, a name with or without tashkeel, an unknown name has no colour');}
-{const A=post({action:'login',username:'Admin',password:'pw-12345'}).token,r=post({action:'directory',token:A});assert(r.success&&r.students.length&&r.students.every(x=>Object.keys(x).join()==='id,name,team,cls,bus,back,guardian'),'directory: names, team, class and bus only (no phone, no health)');
+{const A=post({action:'login',username:'Admin',password:'pw-12345'}).token,r=post({action:'directory',token:A});assert(r.success&&r.students.length&&r.students.every(x=>Object.keys(x).join()==='id,name,team,cls,bus,back,guardian,tid'),'directory: names, team, class and bus only (no phone, no health)');
 assert(!post({action:'directory',token:'x'}).success,'directory: signed in only');}
 // move «from -> to»: buses and teams, several at once, administrator only, all or nothing
 {const A=post({action:'login',username:'Admin',password:'pw-12345'}).token,L=()=>post({action:'moveList',token:A});let m=L();assert(m.success&&m.students.length&&m.buses.length>1&&m.teams.length,'move: the lists');
