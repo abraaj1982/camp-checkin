@@ -67,7 +67,7 @@ const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_
 })();
 const admin = perms.indexOf('*') !== -1 || sessionStorage.getItem('mukhayyam_role') === 'admin'; // only the administrator moves students
 if (admin) $('tabs').hidden = false;
-else { document.querySelector('.hero h1').textContent = 'أين باصي وفريقي؟'; document.querySelector('.hero p').textContent = 'اكتب اسم الطالب، ثم أخبره بباصه وفريقه.'; }
+else { document.querySelector('.hero h1').textContent = 'الاستعلام عن الطلاب'; document.querySelector('.hero p').textContent = 'اكتب اسم الطالب، ويظهر صفّه وباصه وفريقه.'; }
 // The names live in this page's memory only: nothing is saved on the phone.
 let all = [], q = '', group = 'bus';
 const open = new Set(); // the moved students whose details are shown
