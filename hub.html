@@ -186,6 +186,7 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
         <label class="field">نوع الحساب (يعلّم الصلاحيات المناسبة، ويمكنك تعديل العلامات بعده)</label>
         <select id="newRole">
           <option value="supervisor">مشرف باص</option>
+          <option value="organizer">مشرف تنظيم (الاستعلام عن الطلاب)</option>
           <option value="camp_leader">قائد المخيم</option>
           <option value="viewer">متابع (يشاهد فقط، ليس قائدًا)</option>
           <option value="shirts_coordinator">مسؤول القمصان</option>
@@ -283,6 +284,7 @@ try { permissions = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') |
 const roleLabels = {
   admin: 'السكرتارية',
   supervisor: 'مشرف باص',
+  organizer: 'مشرف تنظيم',
   camp_leader: 'قائد المخيم',
   viewer: 'متابع',
   shirts_coordinator: 'مسؤول القمصان',
@@ -300,6 +302,7 @@ const roleLabels = {
 // Starting tick-boxes for each template (the server stores whatever is ticked).
 const ROLE_PRESETS = {
   supervisor: ['checkin'],
+  organizer: ['directory'], // answers «which bus, which team?»
   camp_leader: ['dashboard'],
   viewer: ['stats', 'livemap'],
   shirts_coordinator: ['shirts'],
@@ -356,7 +359,7 @@ const HL = {
   en: { hello: 'Welcome,', tiles: 'Your screens', none: 'No screens are enabled for your account yet. Contact the secretariat.', bull: '📢 Announcements', logout: 'Log out', open: 'Open', soon: 'Soon', tv: 'Display screen', tvS: 'Open on the TV', manage: 'User management', support: 'Technical support', manageS: 'Users and permissions', dark: '🌙 Dark', light: '☀ Light', lang: 'العربية', back: '← Back to screens' }
 };
 const SCREEN_NAMES_EN = { directory: 'Student management', tenteval: 'Tent evaluation', actenter: 'Activities supervisor', lostfound: 'Lost and found', checkin: 'Bus check-in', counter: 'Reception point', dashboard: 'Operations Center', stats: 'Operations Center (view)', committee: 'Committee expenses', finance: 'Expense approval', shirts: 'Shirt distribution', results: 'Media committee', medical: 'Medical page', print: 'Print wristbands and lists', custody: 'Camp exit permission', gate: 'Gate (scouts)', nutrition: 'Nutrition committee', announce: 'Media and results', reports: 'Reports', reception: 'Direct Arrival', addstudent: 'New student', verify: 'Verify results', stages: 'Arrival and departure schedule' };
-const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', camp_leader: 'Camp leader', viewer: 'Viewer', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', activity_supervisor: 'Activities supervisor', activity_head: 'Activities head', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
+const ROLE_EN = { admin: 'Secretariat', supervisor: 'Bus supervisor', organizer: 'Organiser', camp_leader: 'Camp leader', viewer: 'Viewer', shirts_coordinator: 'Shirts officer', general_supervisor: 'General supervisor', doctor: 'Doctor', nutrition_officer: 'Nutrition committee', custody_officer: 'Custody', secretariat: 'Secretariat', activity_supervisor: 'Activities supervisor', activity_head: 'Activities head', scout: 'Scouts (gate)', printer: 'Printing', support: 'Technical support' };
 let hlang = 'ar'; try { hlang = localStorage.getItem('mk_pref_lang') === 'en' ? 'en' : 'ar'; } catch (e) {}
 const H = () => HL[hlang];
 function paintLang() {
@@ -568,7 +571,7 @@ const PERM_META = {
   stats: ['follow', 'مركز العمليات (مشاهدة)', 'الأعداد والحضور والبلاغات، بلا أي تعديل ولا نداءات'],
   livemap: ['follow', 'حالة الباصات (مشاهدة فقط)', 'مواقع الباصات وعدد من صعد، داخل مركز العمليات'],
   reports: ['follow', 'التقارير', 'استخراج الكشوف وطباعتها'],
-  directory: ['follow', 'الاستعلام عن الطلاب', 'يكتب اسم الطالب فيظهر صفه وباصه وفريقه. للقراءة فقط، والنقل للأدمن', 1],
+  directory: ['arrive', 'الاستعلام عن الطلاب', 'يكتب اسم الطالب فيظهر صفه وباصه وفريقه. للقراءة فقط، والنقل للأدمن', 1],
   readiness: ['follow', 'جاهزية المخيم', 'من دخل، ومن فعّل التنبيهات والوجه، والباصات بلا مشرف'],
   activity: ['follow', 'متابعة الكوادر', 'من متصل الآن وآخر عملياته (بلا بيانات طلاب)'],
   callsin: ['follow', 'استقبال النداءات', 'يستقبل نداءات المشرفين بصوت وتنبيه'],
@@ -582,7 +585,7 @@ const PERM_SECS = [['bus', 'الباصات'], ['arrive', 'الاستقبال و�
 const PERM_DEAD = ['actpublish', 'committee', 'finance', 'approve', 'budget', 'team', 'users'];
 function permName(k) { return PERM_META[k] ? PERM_META[k][1] : (SCREEN_NAMES[k] || ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k).split(':')[0].split('(')[0].trim()); }
 // Ready roles shown as buttons inside the editor (the account type list stays for new accounts).
-const PE_ROLES = ['supervisor', 'general_supervisor', 'camp_leader', 'viewer', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
+const PE_ROLES = ['supervisor', 'organizer', 'general_supervisor', 'camp_leader', 'viewer', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
 
 // The editor. o = { selected, committees, bus, ids: {bus, busBox, comm, commBox}, onChange(text) }.
 // Returns { el, perms(), committees(), bus(), setPerms(list, text) }. Every row is a real checkbox (role=switch), so keyboard and screen readers work.
