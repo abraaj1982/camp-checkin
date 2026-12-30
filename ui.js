@@ -182,3 +182,36 @@ function capOf(team) {
     e.detail.then(function (r) { return r.clone().text(); }).then(end, end);
   });
 })();
+
+// ---- The live camera. On an iPhone (above all when the site is opened from its home-screen icon) the camera can be ON while the video stays
+// empty (a known fault of the iPhone browser: WebKit 252465, 179363). So: play() is called, the first picture is waited for, and if none comes
+// the camera is stopped and opened again in a NEW video element. Still nothing: an error «noframes», and the screen offers the phone's own camera.
+// getV: the video element; alive: false once the layer was closed or another start was made. Returns the stream, or null when it was closed meanwhile.
+window.mkCam = async function (getV, facing, size, alive) {
+  var stop = function (s) { s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); };
+  var frames = function (v, ms) { return new Promise(function (res) { var t0 = Date.now(), seen = false; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function () { seen = true; });
+    (function look() { if (!alive() || (v.videoWidth > 0 && (seen || (!v.requestVideoFrameCallback && v.currentTime > 0)))) return res(true); if (Date.now() - t0 > ms) return res(false); if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } setTimeout(look, 120); })(); }); };
+  for (var i = 0; i < 3; i++) {
+    var s = await navigator.mediaDevices.getUserMedia({ video: i ? { facingMode: facing } : Object.assign({ facingMode: facing }, size), audio: false });
+    if (!alive()) { stop(s); return null; }
+    var v = getV();
+    if (i) { var n = v.cloneNode(false); v.srcObject = null; v.replaceWith(n); v = n; }
+    v.muted = true; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', ''); v.style.transform = facing === 'user' ? 'scaleX(-1)' : '';
+    v.srcObject = s; try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    var ok = await frames(v, i ? 3000 : 2500);
+    if (!alive()) { stop(s); return null; }
+    if (ok) return s;
+    stop(s); v.srcObject = null; await new Promise(function (r) { setTimeout(r, 400); });
+    if (!alive()) return null;
+  }
+  throw new Error('noframes');
+};
+// The phone's own camera (no live video needed): always there as the second way. fn receives the picture as an <img>.
+window.mkOwnCam = function (text, fn, before, back) {
+  var l = document.createElement('label'); l.className = 'btn'; l.id = 'ownCam'; l.style.cssText = 'width:min(78vw,340px);min-height:48px;background:#3A2F2A;color:#fff;border:1px solid #8B7B70;box-sizing:border-box;font-size:15px';
+  l.textContent = text; var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.setAttribute('capture', 'environment'); f.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';
+  l.addEventListener('click', function () { if (before) before(); });
+  f.addEventListener('cancel', function () { if (back) back(); }); // closed without a picture: the live camera again
+  f.onchange = function () {  var x = f.files && f.files[0]; if (!x) return; var u = URL.createObjectURL(x), im = new Image(); im.onload = function () { try { fn(im); } finally { setTimeout(function () { URL.revokeObjectURL(u); }, 5000); } }; im.onerror = function () { URL.revokeObjectURL(u); fn(null); }; im.src = u; };
+  l.appendChild(f); return l;
+};

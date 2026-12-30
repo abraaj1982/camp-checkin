@@ -48,7 +48,7 @@ const T = {
  ar: { dir: 'rtl', title: 'الوصول المباشر', sub: 'مع ولي الأمر · متأخرون · بدون الباص', notice: 'لتسجيل الطلاب الذين وصلوا مع ولي أمرهم أو متأخرين (بدون الباص). طلاب الباص يُسجَّلون عند المشرف.', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
   stageLbl: 'المرحلة', cExpected: 'المتوقعون', cBus: 'بالباص', cDirect: 'مباشر', cPending: 'لم يصلوا', pendTitle: 'لم يصلوا بعد', pendHint: 'اضغط الاسم لتسجيل وصوله مع ولي أمره.', pendNone: 'وصل الجميع 🎉', pendMore: 'أول 400 اسم فقط', notFoundHint: 'إن كان طالبًا جديدًا غير مسجّل مسبقًا فتتم إضافته من شاشة «طالب جديد» (السكرتارية).', openNew: 'فتح «طالب جديد»', search: 'اسم الطالب أو رقمه', none: 'لا نتائج', bus: n => 'باص ' + n, noBus: 'بلا باص', guardian: 'اسم ولي الأمر', relation: 'ملاحظة (الصلة: أب، أم، عم، خال…)', optional: 'اختياري', register: 'تسجيل الدخول مع ولي الأمر', photo: 'صوّر الطالب', photoAgain: 'أعد التصوير', photoHint: 'اجعل وجه الطالب واضحًا وفي الوسط', photoOk: 'حُفظت الصورة ✓', photoFail: 'سُجّل الوصول لكن الصورة لم تُحفظ. صوّر مرة أخرى', photoBad: 'تعذّرت قراءة الصورة', shot: 'التقاط', flip: 'قلب الكاميرا', cancel: 'إلغاء', drop: 'تراجع (لا يُحفظ شيء)', dropped: 'أُلغي. لم يُحفظ شيء.', faceChecking: 'جاري فحص الوجه…', noFace: 'لم يظهر وجه واضح. صوّر مرة أخرى', noCam: 'تعذّر تشغيل الكاميرا', camDenied: 'لم يُسمح بالكاميرا. من إعدادات المتصفح اسمح بالكاميرا ثم أعد تحميل الصفحة.',
   onBus: 'صعد الباص مسبقًا. لا حاجة لتسجيله هنا.', withG: n => 'دخل مسبقًا مع ولي أمره', undo: 'تراجع عن الدخول', confirmUndo: 'التراجع عن هذا الدخول؟', todayList: 'دخلوا مع أولياء أمورهم', noArrivals: 'لا يوجد بعد.',
-  isIn: 'دخل', searching: 'جارٍ البحث…', moreRes: n => 'وُجد ' + n + ' آخرون. أكمل كتابة الاسم لتقليل النتائج.', isToday: 'مرحلة اليوم، اختارها النظام تلقائيًا', notToday: 'انتبه: هذه ليست مرحلة اليوم.', backToday: n => 'ارجع إلى مرحلة اليوم: ' + n, dueOther: (n, d) => `هذا الطالب من طلاب «${n}»${d ? ' · ' + d : ''}، وليس من طلاب المرحلة المختارة. إن وصل الآن فعلًا فسجّله، ويُحسب واصلًا في مرحلته.`, regDue: 'وصل الآن: سجّله مع ولي الأمر',
+  camWait: 'جارٍ تشغيل الكاميرا…', camEmpty: 'الكاميرا لم تعرض الصورة. اضغط «كاميرا الجوال» في الأسفل وصوّر بها.', ownCam: '📱 كاميرا الجوال (إذا لم تظهر الصورة)', isIn: 'دخل', searching: 'جارٍ البحث…', moreRes: n => 'وُجد ' + n + ' آخرون. أكمل كتابة الاسم لتقليل النتائج.', isToday: 'مرحلة اليوم، اختارها النظام تلقائيًا', notToday: 'انتبه: هذه ليست مرحلة اليوم.', backToday: n => 'ارجع إلى مرحلة اليوم: ' + n, dueOther: (n, d) => `هذا الطالب من طلاب «${n}»${d ? ' · ' + d : ''}، وليس من طلاب المرحلة المختارة. إن وصل الآن فعلًا فسجّله، ويُحسب واصلًا في مرحلته.`, regDue: 'وصل الآن: سجّله مع ولي الأمر',
   saving: 'جارٍ التسجيل…', needG: 'اكتب اسم ولي الأمر أولًا', notInStage: (n, s) => `لم يُسجَّل: موعد ${n} ليس في مرحلة «${s}». إن وصل الآن فعلًا فغيّر «المرحلة» من أعلى الصفحة ثم سجّله.`,
   done: 'تم تسجيل الدخول ✓', undone: 'تم التراجع', name: 'اسم الطالب (كاملًا)', cls: 'الصف', team: 'الفريق', busLbl: 'الباص', shirt: 'مقاس القميص', note: 'ملاحظة', add: 'إضافة الطالب', added: (id, n) => `تمت إضافة ${n}. رقمه: ${id}`, addedList: 'أُضيفوا يدويًا', noAdded: 'لم يُضف أحد بعد.',
   printBand: 'اطبع سواره', dupTitle: 'هذا الطالب مسجّل مسبقًا. لا يمكن إضافته مرة ثانية.', dupOpen: 'افتح الطالب لتسجيل وصوله', dupHint: 'إذا كان طالبًا آخر بنفس الاسم، أضف اسم الجد أو العائلة ليختلف الاسم.', none2: 'بلا', pick: 'اختر', manual: 'مضاف يدويًا',
@@ -56,7 +56,7 @@ const T = {
  en: { dir: 'ltr', title: 'Direct Arrival', sub: 'With guardian · late · not by bus', notice: 'For students who arrived with a guardian or late (not by bus). Bus students are recorded by the bus supervisor.', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
   stageLbl: 'Stage', cExpected: 'Expected', cBus: 'By bus', cDirect: 'Direct', cPending: 'Not arrived', pendTitle: 'Not arrived yet', pendHint: 'Tap a name to record his arrival with a guardian.', pendNone: 'Everyone has arrived 🎉', pendMore: 'First 400 names only', notFoundHint: 'A new student who was not registered in advance is added from the “New student” screen (secretariat).', openNew: 'Open “New student”', search: 'Student name or number', none: 'No results', bus: n => 'Bus ' + n, noBus: 'No bus', guardian: 'Guardian name', relation: 'Note (relation: father, mother, uncle…)', optional: 'optional', register: 'Register arrival with guardian', photo: 'Take the student photo', photoAgain: 'Take again', photoHint: 'Keep the face clear and centred', photoOk: 'Photo saved ✓', photoFail: 'Arrival registered but the photo was not saved. Take it again', photoBad: 'Could not read the image', shot: 'Take', flip: 'Flip camera', cancel: 'Cancel', drop: 'Back (nothing is saved)', dropped: 'Cancelled. Nothing was saved.', faceChecking: 'Checking the face…', noFace: 'No clear face. Take it again', noCam: 'Camera unavailable', camDenied: 'Camera access was blocked. Allow it in the browser settings, then reload.',
   onBus: 'Already boarded the bus. No need to register here.', withG: n => 'Already arrived with his guardian', undo: 'Undo arrival', confirmUndo: 'Undo this arrival?', todayList: 'Arrived with guardians', noArrivals: 'None yet.',
-  isIn: 'In', searching: 'Searching…', moreRes: n => n + ' more found. Type more of the name.', isToday: 'Today’s stage, chosen automatically', notToday: 'Note: this is not today’s stage.', backToday: n => 'Back to today’s stage: ' + n, dueOther: (n, d) => `This student belongs to “${n}”${d ? ' · ' + d : ''}, not to the chosen stage. If he is really here now, register him: he counts as arrived in his own stage.`, regDue: 'He is here now: register with guardian',
+  camWait: 'Starting the camera…', camEmpty: 'The camera shows no picture. Press “Phone camera” below and take it there.', ownCam: '📱 Phone camera (if no picture shows)', isIn: 'In', searching: 'Searching…', moreRes: n => n + ' more found. Type more of the name.', isToday: 'Today’s stage, chosen automatically', notToday: 'Note: this is not today’s stage.', backToday: n => 'Back to today’s stage: ' + n, dueOther: (n, d) => `This student belongs to “${n}”${d ? ' · ' + d : ''}, not to the chosen stage. If he is really here now, register him: he counts as arrived in his own stage.`, regDue: 'He is here now: register with guardian',
   saving: 'Registering…', needG: 'Write the guardian name first', notInStage: (n, s) => `Not registered: ${n} is not in the stage “${s}”. If he is really here now, change the stage at the top of the page, then register him.`,
   done: 'Arrival registered ✓', undone: 'Undone', name: 'Student full name', cls: 'Class', team: 'Team', busLbl: 'Bus', shirt: 'Shirt size', note: 'Note', add: 'Add student', added: (id, n) => `${n} added. Number: ${id}`, addedList: 'Added by hand', noAdded: 'Nobody added yet.',
   printBand: 'Print wristband', dupTitle: 'This student is already registered. He cannot be added twice.', dupOpen: 'Open the student to record his arrival', dupHint: 'If this is another student with the same name, add the grandfather or family name so the names differ.', none2: 'None', pick: 'Choose', manual: 'Added by hand',
@@ -114,7 +114,7 @@ async function pick(id) { const c = st.results.find(x => x.id === id) || null; s
 // One person at the camp: photograph, then register. The photo is the same one the reception point takes (permission «counter»).
 // The same camera and face check as the reception point (supervisor.html): 300x375, one clear face, otherwise take it again.
 const FACE_DIR = 'lib/face';
-let faceLibP = null, pcStream = null, pcFacing = 'environment', shooting = false;
+let camSeq = 0, faceLibP = null, pcStream = null, pcFacing = 'environment', shooting = false;
 function loadFaceLib() { if (window.faceapi) return Promise.resolve(); if (!faceLibP) faceLibP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = FACE_DIR + '/face-api.js'; sc.onload = res; sc.onerror = () => { faceLibP = null; rej(new Error('face lib')); }; document.head.appendChild(sc); }); return faceLibP; }
 async function loadFaceNets() { await loadFaceLib(); const n = faceapi.nets; if (!n.tinyFaceDetector.isLoaded) await n.tinyFaceDetector.loadFromUri(FACE_DIR); }
 async function faceCheck(cv) {
@@ -122,7 +122,6 @@ async function faceCheck(cv) {
 }
 async function photoOpen() {
   if (!st.cur) return;
-  loadFaceNets().catch(() => {});
   photoClose();
   const l = L(), box = document.createElement('div'); box.id = 'pcam';
   box.style.cssText = 'position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px';
@@ -133,20 +132,25 @@ async function photoOpen() {
     <div style="display:flex;gap:10px;width:min(78vw,340px)"><button ${dark} id="pcflip">${l.flip}</button><button ${dark} id="pcx">${l.cancel}</button></div>`;
   document.body.appendChild(box);
   $('pcshot').onclick = photoShot; $('pcflip').onclick = () => { pcFacing = pcFacing === 'environment' ? 'user' : 'environment'; photoStart(); }; $('pcx').onclick = photoClose;
+  box.appendChild(mkOwnCam(l.ownCam, im => { if (!im) { const m = $('pcmsg'); if (m) m.textContent = L().photoBad; return; } photoFrom(im, im.naturalWidth, im.naturalHeight); }, photoStopStream, photoStart));
   await photoStart();
+  loadFaceNets().catch(() => {}); // after the picture shows: loading it at the same moment held the camera back
 }
 async function photoStart() {
-  photoStopStream();
+  photoStopStream(); const my = camSeq, m0 = $('pcmsg'), name = st.cur ? st.cur.name || '' : ''; if (m0) m0.textContent = L().camWait;
   try {
-    pcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: pcFacing, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
-    const v = $('pcv'); if (!v) return photoStopStream(); v.srcObject = pcStream; v.style.transform = pcFacing === 'user' ? 'scaleX(-1)' : '';
-  } catch (e) { const m = $('pcmsg'); if (m) m.textContent = /NotAllowed|Permission|denied/i.test(String(e && (e.name + ' ' + e.message))) ? L().camDenied : L().noCam; }
+    const s = await mkCam(() => $('pcv'), pcFacing, { width: { ideal: 1280 }, height: { ideal: 960 } }, () => my === camSeq && !!$('pcv')); if (!s) return; pcStream = s;
+    const m = $('pcmsg'); if (m) m.textContent = name;
+  } catch (e) { if (my !== camSeq) return; const m = $('pcmsg'); if (m) m.textContent = /noframes/.test(String(e && e.message)) ? L().camEmpty : /NotAllowed|Permission|denied/i.test(String(e && (e.name + ' ' + e.message))) ? L().camDenied : L().noCam; }
 }
-function photoStopStream() { if (pcStream) { pcStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); pcStream = null; } }
+function photoStopStream() { camSeq++; if (pcStream) { pcStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); pcStream = null; } }
 function photoClose() { photoStopStream(); const b = $('pcam'); if (b) b.remove(); }
 async function photoShot() {
-  const v = $('pcv'), c = st.cur; if (!v || !v.videoWidth || !c || shooting) return;
-  const W = 300, H = 375, vw = v.videoWidth, vh = v.videoHeight; let sw = vw, sh = vw * H / W; if (sh > vh) { sh = vh; sw = vh * W / H; }
+  const v = $('pcv'); if (!v || shooting) return; if (!v.videoWidth) { const m = $('pcmsg'); if (m) m.textContent = pcStream || /…$/.test(m.textContent) ? L().camWait : L().camEmpty; return; }
+  return photoFrom(v, v.videoWidth, v.videoHeight);
+}
+async function photoFrom(v, vw, vh) {
+  const c = st.cur; if (!c || !vw || shooting) return; const W = 300, H = 375; let sw = vw, sh = vw * H / W; if (sh > vh) { sh = vh; sw = vh * W / H; }
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   cv.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
   let q = 0.75, d = cv.toDataURL('image/jpeg', q); while (d.length > 38000 && q > 0.35) { q -= 0.1; d = cv.toDataURL('image/jpeg', q); }
