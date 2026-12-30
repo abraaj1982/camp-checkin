@@ -57,13 +57,13 @@ async function api(payload) {
 const T = {
  ar: { dir: 'rtl', title: 'أمانات الطلاب', sub: 'صوّر الغرض واحفظه باسم الطالب حتى نهاية المخيم', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
   add: '📷 أمانة جديدة', who: '1. اسم الطالب', whoPh: 'اكتب الاسم أو الرقم', noRes: 'لا يوجد طالب بهذا الاسم', change: 'تغيير', type: '2. نوع الغرض', photo: '3. صورة الغرض', shoot: '📷 صوّر الغرض', again: 'إعادة التصوير', note: 'ملاحظة', noteOpt: 'ملاحظة (اختياري)', notePh: 'مثال: سوداء مع شاحن', money: 'المبلغ (عُدّه أمام الطالب)', moneyPh: 'مثال: 5 ريال', other: 'ما هو الغرض؟', otherPh: 'مثال: كتاب',
-  save: 'حفظ الأمانة', cancel: 'إلغاء', bag: (n, id) => 'حُفظت ✓ اكتب على الكيس: ' + n + ' · ' + id, held: 'أمانات محفوظة', none: 'لا توجد أمانات محفوظة.', find: 'ابحث في الأمانات بالاسم', all: 'كل الباصات', back: n => 'رجوع باص ' + n, cls: n => 'صف ' + n, unknown: 'غرض بلا اسم طالب',
+  save: 'حفظ الأمانة', cancel: 'إلغاء', bag: (n, id) => 'حُفظت ✓ اكتب على الكيس: ' + n + ' · ' + id, held: 'أمانات محفوظة', none: 'لا توجد أمانات محفوظة.', noMatch: 'لا توجد أمانة بهذا الاسم. امسح البحث لترى الباقي.', find: 'ابحث في الأمانات بالاسم', all: 'كل الباصات', back: n => 'رجوع باص ' + n, cls: n => 'صف ' + n, unknown: 'غرض بلا اسم طالب',
   hand: '✓ تم التسليم', confirmHand: n => 'هل سلّمت هذه الأمانة إلى ' + n + '؟', handedN: n => 'سُلّم حتى الآن: ' + n, close: 'إغلاق', by: 'استلمها', cap: 'تظهر آخر 80 أمانة محفوظة فقط.',
   saving: 'جارٍ الحفظ…', done: 'سُجل التسليم.', error: 'لم يُحفظ: تعذّر الاتصال. حاول مرة أخرى.', setup: 'شغّل SETUP_createTabs مرة واحدة.', needDir: 'حسابك يحتاج أيضًا صلاحية «مشرف تنظيم» للبحث باسم الطالب. اطلبها من المدير.', listErr: 'تعذّر تحميل أسماء الطلاب. اضغط للمحاولة مرة أخرى.',
   tip: 'صوّر الغرض فقط، لا الطالب. الأدوية تذهب إلى اللجنة الطبية.', loading: 'جارٍ التحميل…', big: 'تعذّر تجهيز الصورة. صوّر من مسافة أقرب أو أعد المحاولة.' },
  en: { dir: 'ltr', title: 'Student belongings', sub: 'Photograph the item and keep it under the student’s name until the end of the camp', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
   add: '📷 New item', who: '1. Student', whoPh: 'Type the name or number', noRes: 'No student with this name', change: 'Change', type: '2. Kind of item', photo: '3. Photo of the item', shoot: '📷 Take the photo', again: 'Retake', note: 'Note', noteOpt: 'Note (optional)', notePh: 'e.g. black, with charger', money: 'Amount (count it in front of the student)', moneyPh: 'e.g. 5 rials', other: 'What is it?', otherPh: 'e.g. a book',
-  save: 'Save', cancel: 'Cancel', bag: (n, id) => 'Saved ✓ Write on the bag: ' + n + ' · ' + id, held: 'Items kept', none: 'Nothing is kept now.', find: 'Search by student name', all: 'All buses', back: n => 'Return bus ' + n, cls: n => 'Class ' + n, unknown: 'Item without a student',
+  save: 'Save', cancel: 'Cancel', bag: (n, id) => 'Saved ✓ Write on the bag: ' + n + ' · ' + id, held: 'Items kept', none: 'Nothing is kept now.', noMatch: 'No item for this name. Clear the search to see the rest.', find: 'Search by student name', all: 'All buses', back: n => 'Return bus ' + n, cls: n => 'Class ' + n, unknown: 'Item without a student',
   hand: '✓ Handed over', confirmHand: n => 'Did you hand this item to ' + n + '?', handedN: n => 'Handed over so far: ' + n, close: 'Close', by: 'Received by', cap: 'Only the latest 80 kept items are shown.',
   saving: 'Saving…', done: 'Recorded.', error: 'Not saved: connection problem. Try again.', setup: 'Run SETUP_createTabs once.', needDir: 'Your account also needs the «Organiser» permission to search by student name. Ask the administrator.', listErr: 'Could not load the students. Press to try again.',
   tip: 'Photograph the item only, never the student. Medicines go to the medical committee.', loading: 'Loading…', big: 'Could not prepare the photo. Take it closer or try again.' }
@@ -153,11 +153,12 @@ function listHtml() {
   const l = L(); if (!st.loaded) return `<div class="card muted">${l.loading}</div>`;
   const rows = st.items.map(x => { const p = parse(x); return { x: x, p: p, s: person(p.sid) }; });
   const buses = Array.from(new Set(rows.filter(r => r.s).map(r => backOf(r.s)))).filter(Boolean).sort();
+  if (buses.length < 2 || buses.indexOf(st.bus) === -1) st.bus = ''; // the filter never hides items once its button is gone
   const show = rows.filter(r => (!st.bus || (r.s && backOf(r.s) === st.bus)) && (!st.q.trim() || (r.s ? matches(r.s, st.q) : r.p.sid === st.q.trim())))
     .sort((a, b) => (a.s ? backOf(a.s) : '~').localeCompare(b.s ? backOf(b.s) : '~') || (a.s ? a.s.name : '').localeCompare(b.s ? b.s.name : '', 'ar'));
   return (buses.length > 1 ? `<div class="types" style="margin-top:8px"><button class="chip${st.bus ? '' : ' on'}" data-bus="">${l.all}</button>${buses.map(b => `<button class="chip${st.bus === b ? ' on' : ''}" data-bus="${esc(b)}">${l.back(esc(b))}</button>`).join('')}</div>` : '')
     + (show.length ? show.map(r => `<div class="it"><button class="th" data-view="${esc(r.x.id)}" aria-label="${l.photo}" style="background-image:url(${r.x.thumb})"></button><div class="bd"><div class="tt">${esc(r.s ? r.s.name : r.p.sid || l.unknown)}</div>${r.s ? `<div class="mt">${line(r.s)}</div>` : ''}<div>${typeName(r.p.type)}${r.p.note ? ' · ' + esc(r.p.note) : ''}</div><div class="mt">${esc(when(r.x.at))} · ${l.by} <bdi>${esc(r.x.by)}</bdi></div>
-      <div class="bb"><button class="chip on" data-ret="${esc(r.x.id)}">${l.hand}</button></div></div></div>`).join('') : `<div class="card muted" style="margin-top:8px">${l.none}</div>`);
+      <div class="bb"><button class="chip on" data-ret="${esc(r.x.id)}">${l.hand}</button></div></div></div>`).join('') : `<div class="card muted" style="margin-top:8px">${rows.length ? l.noMatch : l.none}</div>`);
 }
 function render() {
   const l = L(); document.documentElement.lang = st.lang; document.documentElement.dir = l.dir; document.documentElement.dataset.theme = st.theme; document.title = l.title + ' — MUKHAYYAM';
@@ -165,7 +166,7 @@ function render() {
   const ae = document.activeElement, id = ae && ['who', 'dsc', 'fq'].indexOf(ae.id) !== -1 ? ae.id : '', at = id ? ae.selectionStart : 0;
   const msg = st.msg && st.msg.t ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '';
   const main = st.draft ? formHtml() : (can('directory') ? `<button class="btn full add" data-add="1">${l.add}</button>` : `<div class="banner warn">${l.needDir}</div>`) + `<div class="muted" style="font-size:13px;margin-top:6px">${l.tip}</div>
-    <div class="lbl" style="margin:16px 2px 6px">${l.held} (${st.items.length})</div>${st.items.length > 3 ? `<input id="fq" type="search" autocomplete="off" placeholder="${l.find}" value="${esc(st.q)}">` : ''}<div id="list">${listHtml()}</div>
+    <div class="lbl" style="margin:16px 2px 6px">${l.held} (${st.items.length})</div>${st.items.length > 3 || st.q ? `<input id="fq" type="search" autocomplete="off" placeholder="${l.find}" value="${esc(st.q)}">` : ''}<div id="list">${listHtml()}</div>
     ${st.items.length >= 80 ? `<div class="banner warn">${l.cap}</div>` : ''}${st.returned ? `<div class="muted" style="font-size:13px;margin-top:8px">${l.handedN(st.returned)}</div>` : ''}`;
   $('app').innerHTML = msg + main + (st.view ? `<div class="ov" data-close="1"><div>${st.view.img ? `<img src="${st.view.img}" alt="">` : `<div class="card">${l.loading}</div>`}<button class="btn full" data-close="1">${l.close}</button></div></div>` : '');
   if (id && $(id)) { $(id).focus(); try { $(id).setSelectionRange(at, at); } catch (e) {} }
