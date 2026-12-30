@@ -217,10 +217,11 @@ function filtersView() {
   });
   return out.length ? `<div class="flt">${out.join('')}</div>` : '';
 }
+const normN = t => String(t || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6F0).toLowerCase().replace(/[\u064B-\u0652\u0640\u200e\u200f]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/(^|\s)عبد\s+(?=\S)/g, '$1عبد').replace(/\s+/g, ' ').trim(); // «أحمد» = «احمد»
 function visibleCols(d) { return d.columns.filter(c => !st.hide[c.key]); }
 function sortedRows(d) {
-  let rows = d.rows.slice(); const q = st.q.trim().toLowerCase();
-  if (q) rows = rows.filter(r => d.columns.some(c => String(cell(c, r[c.key])).toLowerCase().indexOf(q) !== -1));
+  let rows = d.rows.slice(); const q = normN(st.q);
+  if (q) rows = rows.filter(r => d.columns.some(c => normN(String(cell(c, r[c.key]))).indexOf(q) !== -1));
   if (st.sort) { const c = d.columns.find(x => x.key === st.sort.key); const dir = st.sort.dir; rows.sort((a, b) => { const x = a[c.key], y = b[c.key]; const r = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x === undefined ? '' : x).localeCompare(String(y === undefined ? '' : y), 'ar', { numeric: true }); return r * dir; }); }
   return rows;
 }

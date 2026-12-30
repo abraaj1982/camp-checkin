@@ -118,9 +118,10 @@ function applyPending() {
     else if (b.action === 'medClearCreate' && !st.clr.some(c => c.studentId === b.studentId && c.status === 'pending') && x.local) { st.clr.unshift(Object.assign({}, x.local)); st.clrPending++; } });
 }
 const caseRef = c => ({ id: String(c.id).indexOf('L-') === 0 ? '' : c.id, cref: c.cref || '' });
-async function loadRoster() { try { const r = await api({ action: 'medRoster' }); if (r.success) { st.roster = r.roster; st.rosterLow = r.roster.map(x => (x.name || '').toLowerCase()); } } catch (e) {} }
+const normN = t => String(t || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6F0).toLowerCase().replace(/[\u064B-\u0652\u0640\u200e\u200f]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/(^|\s)عبد\s+(?=\S)/g, '$1عبد').replace(/\s+/g, ' ').trim(); // «أحمد» = «احمد»
+async function loadRoster() { try { const r = await api({ action: 'medRoster' }); if (r.success) { st.roster = r.roster; st.rosterLow = r.roster.map(x => normN(x.name)); } } catch (e) {} }
 function localFind(q) {
-  const ql = q.toLowerCase(), out = [];
+  const ql = normN(q), out = [];
   for (let i = 0; i < st.roster.length && out.length < 8; i++) { const x = st.roster[i]; if (x.id.toLowerCase() === ql || x.id.indexOf(ql) === 0 || (ql.length >= 2 && st.rosterLow[i].indexOf(ql) !== -1)) out.push({ id: x.id, name: x.name, cls: x.cls, age: x.age, hasNotes: x.hasNotes, openCase: (st.cases.find(c => c.studentId === x.id && c.status === 'open') || {}).id || null }); }
   return out;
 }
@@ -248,9 +249,9 @@ function clinicView() {
     <h2 class="h2" style="margin:14px 4px 6px">${l.openNow} (${open.length})</h2>${open.length ? open.map(openCaseCard).join('') : `<div class="card muted">${l.noOpen}</div>`}`;
 }
 function logView() {
-  const l = L(), f = st.vf, docs = Array.from(new Set(st.cases.map(c => c.doctor).filter(Boolean))).sort(), q = f.q.trim().toLowerCase();
+  const l = L(), f = st.vf, docs = Array.from(new Set(st.cases.map(c => c.doctor).filter(Boolean))).sort(), q = normN(f.q);
   const shown = st.cases.filter(c => (f.day === 'all' || (f.day === 'today' ? sameDay(c.openedAt) : wasYesterday(c.openedAt))) && (!f.doc || c.doctor === f.doc)
-    && (!q || [c.name, c.studentId, c.medication, c.treatment, c.complaint].some(x => String(x || '').toLowerCase().indexOf(q) !== -1))).sort((a, b) => (a.openedAt < b.openedAt ? 1 : -1));
+    && (!q || [c.name, c.studentId, c.medication, c.treatment, c.complaint].some(x => normN(x).indexOf(q) !== -1))).sort((a, b) => (a.openedAt < b.openedAt ? 1 : -1));
   const seg = `<div class="seg">${['today', 'yesterday', 'all'].map((k, i) => `<button class="chip ${f.day === k ? 'on' : ''}" data-vday="${k}">${l.fDay[i]}</button>`).join('')}</div>`;
   const rows = shown.length ? shown.map(c => `<div class="vrow"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(c.name)}</b><span class="pill ${c.status === 'open' ? 'warn' : 'ok'}">${l[c.status]}</span></div>
       <div class="muted" style="font-size:13px">${dt(c.openedAt)} · ${esc(c.studentId)}${c.cls ? ' · ' + l.cls + ' ' + esc(c.cls) : ''}${c.age ? ' · ' + l.age + ': ' + esc(c.age) : ''} · ${l.docBy}: ${esc(c.doctor || '')}${c.severity === 'urgent' ? ` · <span style="color:#b3261e;font-weight:700">${l.urgent}</span>` : ''}</div>
