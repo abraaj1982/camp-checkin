@@ -150,3 +150,35 @@ function capOf(team) {
   var n = parseInt(c[1].slice(1), 16), light = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150;
   return { name: c[0], color: c[1], ink: light ? '#2B1D14' : '#fff', photo: c[2] };
 }
+
+// ---- The answer to a touch is always SEEN. The screens write their message at the top of the page; a button lower down was pressed and
+// nothing seemed to happen (30 December, direct arrival: the refusal was above the screen). When the message is out of sight, the same
+// words are shown at the bottom of the screen for a few seconds, and «saving…» is said while a button waits for the server.
+(function () {
+  var box = null, hideT = 0, tapAt = 0, before = {};
+  var alerts = function () { return Array.prototype.slice.call(document.querySelectorAll('.banner[role="alert"]')).filter(function (e) { return e.offsetParent !== null && e.textContent.trim(); }); };
+  var seen = function (e) { var r = e.getBoundingClientRect(); return r.top > -8 && r.bottom < innerHeight + 8; };
+  function show(text, cls, ms) {
+    if (!document.body) return;
+    if (!box) { box = document.createElement('div'); box.id = 'mkSay'; box.setAttribute('aria-hidden', 'true'); }
+    if (!box.isConnected) document.body.appendChild(box);
+    box.className = 'banner ' + cls;
+    box.style.cssText = 'position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:90;width:max-content;max-width:min(92vw,460px);margin:0;padding:14px 18px;border-radius:16px;font-size:16px;font-weight:800;text-align:center;line-height:1.6;box-shadow:0 6px 24px rgba(0,0,0,.45);pointer-events:none';
+    box.textContent = text; clearTimeout(hideT); hideT = setTimeout(hide, ms);
+  }
+  function hide() { clearTimeout(hideT); if (box) box.remove(); }
+  function tell(e) { var c = (e.className.match(/\b(ok|bad|warn|go|info)\b/) || ['warn'])[0]; show(e.textContent.trim(), c, c === 'ok' || c === 'go' ? 4000 : 8000); }
+  document.addEventListener('click', function (e) { if (!(e.target.closest && e.target.closest('button,a,label,input'))) return; tapAt = Date.now(); before = {}; alerts().forEach(function (a) { before[a.textContent.trim()] = 1; }); hide(); }, true);
+  // a message that was not there before the touch
+  var wait = 0;
+  function look() { wait = 0; if (Date.now() - tapAt > 20000) return; var n = alerts().filter(function (a) { return !before[a.textContent.trim()]; })[0]; if (!n) return; before[n.textContent.trim()] = 1; if (!seen(n)) tell(n); }
+  function start() { new MutationObserver(function (m) { if (!wait && m.some(function (x) { return x.target !== box && !(x.addedNodes.length === 1 && x.addedNodes[0] === box); })) wait = setTimeout(look, 60); }).observe(document.body, { childList: true, subtree: true }); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  // a save that a touch started: «saving…», then its answer, even when it is the same words as last time
+  window.addEventListener('mk-save', function (e) {
+    if (Date.now() - tapAt > 1500 || document.body.classList.contains('adminView')) return; // the users screen has its own line for this
+    var tap = tapAt; show(document.documentElement.lang === 'en' ? 'Saving…' : 'جارٍ الحفظ…', 'warn', 45000);
+    var end = function () { setTimeout(function () { if (tap !== tapAt) return; if (box && /^(Saving…|جارٍ الحفظ…)$/.test(box.textContent)) hide(); var a = alerts()[0]; if (a && !seen(a)) tell(a); }, 250); };
+    e.detail.then(function (r) { return r.clone().text(); }).then(end, end);
+  });
+})();

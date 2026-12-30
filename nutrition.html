@@ -125,7 +125,7 @@ function render() {
     ? `<div class="banner ok">✓ ${l.ackOk} · ${l.ackBy} ${esc(d.ack.by)} · ${esc(new Date(d.ack.at).toTimeString().slice(0, 5))}</div>`
     : `<div class="banner warn">${canAck ? l.ackNew : l.ackWait}${canAck ? ` <button class="btn full" style="margin-top:8px" data-ack="1">${l.ackBtn}</button>` : ''}</div>`;
   const mx = Math.max(1, ...d.byTeam.map(t => t.count));
-  $('app').innerHTML = `${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ${st.msg.cls}">${esc(st.msg.t)}</div>` : ''}
+  $('app').innerHTML = `${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}
    ${mealCard(d, l, canEdit)}
    <div class="kpis">${k(l.total, d.studentsTotal)}${k(l.present, d.studentsPresent, l.of + ' ' + d.studentsTotal)}${k(l.staffToday, d.staff + (canEdit ? ' <button class="chip" data-staff="1">✎ ' + l.staffEdit + '</button>' : ''), d.staffManual ? '' : l.staffAuto)}</div>
    ${!d.allergies && d.allergyCount ? `<div class="banner ${d.ack && d.ack.current ? 'ok' : 'warn'}">${d.ack && d.ack.current ? '✓ ' + l.ackOk + ' · ' + esc(d.ack.by) : l.ackWait}</div>` : ''}

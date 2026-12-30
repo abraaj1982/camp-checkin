@@ -36,7 +36,7 @@
     var isRead = has(READS, a) && !(a === 'busStatus' && body.status);
     if (!isRead) drop();
     var g = gen, p = net.apply(window, arguments);
-    if (!isRead) { p.then(drop, drop); return p; }
+    if (!isRead) { p.then(drop, drop); try { window.dispatchEvent(new CustomEvent('mk-save', { detail: p })); } catch (e) {} return p; } // ui.js says «saving» and shows the answer
     if (!has(KEEP, a)) return p;
     return p.then(function (res) {
       try { res.clone().text().then(function (t) { try { var d = JSON.parse(t); if (!d || !d.success) return; failed[a] = false; if (waiting === null && chip) label(''); if (g !== gen) return; delete d.serverTime; sessionStorage.setItem(keyOf(body), JSON.stringify({ at: Date.now(), r: JSON.stringify(d) })); } catch (e) { /* full: the screen simply waits next time */ } }, function () {}); } catch (e) {}
