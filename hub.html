@@ -341,7 +341,7 @@ const SCREEN_LINKS = {
   tenteval: 'tents.html'
 };
 const SCREEN_NAMES = {
-  directory: 'إدارة الطلبة', stats: 'مركز العمليات (مشاهدة)', actenter: 'مشرف الأنشطة', tenteval: 'تقييم الخيم',
+  directory: 'دليل الطالب', stats: 'مركز العمليات (مشاهدة)', actenter: 'مشرف الأنشطة', tenteval: 'تقييم الخيم',
   checkin: 'تسجيل الحضور', counter: 'نقطة الاستلام', dashboard: 'مركز العمليات', committee: 'مصاريف اللجنة',
   finance: 'اعتماد المصاريف', shirts: 'توزيع القمصان',
   lostfound: 'المفقودات',
@@ -446,7 +446,7 @@ function renderTiles() {
     a.className = 'tile' + (SCREEN_LINKS[k] ? '' : ' soon');
     if (SCREEN_LINKS[k]) a.href = SCREEN_LINKS[k];
     const ic = document.createElement('div'); ic.className = 'i'; ic.textContent = SCREEN_ICONS[k] || '▣'; a.appendChild(ic);
-    const t = document.createElement('div'); t.className = 't'; t.textContent = hlang === 'en' ? (SCREEN_NAMES_EN[k] || SCREEN_NAMES[k]) : SCREEN_NAMES[k];
+    const t = document.createElement('div'); t.className = 't'; t.textContent = hlang === 'en' ? (SCREEN_NAMES_EN[k] || SCREEN_NAMES[k]) : k === 'directory' && can('*') ? 'إدارة الطلبة' : SCREEN_NAMES[k]; // the administrator also moves students there
     a.appendChild(t);
     if (!SCREEN_LINKS[k]) { const s = document.createElement('div'); s.className = 'pill'; s.style.cssText = 'font-size:11.5px;color:var(--muted)'; s.textContent = H().soon; a.appendChild(s); }
     box.appendChild(a);
@@ -568,7 +568,7 @@ const PERM_META = {
   stats: ['follow', 'مركز العمليات (مشاهدة)', 'الأعداد والحضور والبلاغات، بلا أي تعديل ولا نداءات'],
   livemap: ['follow', 'حالة الباصات (مشاهدة فقط)', 'مواقع الباصات وعدد من صعد، داخل مركز العمليات'],
   reports: ['follow', 'التقارير', 'استخراج الكشوف وطباعتها'],
-  directory: ['follow', 'إدارة الطلبة (بحث الطلاب)', 'البحث في أسماء الطلبة بالفريق أو الباص. النقل للأدمن فقط', 1],
+  directory: ['follow', 'دليل الطالب', 'يكتب اسم الطالب فيظهر صفه وباصه وفريقه. للقراءة فقط، والنقل للأدمن', 1],
   readiness: ['follow', 'جاهزية المخيم', 'من دخل، ومن فعّل التنبيهات والوجه، والباصات بلا مشرف'],
   activity: ['follow', 'متابعة الكوادر', 'من متصل الآن وآخر عملياته (بلا بيانات طلاب)'],
   callsin: ['follow', 'استقبال النداءات', 'يستقبل نداءات المشرفين بصوت وتنبيه'],
