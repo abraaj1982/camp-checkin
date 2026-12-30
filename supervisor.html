@@ -267,7 +267,7 @@ function board(auto, ovr) {
     enqueue('scan', { action: 'scan', op: 'board', studentId: c.id, method: st.method, stageId: stg ? stg.id : undefined }, { optState: optState });
     feedback('ok');
     showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: photoOf(c.id) || c.photo, mode: auto ? 'banner' : 'popup' });
-    st.last = { id: c.id, name: c.name || c.id, canUndo: true, at: Date.now(), stageId: stg ? stg.id : '' }; st.cur = null; st.q = ''; st.remote = [];
+    st.last = { id: c.id, name: c.name || c.id, canUndo: true, at: Date.now(), stageId: stg ? stg.id : '' }; keepUndo(st.last); st.cur = null; st.q = ''; st.remote = [];
     return render();
   }
   const s = rosterFind(c.id); if (!s || isDup(Object.assign({ mine: true }, s), stg)) return;
@@ -275,7 +275,7 @@ function board(auto, ovr) {
   enqueue('scan', Object.assign({ action: 'scan', op: 'board', studentId: c.id, method: st.method, stageId: stg ? stg.id : undefined }, ovr ? { override: true, overrideReason: ovr } : {}), { optState: optState });
   feedback('ok');
   showConfirm({ ok: true, pending: !navigator.onLine, out: out, name: c.name || c.id, sub: [c.id, c.cls, c.bus ? L().bus(c.bus) : ''].filter(Boolean).join(' · '), photo: photoOf(c.id) || c.photo, mode: auto ? 'banner' : 'popup' });
-  st.last = { id: c.id, name: c.name, canUndo: true, at: Date.now(), stageId: stg ? stg.id : '' }; st.cur = null; st.q = ''; st.remote = [];
+  st.last = { id: c.id, name: c.name, canUndo: true, at: Date.now(), stageId: stg ? stg.id : '' }; keepUndo(st.last); st.cur = null; st.q = ''; st.remote = [];
   render();
 }
 /* ---------- confirmation: a big banner after a CAMERA scan, a pop-up after a NAME / NUMBER search ---------- */
@@ -401,16 +401,24 @@ function stageCard() {
     ${m && !canPick ? `<div style="margin-top:6px;font-size:13.5px">${esc(l.stShare(m.done, m.total))}</div>` : ''}${cur.anyBus ? `<div class="muted" style="font-size:12.5px;margin-top:4px">${l.stAnyBus}</div>` : ''}
     ${sug.length && !sug.some(x => x.id === cur.id) ? `<div class="banner warn" style="margin-top:8px">${esc(l.stDiff(sug.map(x => x.name).join('، ')))} <button class="chip" style="margin-top:6px" onclick="pickStage('${esc(sug[0].id)}')">${l.stUse}</button></div>` : ''}</section>`;
 }
+// «Undo» beside the name: the administrator for anyone, a supervisor for the last student HE recorded, for 2 minutes (the server checks the same).
+// Kept on this phone, so the button stays after «next student» and after the page is opened again.
+const mayUndo = id => { if (canUndoAny()) return true; const x = store.get('lastRec', null); return !!x && x.id === id && Date.now() - x.at < UNDO_MS; };
+function keepUndo(x) { store.set('lastRec', { id: x.id, at: x.at }); if (!canUndoAny()) setTimeout(() => { if (!mayUndo(x.id)) document.querySelectorAll('[data-undoid="' + x.id + '"]').forEach(b => b.remove()); }, UNDO_MS + 300); }
 function undo() {
   const l = st.last; if (!l) return;
   const s = rosterFind(l.id); if (s) { s.state = 'none'; s.at = ''; if (l.stageId) s.stagesDone = (s.stagesDone || []).filter(x => x !== l.stageId); } // also «done in this stage»: he can be recorded again
   enqueue('scan', { action: 'scan', op: 'undo', studentId: l.id, method: 'undo' });
-  st.last = null; st.banner = { cls: 'ok', msg: L().undone }; render();
+  store.set('lastRec', null); st.last = null; st.banner = { cls: 'ok', msg: L().undone }; render();
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-undoid]'); if (!b || !canUndoAny()) return;
+  const b = e.target.closest && e.target.closest('[data-undoid]'); if (!b) return;
+  const id = b.dataset.undoid;
+  if (!mayUndo(id)) { st.banner = { cls: 'bad', msg: L().undoLocked }; return render(); }
   if (!confirm(L().confirmUndo)) return;
-  const id = b.dataset.undoid, r = rosterFind(id); if (r) { r.state = 'none'; r.at = ''; }
+  const r = rosterFind(id), x = chosenStage(); if (r) { r.state = 'none'; r.at = ''; if (x) r.stagesDone = (r.stagesDone || []).filter(y => y !== x.id); } // he can be recorded again
+  if ((store.get('lastRec', null) || {}).id === id) store.set('lastRec', null);
+  if (st.last && st.last.id === id) st.last = null;
   enqueue('scan', { action: 'scan', op: 'undo', studentId: id, method: 'undo' });
   st.banner = { cls: 'ok', msg: L().undone }; render();
 });
@@ -1107,8 +1115,9 @@ function listCard(R, l) {
   const tab = st.listTab === 'out' && !outs.length ? 'all' : st.listTab;
   const pick = s => tab === 'all' || (tab === 'out' ? !!s.out : tab === 'missing' ? (!aboard(s) && s.state !== 'withdrawn') : aboard(s));
   const tabs = [['all', l.allList, mates().length], ['missing', l.remainShort, miss.length], ['done', l.boardedShort, done.length]].concat(outs.length ? [['out', k.outTab, outs.length]] : []);
-  const pillOf = s => home && s.state !== 'withdrawn' ? (aboard(s) ? `<span class="pill ok">✓ ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>${canUndoAny() ? `<button class="chip" data-undoid="${esc(s.id)}">${l.undoRow}</button>` : ''}` : `<span class="pill warn">${l.notYet}</span>`)
-    : s.state === 'boarded' ? (s.out ? `<span class="pill bad">${esc(k.outPill(s.out))}${s.pending ? ' ⏳' : ''}</span>` : `<span class="pill ok">${s.via === 'guardian' ? '🚗' : '✓'} ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>`) + (MODE === 'bus' && !s.out && s.via !== 'guardian' ? (st.outFor === s.id ? ['toilet', 'guardian', 'other'].map(r => `<button class="chip" data-outgo="${r}|${esc(s.id)}">${excText(r)}</button>`).join('') : `<button class="chip" data-outask="${esc(s.id)}">${L().dir === 'rtl' ? '⬇️ نزل' : '⬇️ Off'}</button>`) : '') + (canUndoAny() ? `<button class="chip" data-undoid="${esc(s.id)}">${l.undoRow}</button>` : '')
+  const undoChip = s => `<button class="chip" data-undoid="${esc(s.id)}">↩ ${l.undoRow}</button>`;
+  const pillOf = s => home && s.state !== 'withdrawn' ? (aboard(s) ? `<span class="pill ok">✓ ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>${mayUndo(s.id) ? undoChip(s) : ''}` : `<span class="pill warn">${l.notYet}</span>`)
+    : s.state === 'boarded' ? (s.out ? `<span class="pill bad">${esc(k.outPill(s.out))}${s.pending ? ' ⏳' : ''}</span>` : `<span class="pill ok">${s.via === 'guardian' ? '🚗' : '✓'} ${esc(s.at || '')}${s.pending ? ' ⏳' : ''}</span>`) + (MODE === 'bus' && !s.out && s.via !== 'guardian' ? (st.outFor === s.id ? ['toilet', 'guardian', 'other'].map(r => `<button class="chip" data-outgo="${r}|${esc(s.id)}">${excText(r)}</button>`).join('') : `<button class="chip" data-outask="${esc(s.id)}">${L().dir === 'rtl' ? '⬇️ نزل' : '⬇️ Off'}</button>`) : '') + (canUndoAny() || (!s.out && mayUndo(s.id)) ? undoChip(s) : '')
     : s.state === 'on_trip' || s.state === 'departed' ? `<span class="pill">${s.state === 'on_trip' ? l.stTrip : l.stLeft}${s.at ? ' · ' + esc(s.at) : ''}${s.pending ? ' ⏳' : ''}</span>`
     : s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}${s.at ? ' · ' + esc(s.at) : ''}</span>` : `<span class="pill warn">${l.notYet}</span>`;
   const rows = mates().filter(pick).slice().sort((a, b) => tab === 'done' ? String(b.at).localeCompare(String(a.at)) : a.name.localeCompare(b.name, 'ar'));
