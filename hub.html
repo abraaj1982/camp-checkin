@@ -1328,6 +1328,12 @@ renderHeader();
 renderTiles();
 window.__hubReady = true; paintLang(); // it also asks for the exit-request badge (it used to be asked for twice)
 mkFast(loadBulletin, ['bulletin']);
+// The Operations Center opens with numbers of a moment ago: they are asked for here, while the tiles are on the screen (the same saved copy leader.html keeps; removed at sign-out).
+(async function readyLeader() {
+  if (!can('dashboard') && !can('stats')) return; const K = 'mk_leader_cache_v2';
+  try { const c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && Date.now() - c.at < 20000) return;
+    const r = await api({ action: 'leaderAll' }); if (r && r.success && r.summary) localStorage.setItem(K, JSON.stringify({ sum: r.summary, live: r.buses || [], cases: r.cases || [], extra: r.extra || null, camp: r.camp || null, at: Date.now() })); } catch (e) { /* the screen asks by itself */ }
+})();
 setInterval(() => { if (!document.hidden) loadDocBadge(); }, 30000);
 
 // The server is the source of truth: refresh permissions once, then draw the admin parts if allowed.

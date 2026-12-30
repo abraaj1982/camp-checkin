@@ -48,6 +48,7 @@ const T = {
  ar: { dir: 'rtl', title: 'الوصول المباشر', sub: 'مع ولي الأمر · متأخرون · بدون الباص', notice: 'لتسجيل الطلاب الذين وصلوا مع ولي أمرهم أو متأخرين (بدون الباص). طلاب الباص يُسجَّلون عند المشرف.', home: 'الرئيسية', lang: 'English', dark: '🌙 داكن', light: '☀ فاتح',
   stageLbl: 'المرحلة', cExpected: 'المتوقعون', cBus: 'بالباص', cDirect: 'مباشر', cPending: 'لم يصلوا', pendTitle: 'لم يصلوا بعد', pendHint: 'اضغط الاسم لتسجيل وصوله مع ولي أمره.', pendNone: 'وصل الجميع 🎉', pendMore: 'أول 400 اسم فقط', notFoundHint: 'إن كان طالبًا جديدًا غير مسجّل مسبقًا فتتم إضافته من شاشة «طالب جديد» (السكرتارية).', openNew: 'فتح «طالب جديد»', search: 'اسم الطالب أو رقمه', none: 'لا نتائج', bus: n => 'باص ' + n, noBus: 'بلا باص', guardian: 'اسم ولي الأمر', relation: 'ملاحظة (الصلة: أب، أم، عم، خال…)', optional: 'اختياري', register: 'تسجيل الدخول مع ولي الأمر', photo: 'صوّر الطالب', photoAgain: 'أعد التصوير', photoHint: 'اجعل وجه الطالب واضحًا وفي الوسط', photoOk: 'حُفظت الصورة ✓', photoFail: 'سُجّل الوصول لكن الصورة لم تُحفظ. صوّر مرة أخرى', photoBad: 'تعذّرت قراءة الصورة', shot: 'التقاط', flip: 'قلب الكاميرا', cancel: 'إلغاء', drop: 'تراجع (لا يُحفظ شيء)', dropped: 'أُلغي. لم يُحفظ شيء.', faceChecking: 'جاري فحص الوجه…', noFace: 'لم يظهر وجه واضح. صوّر مرة أخرى', noCam: 'تعذّر تشغيل الكاميرا', camDenied: 'لم يُسمح بالكاميرا. من إعدادات المتصفح اسمح بالكاميرا ثم أعد تحميل الصفحة.',
   onBus: 'صعد الباص مسبقًا. لا حاجة لتسجيله هنا.', withG: n => 'دخل مسبقًا مع ولي أمره', undo: 'تراجع عن الدخول', confirmUndo: 'التراجع عن هذا الدخول؟', todayList: 'دخلوا مع أولياء أمورهم', noArrivals: 'لا يوجد بعد.',
+  savingOne: n => `${n}: يُحفظ الآن. تابع مع الطالب التالي.`, savingPhoto: n => `${n}: تُحفظ الصورة الآن.`, doneBoth: 'حُفظ الدخول والصورة ✓', undoing: n => `${n}: يُلغى دخوله الآن.`, savedAt: n => ` (في مرحلته: ${n})`, sendT: 'لم يكتمل حفظه بعد', kinds: { arrive: 'الوصول', photo: 'الصورة', undo: 'التراجع' }, sending: '⏳ يُحفظ', waitNet: '⏳ ينتظر الشبكة', failT: 'لم يُحفظ. راجعه الآن', retry: 'أعد المحاولة', rm: 'أخفِ هذا التنبيه', netOff: 'لا يوجد إنترنت الآن. تابع التسجيل: كل شيء محفوظ في هذا الجوال، ويُرسل وحده عند عودة الشبكة.', leaving: 'لحظة، يُرسل آخر تسجيل…', leave: n => `بقي ${n} لم يُحفظ في النظام بعد. هو محفوظ في هذا الجوال ويُرسل عند فتح هذه الشاشة. هل تخرج الآن؟`, beforeReset: 'سُجّل قبل إعادة ضبط البيانات، فلم يُحفظ',
   camWait: 'جارٍ تشغيل الكاميرا…', camEmpty: 'الكاميرا لم تعرض الصورة. اضغط «كاميرا الجوال» في الأسفل وصوّر بها.', ownCam: '📱 كاميرا الجوال (إذا لم تظهر الصورة)', isIn: 'دخل', searching: 'جارٍ البحث…', moreRes: n => 'وُجد ' + n + ' آخرون. أكمل كتابة الاسم لتقليل النتائج.', isToday: 'مرحلة اليوم، اختارها النظام تلقائيًا', notToday: 'انتبه: هذه ليست مرحلة اليوم.', backToday: n => 'ارجع إلى مرحلة اليوم: ' + n, dueOther: (n, d) => `هذا الطالب من طلاب «${n}»${d ? ' · ' + d : ''}، وليس من طلاب المرحلة المختارة. إن وصل الآن فعلًا فسجّله، ويُحسب واصلًا في مرحلته.`, regDue: 'وصل الآن: سجّله مع ولي الأمر',
   saving: 'جارٍ التسجيل…', needG: 'اكتب اسم ولي الأمر أولًا', notInStage: (n, s) => `لم يُسجَّل: موعد ${n} ليس في مرحلة «${s}». إن وصل الآن فعلًا فغيّر «المرحلة» من أعلى الصفحة ثم سجّله.`,
   done: 'تم تسجيل الدخول ✓', undone: 'تم التراجع', name: 'اسم الطالب (كاملًا)', cls: 'الصف', team: 'الفريق', busLbl: 'الباص', shirt: 'مقاس القميص', note: 'ملاحظة', add: 'إضافة الطالب', added: (id, n) => `تمت إضافة ${n}. رقمه: ${id}`, addedList: 'أُضيفوا يدويًا', noAdded: 'لم يُضف أحد بعد.',
@@ -56,6 +57,7 @@ const T = {
  en: { dir: 'ltr', title: 'Direct Arrival', sub: 'With guardian · late · not by bus', notice: 'For students who arrived with a guardian or late (not by bus). Bus students are recorded by the bus supervisor.', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
   stageLbl: 'Stage', cExpected: 'Expected', cBus: 'By bus', cDirect: 'Direct', cPending: 'Not arrived', pendTitle: 'Not arrived yet', pendHint: 'Tap a name to record his arrival with a guardian.', pendNone: 'Everyone has arrived 🎉', pendMore: 'First 400 names only', notFoundHint: 'A new student who was not registered in advance is added from the “New student” screen (secretariat).', openNew: 'Open “New student”', search: 'Student name or number', none: 'No results', bus: n => 'Bus ' + n, noBus: 'No bus', guardian: 'Guardian name', relation: 'Note (relation: father, mother, uncle…)', optional: 'optional', register: 'Register arrival with guardian', photo: 'Take the student photo', photoAgain: 'Take again', photoHint: 'Keep the face clear and centred', photoOk: 'Photo saved ✓', photoFail: 'Arrival registered but the photo was not saved. Take it again', photoBad: 'Could not read the image', shot: 'Take', flip: 'Flip camera', cancel: 'Cancel', drop: 'Back (nothing is saved)', dropped: 'Cancelled. Nothing was saved.', faceChecking: 'Checking the face…', noFace: 'No clear face. Take it again', noCam: 'Camera unavailable', camDenied: 'Camera access was blocked. Allow it in the browser settings, then reload.',
   onBus: 'Already boarded the bus. No need to register here.', withG: n => 'Already arrived with his guardian', undo: 'Undo arrival', confirmUndo: 'Undo this arrival?', todayList: 'Arrived with guardians', noArrivals: 'None yet.',
+  savingOne: n => `${n}: saving now. Go on with the next student.`, savingPhoto: n => `${n}: saving the photo now.`, doneBoth: 'Arrival and photo saved ✓', undoing: n => `${n}: undoing now.`, savedAt: n => ` (in his stage: ${n})`, sendT: 'Not fully saved yet', kinds: { arrive: 'arrival', photo: 'photo', undo: 'undo' }, sending: '⏳ Saving', waitNet: '⏳ Waiting for network', failT: 'Not saved. Check it now', retry: 'Try again', rm: 'Hide this notice', netOff: 'No internet now. Go on: everything is kept on this phone and is sent by itself when the network is back.', leaving: 'One moment, sending the last record…', leave: n => `${n} not saved in the system yet. Kept on this phone and sent when this screen is opened. Leave now?`, beforeReset: 'Recorded before the data was reset, so it was not saved',
   camWait: 'Starting the camera…', camEmpty: 'The camera shows no picture. Press “Phone camera” below and take it there.', ownCam: '📱 Phone camera (if no picture shows)', isIn: 'In', searching: 'Searching…', moreRes: n => n + ' more found. Type more of the name.', isToday: 'Today’s stage, chosen automatically', notToday: 'Note: this is not today’s stage.', backToday: n => 'Back to today’s stage: ' + n, dueOther: (n, d) => `This student belongs to “${n}”${d ? ' · ' + d : ''}, not to the chosen stage. If he is really here now, register him: he counts as arrived in his own stage.`, regDue: 'He is here now: register with guardian',
   saving: 'Registering…', needG: 'Write the guardian name first', notInStage: (n, s) => `Not registered: ${n} is not in the stage “${s}”. If he is really here now, change the stage at the top of the page, then register him.`,
   done: 'Arrival registered ✓', undone: 'Undone', name: 'Student full name', cls: 'Class', team: 'Team', busLbl: 'Bus', shirt: 'Shirt size', note: 'Note', add: 'Add student', added: (id, n) => `${n} added. Number: ${id}`, addedList: 'Added by hand', noAdded: 'Nobody added yet.',
@@ -65,7 +67,8 @@ const T = {
 const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), tab: 'arrive', q: '', results: [], cur: null, arrivals: [], stages: [], stageId: '', manual: false, oth: [], othFor: '', othAt: 0, srv: [], srvQ: '', stage: null, count: null, pending: [], showPend: false, added: [], teams: [], buses: [], classes: [], msg: null, f: { name: '', cls: '', team: '', bus: '', shirt: '', note: '' }, g: { name: '', rel: '' }, last: null };
 const L = () => T[st.lang];
 async function api(action, extra) {
-  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) })).json();
+  const ac = new AbortController(), cut = setTimeout(() => ac.abort(), 30000); let r; // a connection that never answers is cut, so the saving behind it goes on
+  try { r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', signal: ac.signal, body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) })).json(); } finally { clearTimeout(cut); }
   if (r && r.code && AUTH_ERR.test(r.code)) { st.msg = { cls: 'bad', t: L().sessionEnd }; render(); setTimeout(() => { sessionStorage.clear(); location.href = 'login.html'; }, 1500); throw new Error('auth'); }
   return r;
 }
@@ -85,9 +88,11 @@ async function load() { if (!st.manual) { const t = todayStage(); st.stageId = t
 // A student of another day: said on his card BEFORE the photo, with his own day, so nothing is refused at the end.
 async function checkDue(c) {
   if (!c || c.arrival || c.due || !st.count || !st.stage || st.pending.length >= 400 || st.pending.some(p => p.id === c.id)) return;
-  for (const x of st.stages.filter(y => y.id !== st.stage.id && !y.tripOnly)) { try { const r = await api('receptionList', { stageId: x.id }); if (r.success && (r.pending || []).some(p => p.id === c.id)) { c.due = x; if (st.cur === c) render(); return; } } catch (e) {} }
+  const x = await stageOf(c.id, st.stage.id); if (x) { c.due = x; if (st.cur === c) render(); }
 }
-async function loadList() { try { const r = await api('receptionList', { stageId: st.stageId }); if (r.success) { st.arrivals = r.arrivals; st.stages = r.stages || []; st.stage = r.stage || null; st.count = r.count || null; st.pending = r.pending || []; if (r.stage) st.stageId = r.stage.id; } } catch (e) {} render(); }
+async function stageOf(id, not) { for (const x of st.stages.filter(y => y.id !== not && !y.tripOnly)) { try { const r = await api('receptionList', { stageId: x.id }); if (r.success && (r.pending || []).some(p => p.id === id)) return x; } catch (e) {} } return null; }
+async function loadList() { const t0 = Date.now(); try { const r = await api('receptionList', { stageId: st.stageId }); if (r.success) { st.arrivals = r.arrivals; st.stages = r.stages || []; st.stage = r.stage || null; st.count = r.count || null; st.pending = r.pending || []; if (r.stage) st.stageId = r.stage.id;
+    Object.keys(LOC).forEach(id => { const o = LOC[id]; if (o.done && ((st.stage && o.stage === st.stage.id && o.done < t0) || Date.now() - o.done > 90000)) delete LOC[id]; }); overlay(); } } catch (e) {} soft(); }
 // The other arrival day's students too, so a name is found at once whatever his day (refreshed every 5 minutes).
 async function loadOther() {
   if (!st.stage || (st.othFor === st.stage.id && Date.now() - st.othAt < 300000)) return; const f = st.stage.id, out = [];
@@ -103,14 +108,14 @@ function findNames(list, q) { // -> the matching students, best first
 }
 const known = () => { const m = {}, put = (s, o) => { m[s.id] = Object.assign({}, s, o); }; st.oth.forEach(o => { o.pending.forEach(s => put(s, { due: o.x })); o.arrivals.forEach(s => put(s, { arrival: 'guardian' })); }); st.pending.forEach(s => put(s, {})); st.arrivals.forEach(s => put(s, { arrival: 'guardian' })); return m; };
 // What this phone knows is shown at once; the server's answer (also the ones who came by bus) is added to it.
-function mix(q, srv) { const m = known(); (srv || []).forEach(s => { m[s.id] = Object.assign({}, m[s.id] && m[s.id].due && !s.arrival ? { due: m[s.id].due } : {}, s); }); return findNames(Object.keys(m).map(k => m[k]), q); }
+function mix(q, srv) { const m = known(); (srv || []).forEach(s => { m[s.id] = Object.assign({}, m[s.id] && m[s.id].due && !s.arrival ? { due: m[s.id].due } : {}, s); }); return findNames(Object.keys(m).map(k => mine(m[k])), q); }
 const showRes = () => { st.results = mix(st.q, st.srvQ === st.q ? st.srv : []); const e = $('qres'); if (e) e.innerHTML = resultsHtml(); };
 let qT = null;
 function onQ(v) { const had = st.cur; st.q = v; st.cur = null; clearTimeout(qT); if (!v.trim()) { st.results = []; return render(); }
   if (had) render(); showRes();
-  qT = setTimeout(async () => { st.asking = v; try { const r = await api('receptionFind', { q: v.trim().replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660) }); if (r.success && st.q === v) { st.srv = r.results; st.srvQ = v; st.asking = ''; if (st.cur) { const f = r.results.find(x => x.id === st.cur.id); if (f) { Object.assign(st.cur, f); render(); } return; } showRes(); if (st.results.length === 1) { st.cur = st.results[0]; render(); checkDue(st.cur); } } } catch (e) {} if (st.asking === v) { st.asking = ''; if (!st.cur) showRes(); } }, 300); }
+  qT = setTimeout(async () => { st.asking = v; try { const r = await api('receptionFind', { q: v.trim().replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660) }); if (r.success && st.q === v) { st.srv = r.results.map(mine); st.srvQ = v; st.asking = ''; if (st.cur) { const f = st.srv.find(x => x.id === st.cur.id); if (f) { Object.assign(st.cur, f); render(); } return; } showRes(); if (st.results.length === 1) { st.cur = st.results[0]; render(); checkDue(st.cur); } } } catch (e) {} if (st.asking === v) { st.asking = ''; if (!st.cur) showRes(); } }, 300); }
 // Picked from the list: his card opens at once, and the server is asked whether he has arrived meanwhile.
-async function pick(id) { const c = st.results.find(x => x.id === id) || null; st.cur = c; st.msg = null; render(); if (!c) return; checkDue(c); try { const r = await api('receptionFind', { q: c.id }), f = r.success && r.results.find(x => x.id === c.id); if (f && st.cur === c) { const was = c.arrival || ''; Object.assign(c, f); if ((f.arrival || '') !== was || f.manual) render(); } } catch (e) {} }
+async function pick(id) { const c = st.results.find(x => x.id === id) || null; st.cur = c; st.msg = null; render(); if (!c) return; checkDue(c); try { const r = await api('receptionFind', { q: c.id }), f = r.success && r.results.find(x => x.id === c.id); if (f && st.cur === c) { const was = c.arrival || ''; Object.assign(c, mine(f)); if ((f.arrival || '') !== was || f.manual) render(); } } catch (e) {} }
 // One person at the camp: photograph, then register. The photo is the same one the reception point takes (permission «counter»).
 // The same camera and face check as the reception point (supervisor.html): 300x375, one clear face, otherwise take it again.
 const FACE_DIR = 'lib/face';
@@ -161,27 +166,90 @@ async function photoFrom(v, vw, vh) {
   if (!/^data:image\/jpeg;base64,/.test(d) || d.length > 44000) { say('bad', L().photoBad); return render(); }
   if (fc === 'none') { say('bad', L().noFace); return render(); }
   st.photo = d; st.photoFor = c.id; st.msg = null;
-  if (c.arrival === 'guardian') { const ok = await sendPhoto(c.id, d); say(ok ? 'ok' : 'bad', ok ? L().photoOk : L().photoFail); if (ok) st.photo = ''; }
+  if (c.arrival === 'guardian') { dropPhoto(c.id); put('photo', c, { img: d }); st.photo = ''; note('go', L().savingPhoto(c.name)); render(); flush(); return; }
   render();
 }
-async function sendPhoto(id, image) { try { const r = await api('photoSave', { studentId: id, image: image }); return !!r.success; } catch (e) { return false; } }
 const myPhoto = () => (st.cur && st.photo && st.photoFor === st.cur.id ? st.photo : '');
 function photoBox() {
   if (!can('counter')) return '';
   const l = L(), img = myPhoto();
   return `<div style="text-align:center;margin-top:12px">${img ? `<img src="${img}" alt="" style="width:150px;border-radius:14px;border:3px solid #EBBA4E;display:block;margin:0 auto 8px">` : ''}<button class="btn alt full" data-photo="1">📷 ${img ? l.photoAgain : l.photo}</button><div class="muted" style="font-size:12.5px;margin-top:4px">${l.photoHint}</div></div>`;
 }
-async function arrive() {
-  const c = st.cur; if (!c || st.busy) return;
-  if (st.g.name.trim().length < 3) { say('bad', L().needG); render(); const g = $('gn'); if (g) g.focus(); return; } // said, not a dead button
-  st.busy = true; st.msg = null; render();
-  try { const r = await api('receptionArrive', { studentId: c.id, guardian: st.g.name, relation: st.g.rel, stageId: c.due ? c.due.id : st.stage ? st.stage.id : '', clientId: uid() });
-    if (r.success) { const img = myPhoto(); const saved = img ? await sendPhoto(c.id, img) : true; st.busy = false; say(saved ? 'ok' : 'bad', (saved ? L().done : L().photoFail) + ' — ' + c.name); st.photo = ''; if (!saved) { c.arrival = 'guardian'; await load(); return; } st.cur = null; st.q = ''; st.results = []; st.g = { name: '', rel: '' }; await load(); return; }
-    say('bad', r.code === 'NOT_IN_STAGE' && st.stage ? L().notInStage(c.name, st.stage.name) : errText(r)); if (r.code === 'DUPLICATE') { c.arrival = r.via === 'guardian' ? 'guardian' : 'bus'; }
-  } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
-  st.busy = false; render();
+// ---- Saving without waiting (the same way the bus screen saves). Any answer from Google takes seconds, and a registration needs two of them (arrival, photo):
+// the record is kept on this phone at once, the screen is free for the next student, and the sending goes on behind it, also after a lost connection.
+// It is shown as «saving» until the SERVER has confirmed it, never as saved before that. A record sent twice is recorded once (clientId).
+window.mkQuietSave = true; // this screen says it itself
+const ME_USER = (() => { try { return String(JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''); } catch (e) { return ''; } })();
+const QK = 'mk_rec_u:' + ME_USER.toLowerCase() + '_queue', RETRY_MS = [3000, 8000, 20000, 45000];
+let Q = [], now = null, flushing = false; try { Q = JSON.parse(localStorage.getItem(QK) || '[]').map(o => Object.assign(o, { nextAt: 0 })); } catch (e) {}
+const LOC = {}; // recorded on this phone, and perhaps not yet in the list the server sent: id -> { in, stage, s, g, rel, at, done }
+Q.forEach(o => { if (o.k !== 'photo' && !o.err) LOC[o.id] = { in: o.k === 'arrive', stage: o.stage, s: o.s, g: o.g, rel: o.rel, at: new Date(o.at).toISOString(), done: 0 }; });
+const keepQ = () => { try { localStorage.setItem(QK, JSON.stringify(Q)); } catch (e) { try { localStorage.setItem(QK, JSON.stringify(Q.filter(o => o.k !== 'photo'))); } catch (e2) {} } }; // storage full: the arrivals are kept first
+const brief = c => ({ id: c.id, name: c.name, team: c.team, cls: c.cls, bus: c.bus });
+function put(k, c, x) { Q.push(Object.assign({ k: k, id: c.id, s: brief(c), clientId: uid(), at: Date.now() }, x || {})); keepQ(); }
+const dropPhoto = id => { Q = Q.filter(o => o === now || !(o.k === 'photo' && o.id === id)); keepQ(); };
+const mine = o => (LOC[o.id] ? Object.assign(o, { arrival: LOC[o.id].in ? 'guardian' : '' }) : o);
+const note = (cls, t) => { st.msg = { cls: cls, t: t, save: true }; }; // a line about saving: replaced by the next one, never over another message
+const tell = (cls, t) => { if (cls !== 'ok' || (st.msg && st.msg.save)) note(cls, t); }; // good news only takes the place of its own «saving» line: nothing moves under the finger
+function overlay() { // the list of the server + what this phone has just recorded
+  Object.keys(LOC).forEach(id => { const o = LOC[id], c = st.count; if (!st.stage || o.stage !== st.stage.id) return;
+    const iP = st.pending.findIndex(p => p.id === id), iA = st.arrivals.findIndex(a => a.id === id), n = v => { if (c) { c.direct += v; c.present += v; c.pending = Math.max(0, c.pending - v); } };
+    if (o.in && iA === -1) { if (iP !== -1) st.pending.splice(iP, 1); st.arrivals.unshift(Object.assign({}, o.s, { guardian: o.g, relation: o.rel, at: o.at })); n(1); }
+    if (!o.in && iA !== -1) { st.arrivals.splice(iA, 1); if (iP === -1) st.pending.unshift(Object.assign({}, o.s)); n(-1); } });
 }
-async function undo(id) { if (!confirm(L().confirmUndo)) return; try { const r = await api('receptionUndo', { studentId: id }); say(r.success ? 'ok' : 'bad', r.success ? L().undone : errText(r)); if (st.cur && st.cur.id === id) { st.cur = null; st.q = ''; st.results = []; } } catch (e) { if (e.message !== 'auth') say('bad', L().error); } await load(); }
+// The next one to send: arrivals before photos, and never ahead of an earlier record of the same student.
+function nextOp() { const t = Date.now(), held = {}; let ph = null; for (const o of Q) { if (!held[o.id] && !o.err && !(o.nextAt > t)) { if (o.k !== 'photo') return o; ph = ph || o; } held[o.id] = true; } return ph; }
+async function flush() {
+  if (flushing || !navigator.onLine) return; flushing = true; let some = false;
+  try {
+    while ((now = nextOp())) {
+      const o = now; soft(); let r = null;
+      try { r = o.k === 'arrive' ? await api('receptionArrive', { studentId: o.id, guardian: o.g, relation: o.rel, stageId: o.stage, clientId: o.clientId, clientTime: o.at })
+        : o.k === 'undo' ? await api('receptionUndo', { studentId: o.id, clientTime: o.at }) : await api('photoSave', { studentId: o.id, image: o.img, clientTime: o.at }); } catch (e) { if (e.message === 'auth') return; }
+      if (!r || (!r.success && !r.code)) { o.tries = (o.tries || 0) + 1; o.nextAt = Date.now() + RETRY_MS[Math.min(o.tries, RETRY_MS.length) - 1]; keepQ(); continue; } // never given up: again a little later
+      some = true; await answer(o, r);
+    }
+  } finally { now = null; flushing = false; soft(); }
+  if (some && !waiting()) load();
+}
+async function answer(o, r) {
+  const l = L(), x = LOC[o.id], out = () => { Q = Q.filter(q => q !== o); keepQ(); };
+  if (r.success || (o.k === 'undo' && r.code === 'NOTHING_TO_UNDO')) { out(); if (x && o.k !== 'photo' && !Q.some(q => q.id === o.id && q.k !== 'photo')) { x.done = Date.now(); if (st.stage && x.stage !== st.stage.id) st.othAt = 0; }
+    const other = o.k === 'arrive' && st.stage && o.stage && o.stage !== st.stage.id && st.stages.find(y => y.id === o.stage), tail = other ? l.savedAt(other.name) : '';
+    if (o.k === 'arrive') Q.forEach(q => { if (q.k === 'photo' && q.id === o.id) q.tail = tail; }); // the photo came with him: one last word for both
+    tell('ok', (o.k === 'arrive' ? l.done : o.k === 'undo' ? l.undone : o.tail !== undefined ? l.doneBoth : l.photoOk) + ' — ' + o.s.name + (o.tail || tail)); return; }
+  if (o.k === 'arrive' && r.code === 'DUPLICATE') { out(); delete LOC[o.id]; tell('warn', o.s.name + ': ' + l.codes.DUPLICATE); return; } // someone recorded him before: nothing is lost
+  if (o.k === 'arrive' && r.code === 'NOT_IN_STAGE' && !o.moved) { o.moved = true; const y = await stageOf(o.id, o.stage); if (y) { o.stage = y.id; if (x) x.stage = y.id; keepQ(); return; } } // a student of another day who is here: his own stage
+  const s = st.stages.find(y => y.id === o.stage); if (o.k !== 'photo') delete LOC[o.id];
+  o.err = r.code === 'NOT_IN_STAGE' && s ? l.notInStage(o.s.name, s.name) : r.code === 'BEFORE_RESET' ? l.beforeReset : errText(r); keepQ(); tell('bad', o.s.name + ' (' + l.kinds[o.k] + '): ' + o.err);
+}
+function arrive() {
+  const c = st.cur; if (!c) return;
+  if (st.g.name.trim().length < 3) { say('bad', L().needG); render(); const g = $('gn'); if (g) g.focus(); return; } // said, not a dead button
+  const due = c.due || (st.pending.some(p => p.id === c.id) ? null : (known()[c.id] || {}).due), img = myPhoto(), o = { stage: due ? due.id : st.stage ? st.stage.id : '', g: st.g.name.trim(), rel: st.g.rel.trim() };
+  Q = Q.filter(q => !(q.id === c.id && q.err)); put('arrive', c, o); if (img) { dropPhoto(c.id); put('photo', c, { img: img }); }
+  LOC[c.id] = Object.assign({ in: true, s: brief(c), at: new Date().toISOString(), done: 0 }, o); overlay();
+  st.photo = ''; st.cur = null; st.q = ''; st.results = []; st.g = { name: '', rel: '' }; note('go', L().savingOne(c.name)); render(); window.scrollTo(0, 0); flush();
+}
+function undo(id) {
+  if (!confirm(L().confirmUndo)) return;
+  const c = st.arrivals.find(a => a.id === id) || (st.cur && st.cur.id === id ? st.cur : null) || { id: id, name: id }, was = LOC[id], q = Q.find(o => o.k === 'arrive' && o.id === id && o !== now && !o.tries), stage = was ? was.stage : st.arrivals.some(a => a.id === id) && st.stage ? st.stage.id : '';
+  dropPhoto(id);
+  if (q) { Q = Q.filter(o => o !== q); keepQ(); note('ok', L().undone + ' — ' + c.name); } else { put('undo', c); note('go', L().undoing(c.name)); } // not sent yet: nothing to undo on the server
+  LOC[id] = { in: false, stage: stage, s: brief(c), done: q ? Date.now() : 0 }; overlay();
+  if (st.cur && st.cur.id === id) { st.cur = null; st.q = ''; st.results = []; }
+  render(); flush();
+}
+const waiting = () => Q.filter(o => !o.err && !Q.some(q => q.err && q.id === o.id)).length; // a photo behind a refused arrival waits for a decision, not for the network
+const opState = id => { const a = Q.filter(o => o.id === id && !o.err); return a.length ? `<span class="pill warn">${navigator.onLine && !a[0].tries ? L().sending : L().waitNet}</span>` : '<span class="pill ok">✓</span>'; };
+// What needs a hand (refused by the server) stays on top until it is settled; what is only waiting is a line above the list.
+function badBox() { const l = L(), a = Q.filter(o => o.err); return (!navigator.onLine ? `<div class="banner warn">${l.netOff}</div>` : '') + (a.length ? `<section class="card" style="border:2px solid var(--bad)"><h2 class="h2">${l.failT}</h2>${a.map(o => `<div class="arow" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>${esc(o.s.name)}</b> <span class="muted">· ${l.kinds[o.k]}</span><div class="g">${esc(o.err)}</div></div><button class="chip" data-again="${esc(o.clientId)}">${l.retry}</button><button class="chip" data-rm="${esc(o.clientId)}">${l.rm}</button></div>`).join('')}</section>` : ''); }
+const otherBox = () => { const l = L(), seen = {}, a = Q.filter(o => !o.err && !Q.some(q => q.err && q.id === o.id) && !st.arrivals.some(x => x.id === o.id) && !seen[o.id] && (seen[o.id] = 1)); return a.length ? `<div class="muted" style="font-size:13px;margin-bottom:4px">${l.sendT}</div>` + a.map(o => `<div class="arow"><div><b>${esc(o.s.name)}</b> <span class="muted">· ${l.kinds[o.k]}</span></div>${opState(o.id)}</div>`).join('') : ''; };
+function again(id) { const o = Q.find(q => q.clientId === id); if (!o) return; delete o.err; o.nextAt = 0; o.moved = false; if (o.k === 'arrive') { LOC[o.id] = { in: true, stage: o.stage, s: o.s, g: o.g, rel: o.rel, at: new Date(o.at).toISOString(), done: 0 }; overlay(); } st.msg = null; keepQ(); render(); flush(); }
+function rm(id) { const o = Q.find(q => q.clientId === id); if (!o) return; Q = Q.filter(q => q !== o && !(o.k === 'arrive' && q.id === o.id && q !== now)); st.msg = null; keepQ(); render(); }
+// Leaving the screen while something is being sent: a short wait, so it is not cut half-way.
+async function leave(url) { const t = Date.now(); if (waiting()) { note('go', L().leaving); render(); flush(); } while (waiting() && navigator.onLine && Date.now() - t < 12000) await new Promise(z => setTimeout(z, 150)); if (waiting() && !confirm(L().leave(waiting()))) return; location.href = url; }
+window.mkBeforeRefresh = () => !waiting() || confirm(L().leave(waiting()));
 // At the camp the TEAM and the CLASS matter (where he goes); the bus number is small. The team carries its cap colour.
 function chips(c, big) { const l = L(), k = c.team && window.capOf && capOf(c.team), f = big ? 'font-size:16px;padding:6px 14px' : 'font-size:13.5px'; return (c.team ? `<span class="pill" style="${f};font-weight:800${k ? `;background:${k.color};color:${k.ink};border:1px solid rgba(128,128,128,.6)` : ''}">${esc(c.team)}</span>` : '') + (c.cls ? `<span class="pill" style="${f};font-weight:800">${l.cls} ${esc(c.cls)}</span>` : ''); }
 const dayTag = x => String(x.day || x.name).replace(/\s*\d.*$/, '');
@@ -193,7 +261,7 @@ function curCard() {
   if (c.arrival === 'guardian') return `<section class="card">${stuLine(c)}<div class="banner go" style="margin-top:10px">${l.withG()}</div>${photoBox()}<button class="btn alt full" style="margin-top:8px" data-undo="${esc(c.id)}">${l.undo}</button></section>`;
   return `<section class="card">${stuLine(c)}${c.due ? `<div class="banner warn" style="margin-top:10px">${l.dueOther(esc(c.due.name), esc(c.due.day || ''))}</div>` : ''}<div class="fgrid two" style="margin-top:12px"><div><label class="lbl" for="gn">${l.guardian}</label><input id="gn" type="text" maxlength="60" value="${esc(st.g.name)}" autocomplete="off"></div>
     <div><label class="lbl" for="gr">${l.relation} (${l.optional})</label><input id="gr" type="text" maxlength="40" value="${esc(st.g.rel)}" autocomplete="off" placeholder="${st.lang === 'en' ? 'e.g. uncle' : 'مثال: عم'}"></div></div>${photoBox()}
-    <button class="btn go full" style="margin-top:12px" data-arrive="1" ${st.busy ? 'disabled' : ''}>${st.busy ? l.saving : c.due ? l.regDue : l.register}</button><button class="btn alt full" style="margin-top:8px" data-drop="1">↩ ${l.drop}</button></section>`;
+    <button class="btn go full" style="margin-top:12px" data-arrive="1">${c.due ? l.regDue : l.register}</button><button class="btn alt full" style="margin-top:8px" data-drop="1">↩ ${l.drop}</button></section>`;
 }
 function resultsHtml() { const l = L(); if (!st.q.trim()) return ''; if (!st.results.length && (st.srvQ !== st.q || st.asking === st.q)) return `<div class="muted" style="padding:8px">${l.searching}</div>`; if (!st.results.length) return `<div class="muted" style="padding:8px">${l.none}<div style="margin-top:6px;font-size:13px">${l.notFoundHint}${can('addstudent') ? ` <a href="newstudent.html">${l.openNew}</a>` : ''}</div></div>`; if (st.cur) return '';
   const n = 12; return st.results.slice(0, n).map(s => row(s, 'data-pick')).join('') + (st.results.length > n ? `<div class="muted" style="margin-top:8px;font-size:13px">${l.moreRes(st.results.length - n)}</div>` : ''); }
@@ -209,14 +277,21 @@ function pendingView() {
 }
 function arriveView() {
   const l = L();
-  return `${stageBox()}<section class="card"><label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off"><div id="qres" style="margin-top:6px">${resultsHtml()}</div></section>${curCard()}${pendingView()}
-    <section class="card"><h2 class="h2" style="margin-bottom:6px">${l.todayList} (${st.arrivals.length})</h2>${st.arrivals.length ? st.arrivals.map(a => `<div class="arow"><div><b>${esc(a.name)}</b> <span class="muted">· ${esc(a.id)}</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin:5px 0">${chips(a)}</div><div class="g">🚗 ${esc(a.guardian)}${a.relation ? ' (' + esc(rel(a.relation)) + ')' : ''} · ${esc(hhmm(a.at))}</div></div><button class="chip" data-undo="${esc(a.id)}">${l.undo}</button></div>`).join('') : `<div class="muted">${l.noArrivals}</div>`}</section>`;
+  return `<div id="bBad">${badBox()}</div><div id="bStg">${stageBox()}</div><section class="card"><label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off"><div id="qres" style="margin-top:6px">${resultsHtml()}</div></section>${curCard()}<div id="bPend">${pendingView()}</div><div id="bArr">${arrView()}</div>`;
 }
+function arrView() {
+  const l = L();
+  return `<section class="card">${otherBox()}<h2 class="h2" style="margin-bottom:6px">${l.todayList} (${st.arrivals.length})</h2>${st.arrivals.length ? st.arrivals.map(a => `<div class="arow"><div><b>${esc(a.name)}</b> <span class="muted">· ${esc(a.id)}</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin:5px 0">${chips(a)}</div><div class="g">🚗 ${esc(a.guardian)}${a.relation ? ' (' + esc(rel(a.relation)) + ')' : ''} · ${esc(hhmm(a.at))} ${opState(a.id)}</div></div><button class="chip" data-undo="${esc(a.id)}">${l.undo}</button></div>`).join('') : `<div class="muted">${l.noArrivals}</div>`}</section>`;
+}
+const msgHtml = () => (st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '');
+// News from behind (a record was confirmed, the list came): only the parts that changed are renewed, never the search and the open card, so no touch is lost and the keyboard stays.
+function soft() { const a = document.activeElement || {}; if (!$('bArr')) return render();
+  const set = (i, h) => { const e = $(i); if (e && e.__h !== h) { e.innerHTML = h; e.__h = h; } }; set('bMsg', msgHtml()); set('bBad', badBox()); if (a.id !== 'stg') set('bStg', stageBox()); set('bPend', pendingView()); set('bArr', arrView()); }
 function render() {
   const l = L(); document.documentElement.lang = st.lang; document.documentElement.dir = l.dir; document.documentElement.dataset.theme = st.theme; document.title = l.title + ' — MUKHAYYAM';
   $('hT').textContent = l.title; $('hS').textContent = l.sub; $('homeBtn').textContent = l.home; $('langBtn').textContent = l.lang; $('themeBtn').textContent = st.theme === 'light' ? l.dark : l.light;
   const ae = document.activeElement, keep = ae && ae.id ? { id: ae.id, pos: ae.selectionStart } : null;
-  $('app').innerHTML = `<div class="banner warn">${esc(l.notice)}</div>${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}${arriveView()}`;
+  $('app').innerHTML = `<div class="banner warn">${esc(l.notice)}</div><div id="bMsg">${msgHtml()}</div>${arriveView()}`;
   if (keep && $(keep.id) && ['INPUT', 'TEXTAREA'].indexOf($(keep.id).tagName) !== -1) { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
 }
 document.addEventListener('input', e => { const i = e.target.id;
@@ -224,13 +299,15 @@ document.addEventListener('input', e => { const i = e.target.id;
 document.addEventListener('change', e => { if (e.target.id === 'stg') { st.stageId = e.target.value; st.manual = true; st.cur = null; st.q = ''; st.results = []; load(); } });
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.drop) { st.cur = null; st.photo = ''; st.q = ''; st.results = []; st.g = { name: '', rel: '' }; say('ok', L().dropped); render(); } else if (d.photo) photoOpen(); else if (d.pendToggle) { st.showPend = !st.showPend; render(); } else if (d.pend) { st.q = d.pend; st.cur = null; st.results = []; render(); onQ(d.pend); window.scrollTo(0, 0); } else if (d.arrive) arrive(); else if (d.undo) undo(d.undo);
+  if (d.drop) { st.cur = null; st.photo = ''; st.q = ''; st.results = []; st.g = { name: '', rel: '' }; say('ok', L().dropped); render(); } else if (d.photo) photoOpen(); else if (d.pendToggle) { st.showPend = !st.showPend; render(); } else if (d.pend) { st.q = d.pend; st.cur = null; st.results = []; render(); onQ(d.pend); window.scrollTo(0, 0); } else if (d.arrive) arrive(); else if (d.undo) undo(d.undo); else if (d.again) again(d.again); else if (d.rm) rm(d.rm);
   else if (d.pick) pick(d.pick);
   else if (d.today) { st.manual = false; st.cur = null; st.q = ''; st.results = []; load(); }
 });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
-render(); mkFast(load, [{ action: 'receptionList', stageId: savedToday() }]); setInterval(() => { if (!document.hidden) load(); }, 60000);
+$('homeBtn').addEventListener('click', e => { if (waiting()) { e.preventDefault(); leave('hub.html'); } });
+window.addEventListener('online', () => { Q.forEach(o => { o.nextAt = 0; }); soft(); flush(); }); window.addEventListener('offline', soft); setInterval(() => { if (waiting()) flush(); }, 3000);
+render(); flush(); mkFast(load, [{ action: 'receptionList', stageId: savedToday() }]); setInterval(() => { if (!document.hidden && !waiting()) load(); }, 60000);
 try { const q0 = new URLSearchParams(location.search).get('q'); if (q0) { st.q = q0; render(); onQ(q0); } } catch (e) {}
 </script>
 </body></html>

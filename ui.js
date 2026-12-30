@@ -176,7 +176,7 @@ function capOf(team) {
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   // a save that a touch started: «saving…», then its answer, even when it is the same words as last time
   window.addEventListener('mk-save', function (e) {
-    if (Date.now() - tapAt > 1500 || document.body.classList.contains('adminView')) return; // the users screen has its own line for this
+    if (window.mkQuietSave || Date.now() - tapAt > 1500 || document.body.classList.contains('adminView')) return; // the users screen has its own line for this
     var tap = tapAt; show(document.documentElement.lang === 'en' ? 'Saving…' : 'جارٍ الحفظ…', 'warn', 45000);
     var end = function () { setTimeout(function () { if (tap !== tapAt) return; if (box && /^(Saving…|جارٍ الحفظ…)$/.test(box.textContent)) hide(); var a = alerts()[0]; if (a && !seen(a)) tell(a); }, 250); };
     e.detail.then(function (r) { return r.clone().text(); }).then(end, end);
