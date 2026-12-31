@@ -250,12 +250,15 @@ async function identify(idOrObj) {
   } else st.cur = blindTrip(id);
   st.cPhoto = ''; st.cNoPhoto = false; st.cFace = '';
   if (st.cur && st.cur.id && !photoOf(st.cur.id) && (st.cur.hasPhoto || (MODE === 'bus' && st.cur.mine && st.cur.counter))) fetchPhotos([st.cur.id]);
+  else showOtherPhoto(st.cur);
   if (MODE === 'bus' && cardRefused(st.cur) && !(st.cur && st.cur.mine && st.cur.state === 'boarded')) feedback('bad'); // the success "ting" plays when the boarding is recorded (board), not when the card appears
   render();
 }
 // No connection and the student is not on this bus: only a trip stage allows it (he may be any bus's); the server checks him when it is sent.
 function blindTrip(id) { const x = chosenStage(); return x && x.anyBus ? { mine: false, id: id, name: id, team: '', cls: '', bus: '', stagesOk: [x.id], blind: true } : { offlineOther: true, id: id }; }
-async function pickRemote(s) { if (s && isMyBus(s.bus)) { identify(s.id); return; } st.cur = Object.assign({ mine: false }, s); st.banner = null; if (cardRefused(st.cur)) feedback('bad'); render(); }
+async function pickRemote(s) { if (s && isMyBus(s.bus)) { identify(s.id); return; } st.cur = Object.assign({ mine: false }, s); st.banner = null; if (cardRefused(st.cur)) feedback('bad'); render(); showOtherPhoto(st.cur); }
+// A trip takes students of any bus: the card shows the photo of a student of another bus too (his roster is not the one on this phone).
+function showOtherPhoto(c) { const x = MODE === 'bus' && c && c.id && !c.mine && !c.notFound && !c.offlineOther ? chosenStage() : null; if (x && x.anyBus && !photoOf(c.id)) fetchPhotos([c.id]); }
 function board(auto, ovr) {
   const c = st.cur; if (!c) return;
   const chk = stageCheck(c);
