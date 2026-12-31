@@ -1239,16 +1239,17 @@ function curCard() {
   if (c.offlineOther) return `<div class="card"><div class="banner warn">${l.otherOffline}</div><button class="btn alt full" style="margin-top:10px" onclick="resetCur()">${l.next}</button></div>`;
   const chk = stageCheck(c), stg = chk.stage || null, anyBusOk = !c.mine && !!(stg && stg.anyBus);
   const dup = isDup(c, stg), wd = c.state === 'withdrawn', k = LK(), needC = needCounter(stg);
+  const boardTxt = stg && stg.tripOnly && stg.dir === 'out' ? (l.dir === 'rtl' ? 'تسجيل الخروج' : 'Record exit') : l.board; // trip students leave in private cars: nobody «boards»
   let act;
-  if (!c.mine && !anyBusOk) act = `<div class="banner bad">${esc(c.guardian && !c.bus ? LK().withG : l.other(c.bus, c.supervisor))}</div><button class="btn full" style="margin-top:12px" disabled>${l.board}</button>`;
-  else if (wd) act = `<div class="banner bad">${l.withdrawn}</div><button class="btn full" style="margin-top:12px" disabled>${l.board}</button>`;
+  if (!c.mine && !anyBusOk) act = `<div class="banner bad">${esc(c.guardian && !c.bus ? LK().withG : l.other(c.bus, c.supervisor))}</div><button class="btn full" style="margin-top:12px" disabled>${boardTxt}</button>`;
+  else if (wd) act = `<div class="banner bad">${l.withdrawn}</div><button class="btn full" style="margin-top:12px" disabled>${boardTxt}</button>`;
   else if (c.mine && c.state === 'boarded' && c.out) act = `<div class="banner warn">${esc(k.outSince(c.name, c.out))}</div><button class="btn full" style="margin-top:12px;background:#A8D285;color:#2B3A1C" onclick="tempBack('${esc(c.id)}')">${esc(k.tempBack(c.name))}</button><button class="btn alt full" style="margin-top:8px" onclick="resetCur()">${k.notHim}</button>`;
   else if (dup && c.mine && c.state === 'boarded' && c.via !== 'guardian') act = `<div class="banner warn">${l.dup(c.at)}</div>${outBtns(c.id)}`;
-  else if (dup) act = `<div class="banner warn">${l.dup(c.at)}</div><button class="btn full" style="margin-top:12px" disabled>${l.board}</button>`;
+  else if (dup) act = `<div class="banner warn">${l.dup(c.at)}</div><button class="btn full" style="margin-top:12px" disabled>${boardTxt}</button>`;
   else if (chk.due) act = `<div class="banner warn" style="margin-top:12px">${esc(chk.msg)}</div>${needCounter(chk.due) && !c.counter ? `<div class="banner bad" style="margin-top:8px">${k.noCounter}</div>` : `<button class="btn full" style="margin-top:12px" onclick="boardDue()">${l.dueBoard}</button>`}`;
-  else if (!chk.ok) act = `<div class="banner bad">${esc(chk.msg)}</div><button class="btn full" style="margin-top:12px" disabled>${l.board}</button>`;
+  else if (!chk.ok) act = `<div class="banner bad">${esc(chk.msg)}</div><button class="btn full" style="margin-top:12px" disabled>${boardTxt}</button>`;
   else if (needC && c.mine && !c.counter) act = `<div class="banner bad" style="margin-top:12px">${k.noCounter}</div>${canOverride() ? ovBlock() : ''}`;
-  else act = `<button class="btn full" style="margin-top:14px;position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)" onclick="board()">${l.board}</button>`;
+  else act = `<button class="btn full" style="margin-top:14px;position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)" onclick="board()">${boardTxt}</button>`;
   // the administrator can cancel a reception from the bus screen too (the server checks it again)
   if (c.counter && c.state !== 'boarded' && perms.indexOf('*') !== -1) act += `<button class="btn alt full" style="margin-top:10px" onclick="counterCancel()">↩ ${k.undoC}</button>`;
   const exp = c.bagsExpected || 0;
