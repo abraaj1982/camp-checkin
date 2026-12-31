@@ -377,8 +377,19 @@ async function tripStart() {
   }
   paintHero(); render(); tripLoadNames();
 }
-async function tripLoadNames() { // names of the students of the other buses, so the search forgives the spelling (احمد = أحمد)
-  if (!navigator.onLine) return; try { const q = { action: 'photoGet', list: true }; if (st.pick) q.bus = st.pick; const r = await api(q); if (r.success && r.others) tripNames = r.others; } catch (e) {}
+async function tripLoadNames() { // the students of the other buses (name, class, team, on the trip or not), so the search shows the class and forgives the spelling (احمد = أحمد)
+  if (!navigator.onLine) return;
+  for (const b of (st.buses || []).map(x => String(x.bus)).filter(x => /^\d+$/.test(x) && x !== String(st.pick))) {
+    try { const r = await api({ action: 'roster', bus: b }); if (r.success && r.students) { const ids = {}; r.students.forEach(s => { ids[s.id] = 1; }); tripNames = tripNames.filter(s => !ids[s.id]).concat(r.students); } } catch (e) {}
+  }
+  const e2 = $('qres'); if (st.tripOn && e2 && st.q) e2.innerHTML = resList();
+}
+const clsTxt = c => /^\d+$/.test(String(c || '').trim()) ? TT('الصف ', 'Grade ') + String(c).trim() : String(c || '');
+function tripRes() { // the trip's search: every bus together, the trip's own students first
+  const x = chosenStage(), own = (st.roster ? st.roster.students : []).map(s => Object.assign({}, s, { mine: true })), seen = {}, on = s => !x || !s.stagesOk || s.stagesOk.indexOf(x.id) !== -1;
+  const pool = own.concat(tripNames, st.remote).filter(s => !seen[s.id] && (seen[s.id] = 1)), f = findNames(pool, st.q), all = f.filter(on).concat(f.filter(s => !on(s))), show = all.slice(0, 20);
+  if (!show.length) return `<div class="muted" style="margin-top:8px">${L().none}</div>`;
+  return show.map(s => `<button class="res" data-id="${esc(s.id)}" data-mine="${s.mine ? 1 : 0}" style="${on(s) ? '' : 'opacity:.75'}"><span style="text-align:start"><b>${esc(s.id)}</b> · ${esc(s.name)}<span class="muted" style="display:block;font-size:13.5px;margin-top:3px"><b class="cls" style="color:var(--ink)">${esc(clsTxt(s.cls))}</b>${s.team ? (s.cls ? ' · ' : '') + esc(s.team) : ''}</span></span><span style="display:flex;gap:6px;align-items:center;flex:none">${thumb(s.id)}<span class="pill ${on(s) ? 'ok' : 'bad'}" style="white-space:nowrap">${on(s) ? TT('✓ مسجَّل', '✓ Registered') : TT('غير مسجَّل', 'Not registered')}</span></span></button>`).join('') + (all.length > show.length ? `<div class="muted" style="margin-top:8px;font-size:13px">${L().moreRes(all.length - show.length)}</div>` : '');
 }
 function tripRefresh() { if (!st.tripOn) return; clearTimeout(trT); trT = setTimeout(async () => { if (queue.length) return tripRefresh(); await refreshRoster(true); faceOn ? faceHeadUi() : render(); }, 2500); } // the numbers come from the server
 function tripCount() { const x = chosenStage(), m = (st.roster && st.roster.mineByStage) || {}, t = tripStages((st.roster && st.roster.allStages) || []), o = t.find(y => y.dir === 'out'), n = y => (y && m[y.id]) || { done: 0, total: 0 };
@@ -1268,12 +1279,12 @@ function findNames(list, q) { // -> the matching students, best first
 }
 function resList() {
   const l = L(), q = normN(st.q); if (!q) return '';
-  const num = st.method === 'num';
+  const num = st.method === 'num'; if (st.tripOn && !num) return tripRes();
   const mine0 = (st.roster ? st.roster.students : []).filter(s => num ? (s.id.startsWith(q) || String(s.tid || '').toLowerCase() === q) : true), found = num ? mine0 : findNames(mine0, st.q), mine = found.slice(0, 10), more = found.length - mine.length;
-  const others = st.remote.concat(st.tripOn && !num ? findNames(tripNames, st.q).slice(0, 8).filter(t => !st.remote.find(r => r.id === t.id)) : []).filter(r => !mine.find(m => m.id === r.id));
+  const others = st.remote.filter(r => !mine.find(m => m.id === r.id));
   const all = mine.map(s => Object.assign({ mine: true }, s)).concat(others.map(s => Object.assign({ mine: false }, s)));
   if (!all.length) return `<div class="muted" style="margin-top:8px">${l.none}</div>`;
-  return all.map(s => `<button class="res" data-id="${esc(s.id)}" data-mine="${s.mine ? 1 : 0}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}</span><span style="display:flex;gap:6px;align-items:center">${thumb(s.id)}${st.tripOn ? `<span class="pill">${esc(s.team || '')}</span>` : `${resState(s)}<span class="pill ${s.mine ? 'ok' : 'bad'}">${s.bus ? l.bus(s.bus) : '🚗'}</span>`}</span></button>`).join('') + (more > 0 ? `<div class="muted" style="margin-top:8px;font-size:13px">${l.moreRes(more)}</div>` : '');
+  return all.map(s => `<button class="res" data-id="${esc(s.id)}" data-mine="${s.mine ? 1 : 0}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}</span><span style="display:flex;gap:6px;align-items:center">${thumb(s.id)}${resState(s)}<span class="pill ${s.mine ? 'ok' : 'bad'}">${s.bus ? l.bus(s.bus) : '🚗'}</span></span></button>`).join('') + (more > 0 ? `<div class="muted" style="margin-top:8px;font-size:13px">${l.moreRes(more)}</div>` : '');
 }
 let qTimer = null;
 function onQ(v) {

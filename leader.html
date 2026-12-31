@@ -27,6 +27,8 @@
 .pin{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.4);font-size:14px}
 .pin.f{background:#2E7D4F}.pin.s{background:#D4912A}.pin.o{background:#C2455A}
 .pin.tr{background:#C2455A}.pin.to{background:#E08A1E}.pin.tg{background:#2E7D4F}.pin.td{background:#7B8580}.pin.stale{opacity:.5}
+.busPin{position:relative;width:46px;height:34px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}.busPin.stale{opacity:.55}.busPin svg{display:block}
+.busTag{position:absolute;top:50%;transform:translateY(-50%);background:#fff;color:#2B1D14;border-radius:9px;padding:3px 8px;font:700 12px/1.35 inherit;font-family:inherit;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);text-align:center}.busTag small{display:block;font-weight:500;font-size:11px}.busTag.r{left:50%;top:-40px;transform:translateX(-50%)}.busTag.b{left:50%;top:38px;transform:translateX(-50%)}.busTag.l{left:50%;top:80px;transform:translateX(-50%)}
 @keyframes pulse{50%{opacity:.55}}.sk{animation:pulse 1.2s infinite;background:var(--soft)}
 .kpi .kv{font-size:38px}@media(max-width:600px){.kpis .kpi.hero{flex:1 1 100%}}.kpi.hero{background:var(--brand);color:var(--btnink);border:0}.kpi.hero .kl{color:var(--btnink);opacity:.85}
 .ring{--p:0;width:74px;height:74px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*1%),rgba(255,255,255,.25) 0);display:flex;align-items:center;justify-content:center;flex:none}
@@ -193,7 +195,7 @@ function busTone(b) {
   return b.started && b.total > 0 && b.missing <= NEAR_READY ? 'o' : 'r';
 }
 function busLabel(b) {
-  const l = L_(), tn = busTone(b), hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toTimeString().slice(0, 5); };
+  const l = L_(), tn = busTone(b), hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' }); };
   if (tn === 'd') return l.tone.d;
   if (tn === 'g') return l.tone.g + (hm(b.departedAt) ? ' · ' + l.movedAt(hm(b.departedAt), b.departAuto) : '');
   if (!b.started) return l.notStarted;
@@ -328,6 +330,41 @@ async function markArrived(bus) {
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-arr]'); if (b) markArrived(b.dataset.arr); });
 
 /* ---------- map (kept alive across refreshes: no flicker, zoom is preserved) ---------- */
+// The place a bus is near, from a short list of known places on the road from the mosque to the camp (nothing is sent to anybody). [lat, lng, Arabic, English, wilaya ar, en]
+const PLACES = [
+  [23.5521, 58.3601, 'بوشر', 'Bawshar', 'ولاية بوشر', 'Bawshar'], [23.5839, 58.3892, 'جامع السلطان قابوس الأكبر', 'Grand Mosque', 'ولاية بوشر', 'Bawshar'],
+  [23.5682, 58.3219, 'مركز عُمان للمؤتمرات', 'Oman Convention Centre', '', ''], [23.5933, 58.2844, 'مطار مسقط الدولي', 'Muscat Airport', 'ولاية السيب', 'Seeb'],
+  [23.5994, 58.2478, 'الموالح', 'Al Mawaleh', 'ولاية السيب', 'Seeb'], [23.5333, 58.1833, 'الرسيل', 'Rusayl', 'ولاية السيب', 'Seeb'],
+  [23.6346, 58.1628, 'الخوض', 'Al Khoudh', 'ولاية السيب', 'Seeb'], [23.6703, 58.1891, 'السيب', 'Seeb', 'ولاية السيب', 'Seeb'], [23.683, 58.15, 'المعبيلة', 'Al Maabilah', 'ولاية السيب', 'Seeb'],
+  [23.68, 58.04, 'الرميس', 'Ar Rumays', 'ولاية بركاء', 'Barka'], [23.69, 57.887, 'بركاء', 'Barka', 'ولاية بركاء', 'Barka']];
+function placeOf(b) {
+  if (b.lat === null || b.lat === undefined) return null;
+  const en = st.lang === 'en'; if (st.camp && distM(b.lat, b.lng, st.camp.lat, st.camp.lng) < 2500) return { name: en ? 'Near the camp' : 'قرب المخيم', wil: '' };
+  const p = PLACES.map(x => [distM(b.lat, b.lng, x[0], x[1]), x]).sort((a, c) => a[0] - c[0])[0]; if (p[0] > 8000) return null;
+  return { name: (en ? 'Near ' : 'قرب ') + p[1][en ? 3 : 2], wil: p[1][en ? 5 : 4] };
+}
+const moving = b => b.status === 'departed' || b.status === 'onway'; // only a bus that has left is drawn on the map
+const hmM = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' }); };
+function etaMin(b) { if (!st.camp || b.lat === null || b.lat === undefined) return 0; const road = distM(b.lat, b.lng, st.camp.lat, st.camp.lng) * 1.25; return Math.max(1, Math.round(road / (b.speed && b.speed > 3 ? b.speed : 13.9) / 60)); }
+// One line per bus: boarding -> left -> expected -> arrived. Only facts already received; the arrival time is the last position sent (inside the camp).
+function journeyHtml(b) {
+  const en = st.lang === 'en', arr = b.status === 'arrived', go = moving(b), full = b.total > 0 && !b.missing, steps = [];
+  steps.push([b.started || go || arr, (full ? '✓ ' : '') + (en ? 'Boarded ' : 'صعد ') + b.boarded + (en ? ' of ' : ' من ') + b.total, !go && !arr]);
+  steps.push([go || arr, (go || arr) && hmM(b.departedAt) ? (en ? 'Left ' : 'تحرّك ') + hmM(b.departedAt) : go || arr ? (en ? 'Left' : 'تحرّك') : (en ? 'Not left yet' : 'لم يتحرّك بعد'), false]);
+  if (go && b.ageSec < 600 && etaMin(b)) steps.push([true, (en ? 'Expected about ' : 'يصل نحو ') + hmM(Date.now() - b.ageSec * 1000 + etaMin(b) * 60000), true]);
+  steps.push([arr, arr ? (en ? 'Arrived ✓' : 'وصل المخيم ✓') : (en ? 'Camp' : 'المخيم'), false]);
+  return `<div class="jr" style="display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:8px;font-size:13px">${steps.map(x => `<span style="padding:3px 9px;border-radius:99px;background:${x[2] ? 'var(--warnbg)' : x[0] ? 'var(--okbg,var(--soft))' : 'transparent'};border:1px solid ${x[0] ? 'transparent' : 'var(--line)'};color:${x[0] ? 'var(--ink)' : 'var(--muted)'};font-weight:${x[0] ? 700 : 400}">${x[1]}</span>`).join(`<span class="muted">${en ? '→' : '←'}</span>`)}</div>`;
+}
+// The two arrival groups together: tomorrow's group does not hide yesterday's.
+function groupsHtml(ex) {
+  const en = st.lang === 'en', a = (ex.stageBars || []).filter(x => /وصول/.test(x.name)); if (a.length < 2) return '';
+  const T_ = en ? ['Arrival groups', 'Group', 'Registered', 'Arrived', 'Did not come', 'Total', 'not yet due'] : ['الوصول: الدفعتان معًا', 'الدفعة', 'المسجّلون', 'وصلوا', 'لم يصلوا', 'المجموع', 'لم يحن موعدهم'];
+  const c = (t, x) => `<td style="padding:9px 4px;text-align:center;border-top:1px solid var(--line);${x || ''}">${t}</td>`, sum = k => a.reduce((n, x) => n + (Number(x[k]) || 0), 0);
+  const row = (n, e, d, next, big) => `<tr style="${big ? 'font-weight:800;background:var(--soft)' : ''}">${c(n, 'text-align:start;font-weight:700')}${c(e)}${c(d, 'color:var(--ok);font-weight:800')}${c(Math.max(0, e - d) + (next ? `<div class="muted" style="font-size:11.5px;font-weight:400">${T_[6]}</div>` : ''), next || e <= d ? '' : 'color:var(--warn);font-weight:800')}</tr>`;
+  return `<section class="card" id="groups"><h2 class="h2" style="margin-bottom:8px">${T_[0]}</h2><table style="width:100%;border-collapse:collapse;font-size:15px"><tr>${[1, 2, 3, 4].map(i => `<th class="muted" style="padding:4px;font-size:12.5px;font-weight:600;text-align:${i === 1 ? 'start' : 'center'}">${T_[i]}</th>`).join('')}</tr>${a.map(x => row(esc(x.name), x.expected, x.done, x.status === 'next')).join('')}${row(T_[5], sum('expected'), sum('done'), false, true)}</table></section>`;
+}
+const BUS_COL = { r: '#C2455A', o: '#E08A1E', g: '#2E7D4F', d: '#7B8580' };
+const busSvg = (n, col) => `<svg width="46" height="34" viewBox="0 0 46 34"><rect x="2" y="3" width="42" height="24" rx="6" fill="${col}" stroke="#fff" stroke-width="2"/><rect x="6" y="7" width="8" height="7" rx="1.5" fill="#fff" opacity=".9"/><rect x="32" y="7" width="8" height="7" rx="1.5" fill="#fff" opacity=".9"/><circle cx="12" cy="28" r="4" fill="#2B1D14" stroke="#fff" stroke-width="1.5"/><circle cx="34" cy="28" r="4" fill="#2B1D14" stroke="#fff" stroke-width="1.5"/><text x="23" y="21" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">${n}</text></svg>`;
 let map = null, markers = {}, campMarker = null, campCircle = null;
 function drawMap() {
   const el = $('map'); if (!el) return;
@@ -353,11 +390,12 @@ function drawMap() {
   }
   el.style.cursor = st.picking ? 'crosshair' : '';
   const pts = [];
-  // Only the buses still on their way: one that has arrived leaves the map, and so do the buses of an earlier day.
-  const shown = st.live.filter(b => b.status !== 'arrived' && b.lat !== null && b.lng !== null);
+  // Only the buses on their way: a bus appears when it leaves (the button, or 500 m by itself) and goes when it arrives.
+  const shown = st.live.filter(b => moving(b) && b.lat !== null && b.lng !== null).sort((a, b) => Number(a.bus) - Number(b.bus));
   Object.keys(markers).forEach(k => { if (!shown.some(b => String(b.bus) === k)) { markers[k].remove(); delete markers[k]; } });
-  shown.forEach(b => {
-    const icon = L.divIcon({ className: '', html: '<div class="pin t' + busTone(b) + (b.status !== 'arrived' && b.ageSec >= 600 ? ' stale' : '') + '">' + esc(b.bus) + '</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
+  shown.forEach((b, i) => {
+    const pl = placeOf(b), tag = `<div class="busTag ${['r', 'b', 'l'][i % 3]}" dir="${L_().dir}">${pl ? esc(b.bus) + ' · ' + esc(pl.name) + (pl.wil ? `<small>${esc(pl.wil)}</small>` : '') : esc(L_().bus(b.bus))}</div>`;
+    const icon = L.divIcon({ className: '', html: `<div class="busPin${b.ageSec >= 600 ? ' stale' : ''}">${busSvg(esc(b.bus), BUS_COL[busTone(b)])}${tag}</div>`, iconSize: [46, 34], iconAnchor: [23, 17] });
     if (markers[b.bus]) markers[b.bus].setLatLng([b.lat, b.lng]).setIcon(icon); else markers[b.bus] = L.marker([b.lat, b.lng], { icon: icon }).addTo(map);
     markers[b.bus].bindTooltip(L_().bus(b.bus) + ' · ' + L_().lastSeen(b.ageSec)); pts.push([b.lat, b.lng]);
   });
@@ -366,7 +404,7 @@ function drawMap() {
     if (!campMarker) { campMarker = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="camp-pin">⛺</div>', iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(map); campCircle = L.circle(ll, { radius: 400, color: '#2B6B3A', weight: 1, fillOpacity: .08 }).addTo(map); }
     else { campMarker.setLatLng(ll); campCircle.setLatLng(ll); }
   }
-  const key = shown.map(b => b.bus).sort().join(); if (pts.length && map._fitted !== key) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); map._fitted = key; } // again when a bus starts or arrives
+  const key = shown.map(b => b.bus).sort().join(); if (pts.length && map._fitted !== key) { map.fitBounds(pts, { padding: [55, 85], maxZoom: 14 }); map._fitted = key; } // again when a bus starts or arrives
   setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 50);
 }
 
@@ -547,7 +585,8 @@ function render() {
     return `<div class="bus"><div class="top"><b>${l.bus(esc(b.bus))}</b>${pill}</div>
       <div class="bar" style="margin-top:8px"><i style="width:${b.total ? Math.round(b.boarded / b.total * 100) : 0}%"></i></div>
       <div class="meta"><span><b style="color:var(--ink)">${b.boarded}</b> ${l.of} ${b.total}${b.guardian ? ` · 🚗${b.guardian}` : ''}</span>${b.out ? `<span style="color:var(--bad);font-weight:700">${st.lang === 'en' ? b.out + ' out for a moment' : 'خارج مؤقتًا ' + b.out}</span>` : ''}${b.counter ? `<span>${st.lang === 'en' ? 'received ' + b.counter : 'استُلم ' + b.counter}</span>` : ''}${seen}${b.speed && b.status !== 'arrived' ? `<span>${l.speed(Math.round(b.speed * 3.6))}</span>` : ''}</div>
-      ${etaText(b) ? `<div style="margin-top:6px">${etaText(b)}</div>` : ''}
+      ${moving(b) && placeOf(b) ? `<div style="margin-top:8px;font-weight:700" class="plc">📍 ${esc(placeOf(b).name)}${placeOf(b).wil ? ' · ' + esc(placeOf(b).wil) : ''}</div>` : ''}${journeyHtml(b)}
+      ${moving(b) && etaText(b) ? `<div style="margin-top:6px">${etaText(b)}</div>` : ''}
       ${(ex.rounds || {})[b.bus] ? (rd => `<div style="margin-top:6px"><span class="pill ${rd.absent ? 'bad' : 'ok'}">${rd.absent ? x.roundBad(new Date(rd.at).toTimeString().slice(0, 5), rd.checked, rd.total, rd.absent) : x.roundOk(new Date(rd.at).toTimeString().slice(0, 5), rd.checked, rd.total)}</span></div>`)(ex.rounds[b.bus]) : ''}
       <div class="acts">${st.canMarkArrived && b.status !== 'arrived' ? `<button class="mini" data-arr="${esc(b.bus)}">${st.lang === 'en' ? 'Mark arrived' : 'سجّل الوصول'}</button>` : ''}${sp && sp.phone ? `<a class="mini call" href="tel:${esc(sp.phone)}">${l.call}</a>` : ''}${can('dashboard') && needsTracking(b) ? (st.pinged[b.bus] && Date.now() - st.pinged[b.bus] < 60000 ? `<span class="pill ok">${l.pinged}</span>` : `<button class="mini" data-ping="${esc(b.bus)}">${l.ping}</button>`) + (sp && waNum(sp.phone) ? `<a class="mini" target="_blank" rel="noopener" href="https://wa.me/${waNum(sp.phone)}?text=${encodeURIComponent(l.waMsg(b.bus, new URL('supervisor.html', location.href).href))}">${l.wa}</a>` : '') : ''}${ex.missingByBus ? (b.missing > 0 ? `<button class="mini" data-open="${esc(b.bus)}">${(b.status === 'arrived' ? T_LATE[st.lang] : l).missingBtn(b.missing)}</button>` : (b.total ? `<span class="pill ok">${l.allIn}</span>` : '')) : ''}</div>
       ${open && miss.length ? `<div class="names">${miss.map(m => `<div><span>${esc(m.name)}</span><span class="muted">${esc(m.id)} · ${esc(m.team)}</span></div>`).join('')}</div>` : ''}</div>`;
@@ -587,9 +626,9 @@ function render() {
   $('app').innerHTML = `${healthBar()}${arrivedBanner()}${st.stale ? `<div class="muted" style="font-size:12.5px;text-align:center;margin:0 0 8px">${esc(l.stale(st.savedAt ? new Date(st.savedAt).toLocaleString(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', hour12: false }, Date.now() - st.savedAt > 43200000 ? { day: 'numeric', month: 'long' } : {})) : ''))}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
   <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button>${ex.gone && ex.added ? `<button class="mini" id="rosterBtn" ${rosWait() ? 'disabled' : ''}>${rosWait() ? l.wait : l.printRoster}</button>` : ''}</div>
   ${donutHtml(s, g.dir !== 'out' && !noShow && g.done ? l.atCampRoad : '')}
-  ${grp('190,108,62', 'المتابعة', 'Follow-up', [alertsCard, `<div class="kpis">${stageTile}${kpi(l.wdWait, st.extra ? waiting : '…', l.wdWaitNote, waiting ? 'warn' : '')}${kpi(l.arrivedBuses, arrived + ' / ' + buses.length, '', arrived === buses.length && buses.length ? 'ok' : '')}</div>`, `<section class="card"><h2 class="h2" style="margin-bottom:8px">${x.cases}</h2>${casesHtml}</section>`])}
+  ${grp('190,108,62', 'المتابعة', 'Follow-up', [alertsCard, `<div class="kpis">${stageTile}${kpi(l.wdWait, st.extra ? waiting : '…', l.wdWaitNote, waiting ? 'warn' : '')}${kpi(l.arrivedBuses, arrived + ' / ' + buses.length, '', arrived === buses.length && buses.length ? 'ok' : '')}</div>`, groupsHtml(ex), `<section class="card"><h2 class="h2" style="margin-bottom:8px">${x.cases}</h2>${casesHtml}</section>`])}
   ${grp('74,122,160', 'الطلبة', 'Students', [specialCard(), goneCard, guardCard, byTeam ? `<section class="card" id="teamCard" style="padding-top:4px">${fold('team', `${l.byTeam}`, byTeam)}</section>` : ''])}
-  ${grp('218,156,40', 'الوصول والباصات', 'Arrival and buses', [st.extra ? stagesHtml(ex) : '', `<div class="cols"><section class="card c2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 class="h2">${l.map}</h2><span style="display:flex;gap:6px;align-items:center">${st.canSetCamp ? `<button class="mini" id="campBtn">${st.picking ? l.setCampHint : l.setCamp}</button>` : ''}${buses.some(b => b.status !== 'arrived' && b.lat !== null && b.lat !== undefined) ? `<span class="pill ok">● ${l.live}</span>` : `<span class="pill" id="noLive">${arrived && arrived === buses.length ? l.allArr : l.waitBus}</span>`}</span></div><div id="map"></div><div class="muted" style="font-size:12.5px;margin-top:8px">${st.camp ? l.note : l.campNone}</div></section>
+  ${grp('218,156,40', 'الوصول والباصات', 'Arrival and buses', [st.extra ? stagesHtml(ex) : '', `<div class="cols"><section class="card c2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 class="h2">${l.map}</h2><span style="display:flex;gap:6px;align-items:center">${st.canSetCamp ? `<button class="mini" id="campBtn">${st.picking ? l.setCampHint : l.setCamp}</button>` : ''}${buses.some(b => moving(b) && b.lat !== null && b.lat !== undefined) ? `<span class="pill ok">● ${l.live}</span>` : `<span class="pill" id="noLive">${arrived && arrived === buses.length ? l.allArr : l.waitBus}</span>`}</span></div><div id="map"></div><div class="muted" style="font-size:12.5px;margin-top:8px">${st.camp ? l.note : l.campNone}</div></section>
   <aside class="c1" style="display:flex;flex-direction:column;gap:10px">${cards}</aside></div>`, `<section class="card"><h2 class="h2" style="margin-bottom:6px">${l.byBus}</h2>${buses.map(b => `<div class="brow"><span>${l.bus(esc(b.bus))}</span><div class="bar" style="margin:0"><i style="width:${b.total ? Math.round(b.boarded / b.total * 100) : 0}%"></i></div><span class="muted" style="text-align:end"><b style="color:var(--ink)">${b.boarded}</b> / ${b.total}${b.guardian ? ` · 🚗${b.guardian}` : ''}</span></div>`).join('')}</section>`, feed])}
   ${grp('184,74,66', 'الصحة والخروج', 'Health and leaving', [comm, st.extra ? clinicHtml(ex) : '', wds])}
   ${grp('116,140,62', 'البرنامج والطقس', 'Programme and weather', [ev, programHtml(), weatherHtml()])}`;
