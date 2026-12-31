@@ -362,8 +362,11 @@ function pickStage(id) { st.stageId = id; st.stageDay = muscatDay(); store.set('
    the face first and the name search under it. The students go in private cars, so there is no bus to choose. Each button records on its own day only. ---------- */
 const TT = (ar, en) => L().dir === 'rtl' ? ar : en;
 const tripStages = all => all.filter(x => x.tripOnly);
-const tripDayOk = x => !x.startMs || muscatDay(x.startMs) === muscatDay();
-const tripDayMsg = x => TT('لم يُسجَّل: «' + (x.dir === 'out' ? 'الذهاب' : 'الرجوع') + '» يعمل يوم ' + x.day + ' فقط.', 'Not recorded: «' + (x.dir === 'out' ? 'Going' : 'Coming back') + '» works on ' + x.day + ' only.');
+// Saved only on its own day, from 4 hours before its time (so a trial after midnight is not saved as a real exit).
+const TRIP_EARLY_MS = 4 * 3600 * 1000;
+const tripDayOk = x => !x.startMs || (muscatDay(x.startMs) === muscatDay() && Date.now() >= x.startMs - TRIP_EARLY_MS);
+const tripFrom = x => x.startMs ? new Date(x.startMs - TRIP_EARLY_MS).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' }) : '';
+const tripDayMsg = x => TT('لم يُحفظ. تسجيل ' + (x.dir === 'out' ? 'الذهاب' : 'الرجوع') + ' يعمل يوم ' + x.day + ' من الساعة ' + tripFrom(x) + '.', 'Not saved. ' + (x.dir === 'out' ? 'Going' : 'Coming back') + ' is recorded on ' + x.day + ' from ' + tripFrom(x) + '.');
 const tripDup = x => x.dir === 'out' ? TT('خروجه في الرحلة مسجَّل من قبل.', 'His trip exit is already recorded.') : TT('هو مسجَّل داخل المخيم بالفعل.', 'He is already recorded inside the camp.');
 const tripRec = x => x.dir === 'out' ? TT('تسجيل الخروج', 'Record exit') : TT('تسجيل الرجوع', 'Record return');
 let tripNames = [], trT = null;
@@ -375,7 +378,6 @@ async function tripStart() {
   }
   paintHero(); render(); tripLoadNames();
 }
-function tripStop() { st.tripOn = false; try { history.replaceState(null, '', '#bus'); } catch (e) {} st.stageId = ''; st.cur = null; st.last = null; st.banner = null; paintHero(); render(); }
 async function tripLoadNames() { // names of the students of the other buses, so the search forgives the spelling (احمد = أحمد)
   if (!navigator.onLine) return; try { const q = { action: 'photoGet', list: true }; if (st.pick) q.bus = st.pick; const r = await api(q); if (r.success && r.others) tripNames = r.others; } catch (e) {}
 }
@@ -388,13 +390,13 @@ function tripTop() {
   return `<section class="card" id="tripTop" style="border-color:var(--brand)"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${tripStages(st.roster.allStages).sort((a, b) => a.order - b.order).map(x => { const on = x.id === cur.id;
     return `<button data-trip="${esc(x.id)}" aria-pressed="${on}" onclick="pickStage('${esc(x.id)}')" style="min-height:84px;border-radius:16px;font-family:inherit;cursor:pointer;padding:8px;border:3px solid ${on ? '#1F7A45' : 'var(--line)'};background:${on ? '#1F7A45' : 'var(--card)'};color:${on ? '#fff' : 'var(--ink)'}"><div style="font-size:21px;font-weight:800">${on ? '✓ ' : ''}${x.dir === 'out' ? TT('ذهاب', 'Going') : TT('رجوع', 'Coming back')}</div><div style="font-size:13.5px;margin-top:4px">${esc(x.day)}</div></button>`; }).join('')}</div>
     <div style="display:flex;gap:10px;margin-top:12px;text-align:center"><div style="flex:1"><div style="font-size:34px;font-weight:800;line-height:1.1" id="tripDone">${c.done}</div><div class="muted" style="font-size:13.5px">${out ? TT('خرجوا', 'Went out') : TT('رجعوا', 'Came back')}</div></div><div style="flex:1"><div style="font-size:34px;font-weight:800;line-height:1.1;color:${!out && left ? 'var(--bad)' : 'inherit'}" id="tripLeft">${left}</div><div class="muted" style="font-size:13.5px">${out ? TT('لم يخرجوا', 'Not yet') : TT('ما زالوا في الرحلة', 'Still on the trip')}</div></div></div>
-    ${tripDayOk(cur) ? '' : `<div class="banner warn" style="margin-top:12px">${esc(TT('تجربة فقط: يعمل يوم ' + cur.day + '. لن يُحفظ أي تسجيل الآن.', 'Trial only: it works on ' + cur.day + '. Nothing is saved now.'))}</div>`}</section>`;
+    ${tripDayOk(cur) ? '' : `<div class="banner warn" style="margin-top:12px">${esc(TT('لم يحن وقت ' + (out ? 'الذهاب' : 'الرجوع') + ' بعد. جرّب الآن براحتك، فلن يُحفظ شيء. التسجيل الحقيقي يبدأ وحده يوم ' + cur.day + ' من الساعة ' + tripFrom(cur) + '.', 'Not time yet. Try freely: nothing is saved. Recording starts by itself on ' + cur.day + ' from ' + tripFrom(cur) + '.'))}</div>`}</section>`;
 }
 function tripFind() {
   return `<section class="card"><button class="btn full" id="tripFace" style="min-height:72px;font-size:21px;background:#1F7A45;color:#fff" onclick="faceStart()">☺ ${TT('تصوير الوجه', 'Face camera')}</button>
     <label for="q" class="lbl" style="margin-top:16px;display:block">${TT('أو ابحث بالاسم', 'Or search by name')}</label><input id="q" type="text" value="${esc(st.q)}" oninput="onQ(this.value)" autocomplete="off"><div id="qres">${resList()}</div></section>`;
 }
-const tripLink = () => canPick && MODE === 'bus' ? `<section class="card"><button class="btn ${st.tripOn ? 'alt ' : ''}full" id="tripSwitch" style="min-height:54px" onclick="${st.tripOn ? 'tripStop()' : 'tripStart()'}">${st.tripOn ? TT('شاشة الباصات', 'Buses screen') : '🚗 ' + TT('الرحلة الخارجية', 'External trip')}</button></section>` : '';
+const tripLink = () => canPick && MODE === 'bus' ? `<section class="card"><button class="btn full" id="tripSwitch" style="min-height:54px" onclick="tripStart()">🚗 ${TT('الرحلة الخارجية', 'External trip')}</button></section>` : '';
 function isDup(c, stg) { // already recorded for this stage (or, in an "in" stage, already inside the camp)
   if (st.tripOn && stg && stg.tripOnly && (stg.dir === 'out' ? c.state === 'on_trip' : c.state === 'boarded')) return true;
   if (!c.mine) return false;
@@ -948,7 +950,7 @@ function render() {
   const keepReader = st.cam ? document.getElementById('reader') : null; if (keepReader) keepReader.remove(); // the live video must survive re-renders
   head(); bar();
   const l = L(), c = counts(), left = c.t - c.b, R = st.roster;
-  if (!R && picks && MODE !== 'counter') { $('app').innerHTML = `${failBox()}${st.tripOn ? `<div class="card muted">${l.loading}</div>` : tripLink() + pickCard()}${st.tripOn ? tripLink() : ''}`; return; }
+  if (!R && picks && MODE !== 'counter') { $('app').innerHTML = `${failBox()}${st.tripOn ? `<div class="card muted">${l.loading}</div>` : tripLink() + pickCard()}`; return; }
   if (!R) { $('app').innerHTML = st.loadErr ? `<div class="banner bad">${esc(st.loadErr)}</div><div class="card muted"><a href="hub.html">${l.home || 'الرئيسية'}</a></div>` : `<div class="card muted">${l.loading}</div>`; return; }
   const methods = (MODE === 'counter' ? [] : [['qr', l.m_qr, '▣']]).concat([['name', l.m_name, 'Aa'], ['num', l.m_num, '#']]).concat(MODE === 'bus' ? [['face', LK().faceM, '☺']] : []);
   let body = '';
@@ -959,7 +961,7 @@ function render() {
   else if (MODE === 'counter' && st.lastC) card = lastCCard();
   else if (MODE === 'bus' && st.last) card = `<div class="card ok-b"><span class="pill ok">${l.done}</span><div class="big2">${esc(st.last.name)}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="resetCur(); st.last=null; render()">${l.next}</button>${(canUndoAny() || Date.now() - (st.last.at || 0) < UNDO_MS) ? `<button class="btn alt" style="flex:1" onclick="undo()">${l.undo}</button>` : ''}</div></div>`;
   const busGone = R.busMissing ? `<div class="banner bad" role="alert" style="font-weight:800">${esc(st.lang === 'en' ? 'Your bus (' + R.bus + ') is not in the student sheet. Contact the administration.' : 'باصك (' + R.bus + ') غير موجود في سجل الطلاب. تواصل مع الإدارة ليصحّحوه.')}</div>` : '';
-  if (st.tripOn) { $('app').innerHTML = `${failBox()}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}${tripTop()}${card}${tripFind()}${tripLink()}<section class="card"><button class="btn alt full" onclick="reportCase()">${l.report}</button></section>`; return; }
+  if (st.tripOn) { $('app').innerHTML = `${failBox()}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}${tripTop()}${card}${tripFind()}<section class="card"><button class="btn alt full" onclick="reportCase()">${l.report}</button></section>`; return; }
   $('app').innerHTML = `${failBox()}${busGone}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
   ${tripLink()}${pickCard()}
   ${MODE === 'counter' ? '' : stageCard()}
