@@ -365,8 +365,7 @@ const tripStages = all => all.filter(x => x.tripOnly);
 // Saved only on its own day, from 4 hours before its time (so a trial after midnight is not saved as a real exit).
 const TRIP_EARLY_MS = 4 * 3600 * 1000;
 const tripDayOk = x => !x.startMs || (muscatDay(x.startMs) === muscatDay() && Date.now() >= x.startMs - TRIP_EARLY_MS);
-const tripFrom = x => x.startMs ? new Date(x.startMs - TRIP_EARLY_MS).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' }) : '';
-const tripDayMsg = x => TT('لم يُحفظ. تسجيل ' + (x.dir === 'out' ? 'الذهاب' : 'الرجوع') + ' يعمل يوم ' + x.day + ' من الساعة ' + tripFrom(x) + '.', 'Not saved. ' + (x.dir === 'out' ? 'Going' : 'Coming back') + ' is recorded on ' + x.day + ' from ' + tripFrom(x) + '.');
+const tripDayMsg = x => TT('تجربة: لم يُحفظ شيء. التسجيل مفتوح طوال نهار ' + x.day + '.', 'Trial: nothing was saved. Recording is open all day on ' + x.day + '.');
 const tripDup = x => x.dir === 'out' ? TT('خروجه في الرحلة مسجَّل من قبل.', 'His trip exit is already recorded.') : TT('هو مسجَّل داخل المخيم بالفعل.', 'He is already recorded inside the camp.');
 const tripRec = x => x.dir === 'out' ? TT('تسجيل الخروج', 'Record exit') : TT('تسجيل الرجوع', 'Record return');
 let tripNames = [], trT = null;
@@ -390,7 +389,7 @@ function tripTop() {
   return `<section class="card" id="tripTop" style="border-color:var(--brand)"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${tripStages(st.roster.allStages).sort((a, b) => a.order - b.order).map(x => { const on = x.id === cur.id;
     return `<button data-trip="${esc(x.id)}" aria-pressed="${on}" onclick="pickStage('${esc(x.id)}')" style="min-height:84px;border-radius:16px;font-family:inherit;cursor:pointer;padding:8px;border:3px solid ${on ? '#1F7A45' : 'var(--line)'};background:${on ? '#1F7A45' : 'var(--card)'};color:${on ? '#fff' : 'var(--ink)'}"><div style="font-size:21px;font-weight:800">${on ? '✓ ' : ''}${x.dir === 'out' ? TT('ذهاب', 'Going') : TT('رجوع', 'Coming back')}</div><div style="font-size:13.5px;margin-top:4px">${esc(x.day)}</div></button>`; }).join('')}</div>
     <div style="display:flex;gap:10px;margin-top:12px;text-align:center"><div style="flex:1"><div style="font-size:34px;font-weight:800;line-height:1.1" id="tripDone">${c.done}</div><div class="muted" style="font-size:13.5px">${out ? TT('خرجوا', 'Went out') : TT('رجعوا', 'Came back')}</div></div><div style="flex:1"><div style="font-size:34px;font-weight:800;line-height:1.1;color:${!out && left ? 'var(--bad)' : 'inherit'}" id="tripLeft">${left}</div><div class="muted" style="font-size:13.5px">${out ? TT('لم يخرجوا', 'Not yet') : TT('ما زالوا في الرحلة', 'Still on the trip')}</div></div></div>
-    ${tripDayOk(cur) ? '' : `<div class="banner warn" style="margin-top:12px">${esc(TT('لم يحن وقت ' + (out ? 'الذهاب' : 'الرجوع') + ' بعد. جرّب الآن براحتك، فلن يُحفظ شيء. التسجيل الحقيقي يبدأ وحده يوم ' + cur.day + ' من الساعة ' + tripFrom(cur) + '.', 'Not time yet. Try freely: nothing is saved. Recording starts by itself on ' + cur.day + ' from ' + tripFrom(cur) + '.'))}</div>`}</section>`;
+    ${tripDayOk(cur) ? '' : `<div class="banner warn" style="margin-top:12px">${esc(TT('للتجربة الآن: لن يُحفظ شيء. يوم ' + cur.day + ' يُفتح التسجيل وحده من الصباح ويبقى مفتوحًا طوال النهار.', 'Trial for now: nothing is saved. On ' + cur.day + ' recording opens by itself in the morning and stays open all day.'))}</div>`}</section>`;
 }
 function tripFind() {
   return `<section class="card"><button class="btn full" id="tripFace" style="min-height:72px;font-size:21px;background:#1F7A45;color:#fff" onclick="faceStart()">☺ ${TT('تصوير الوجه', 'Face camera')}</button>
@@ -1334,12 +1333,12 @@ window.addEventListener('offline', () => { st.online = false; render(); });
 setInterval(() => { if (queue.length) flush(); }, 15000);
 setInterval(() => { if (navigator.onLine) refreshRoster(true).then(render); }, 120000); // every 2 min (each refresh costs the server several Sheets calls)
 if ((store.get('myrep', []) || []).length) loadMyReports(); setInterval(() => { if ((st.myRep || store.get('myrep', []) || []).length) loadMyReports(); }, 300000); // only for a supervisor who has sent a report; also right after he sends one
+// «#trip» opens the external trip screen (its own tile on the home page); an account made only for the trip (attendance + all buses) always opens it, from the first paint.
+if (canPick && MODE === 'bus' && (location.hash === '#trip' || (perms.length === 2 && perms.indexOf('checkin') !== -1 && perms.indexOf('allbuses') !== -1))) { st.tripOn = true; st.method = 'name'; }
 render();
 if (!canPick && MODE !== 'counter' && !locOffByUser()) startLoc();
 if (MODE === 'counter') st.method = 'name'; // the reception desk finds the student by name or number, no QR
 st.pick = store.get('pick', '') || ''; if (MULTI) { if (OWN_BUSES.indexOf(st.pick) === -1) st.pick = ''; me.bus = st.pick; }
-// «#trip» opens the external trip screen (its own tile on the home page); an account made only for the trip (attendance + all buses) always starts there.
-if (canPick && MODE === 'bus' && (location.hash === '#trip' || (location.hash !== '#bus' && perms.length === 2 && perms.indexOf('checkin') !== -1 && perms.indexOf('allbuses') !== -1))) { st.tripOn = true; st.method = 'name'; }
 refreshRoster().then(() => { if (st.tripOn) tripStart(); render(); flush(); postStatus('', false).then(render); });
 </script>
 </body></html>
