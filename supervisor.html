@@ -384,6 +384,20 @@ async function tripLoadNames() { // the students of the other buses (name, class
   }
   const e2 = $('qres'); if (st.tripOn && e2 && st.q) e2.innerHTML = resList();
 }
+// Cars of the trip: a reminder to photograph each one with the phone's own camera, and a count kept on this phone only (nothing is sent; a trial has its own count).
+const carKey = () => { const x = chosenStage(); return 'cars-' + (x ? x.id : '') + (x && tripDayOk(x) ? '' : '-trial'); };
+let carAt = 0;
+function carAdd(n) {
+  const v = Number(store.get(carKey(), 0)) || 0; if (n > 0 && Date.now() - carAt < 700) return; // a double tap is one car
+  if (n < 0 && (!v || !confirm(TT('إنقاص سيارة واحدة من العدد؟', 'Take one car off the count?')))) return;
+  carAt = Date.now(); store.set(carKey(), Math.max(0, v + n)); const e = $('carN'); if (e) e.textContent = Math.max(0, v + n);
+}
+function tripCars() {
+  const x = chosenStage(); if (!x || !x.tripOnly) return '';
+  return `<section class="card" id="cars"><div class="banner warn" style="font-weight:700;margin:0">📷 ${TT('للسلامة: قبل تحرّك كل سيارة، يصوّر المشرف بكاميرا الجوال السائق والركاب ورقم اللوحة.', 'Safety: before each car leaves, the supervisor photographs the driver, the passengers and the plate with the phone camera.')}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px"><span style="font-weight:700">🚗 ${TT('سيارات تم تصويرها', 'Cars photographed')}</span><b id="carN" style="font-size:34px;line-height:1">${Number(store.get(carKey(), 0)) || 0}</b></div>
+    <div style="display:flex;gap:10px;margin-top:12px"><button class="btn" id="carPlus" style="flex:3;min-height:56px" onclick="carAdd(1)">${TT('+ سيارة تم تصويرها', '+ Car photographed')}</button><button class="btn alt" id="carMinus" style="flex:1;min-height:56px" onclick="carAdd(-1)" aria-label="${TT('إنقاص سيارة', 'Take one off')}">−</button></div></section>`;
+}
 const clsTxt = c => /^\d+$/.test(String(c || '').trim()) ? TT('الصف ', 'Grade ') + String(c).trim() : String(c || '');
 function tripRes() { // the trip's search: every bus together, the trip's own students first
   const x = chosenStage(), own = (st.roster ? st.roster.students : []).map(s => Object.assign({}, s, { mine: true })), seen = {}, on = s => !x || !s.stagesOk || s.stagesOk.indexOf(x.id) !== -1;
@@ -971,7 +985,7 @@ function render() {
   else if (MODE === 'counter' && st.lastC) card = lastCCard();
   else if (MODE === 'bus' && st.last) card = `<div class="card ok-b"><span class="pill ok">${l.done}</span><div class="big2">${esc(st.last.name)}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="resetCur(); st.last=null; render()">${l.next}</button>${(canUndoAny() || Date.now() - (st.last.at || 0) < UNDO_MS) ? `<button class="btn alt" style="flex:1" onclick="undo()">${l.undo}</button>` : ''}</div></div>`;
   const busGone = R.busMissing ? `<div class="banner bad" role="alert" style="font-weight:800">${esc(st.lang === 'en' ? 'Your bus (' + R.bus + ') is not in the student sheet. Contact the administration.' : 'باصك (' + R.bus + ') غير موجود في سجل الطلاب. تواصل مع الإدارة ليصحّحوه.')}</div>` : '';
-  if (st.tripOn) { $('app').innerHTML = `${failBox()}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}${tripTop()}${card}${tripFind()}<section class="card"><button class="btn alt full" onclick="reportCase()">${l.report}</button></section>`; return; }
+  if (st.tripOn) { $('app').innerHTML = `${failBox()}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}${tripTop()}${card}${tripFind()}${tripCars()}<section class="card"><button class="btn alt full" onclick="reportCase()">${l.report}</button></section>`; return; }
   $('app').innerHTML = `${failBox()}${busGone}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
   ${tripLink()}${pickCard()}
   ${MODE === 'counter' ? '' : stageCard()}
