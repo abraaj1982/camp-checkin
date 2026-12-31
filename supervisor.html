@@ -368,14 +368,14 @@ const tripDup = x => x.dir === 'out' ? TT('خروجه في الرحلة مسجَ
 const tripRec = x => x.dir === 'out' ? TT('تسجيل الخروج', 'Record exit') : TT('تسجيل الرجوع', 'Record return');
 let tripNames = [], trT = null;
 async function tripStart() {
-  st.tripOn = true; store.set('tripOn', true); st.method = 'name'; st.cur = null; st.last = null; st.banner = null; st.stageId = ''; render();
+  st.tripOn = true; try { history.replaceState(null, '', '#trip'); } catch (e) {} st.method = 'name'; st.cur = null; st.last = null; st.banner = null; st.stageId = ''; render();
   if (!st.roster || st.roster.busMissing || !st.roster.stages) { // any bus will do: the server only needs one to answer
     if (st.roster) { st.roster = null; st.pick = ''; await refreshRoster(); }
     const b = (st.buses || []).find(x => /^\d+$/.test(String(x.bus))); if (b) { st.pick = String(b.bus); store.set('pick', st.pick); await refreshRoster(); }
   }
   paintHero(); render(); tripLoadNames();
 }
-function tripStop() { st.tripOn = false; store.set('tripOn', false); st.stageId = ''; st.cur = null; st.last = null; st.banner = null; paintHero(); render(); }
+function tripStop() { st.tripOn = false; try { history.replaceState(null, '', '#bus'); } catch (e) {} st.stageId = ''; st.cur = null; st.last = null; st.banner = null; paintHero(); render(); }
 async function tripLoadNames() { // names of the students of the other buses, so the search forgives the spelling (احمد = أحمد)
   if (!navigator.onLine) return; try { const q = { action: 'photoGet', list: true }; if (st.pick) q.bus = st.pick; const r = await api(q); if (r.success && r.others) tripNames = r.others; } catch (e) {}
 }
@@ -1336,7 +1336,8 @@ render();
 if (!canPick && MODE !== 'counter' && !locOffByUser()) startLoc();
 if (MODE === 'counter') st.method = 'name'; // the reception desk finds the student by name or number, no QR
 st.pick = store.get('pick', '') || ''; if (MULTI) { if (OWN_BUSES.indexOf(st.pick) === -1) st.pick = ''; me.bus = st.pick; }
-if (canPick && MODE === 'bus' && store.get('tripOn', false)) { st.tripOn = true; st.method = 'name'; }
+// «#trip» opens the external trip screen (its own tile on the home page); an account made only for the trip (attendance + all buses) always starts there.
+if (canPick && MODE === 'bus' && (location.hash === '#trip' || (location.hash !== '#bus' && perms.length === 2 && perms.indexOf('checkin') !== -1 && perms.indexOf('allbuses') !== -1))) { st.tripOn = true; st.method = 'name'; }
 refreshRoster().then(() => { if (st.tripOn) tripStart(); render(); flush(); postStatus('', false).then(render); });
 </script>
 </body></html>

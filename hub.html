@@ -186,6 +186,7 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
         <label class="field">نوع الحساب (يعلّم الصلاحيات المناسبة، ويمكنك تعديل العلامات بعده)</label>
         <select id="newRole">
           <option value="supervisor">مشرف باص</option>
+          <option value="trip">🚗 مشرف الرحلة الخارجية (خروج ورجوع)</option>
           <option value="organizer">مشرف تنظيم</option>
           <option value="camp_leader">قائد المخيم</option>
           <option value="viewer">متابع (يشاهد فقط، ليس قائدًا)</option>
@@ -284,6 +285,7 @@ try { permissions = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') |
 const roleLabels = {
   admin: 'السكرتارية',
   supervisor: 'مشرف باص',
+  trip: '🚗 مشرف الرحلة الخارجية',
   organizer: 'مشرف تنظيم',
   camp_leader: 'قائد المخيم',
   viewer: 'متابع',
@@ -302,6 +304,7 @@ const roleLabels = {
 // Starting tick-boxes for each template (the server stores whatever is ticked).
 const ROLE_PRESETS = {
   supervisor: ['checkin'],
+  trip: ['checkin', 'allbuses'], // the external trip screen; saved on the server as a supervisor without a bus
   organizer: ['directory'], // answers «which bus, which team?»
   camp_leader: ['dashboard'],
   viewer: ['stats', 'livemap'],
@@ -415,7 +418,7 @@ function renderHeader() {
 const TILE_GROUPS = [ // [colour, Arabic title, English title, the screens in this order]
   ['190,108,62', 'المتابعة والإدارة', 'Follow-up and management', ['leader.html', 'reports.html', '#readiness', '#activity', '#users']],
   ['74,122,160', 'الطلبة', 'Students', ['directory.html', 'busmove.html', 'newstudent.html']],
-  ['218,156,40', 'الوصول والباصات', 'Arrival and buses', ['supervisor.html', 'supervisor.html#counter', 'reception.html', 'stages.html']],
+  ['218,156,40', 'الوصول والباصات', 'Arrival and buses', ['supervisor.html', 'supervisor.html#trip', 'supervisor.html#counter', 'reception.html', 'stages.html']],
   ['184,74,66', 'الصحة والخروج', 'Health and leaving', ['medical.html', 'custody.html', 'gate.html', 'nutrition.html']],
   ['116,140,62', 'الأنشطة والإعلام', 'Activities and media', ['activities.html', 'tents.html', 'market.html', 'media.html', 'display.html']],
   ['128,112,100', 'الخدمات', 'Services', ['amanat.html', 'lostfound.html', 'shirts.html', 'wristbands.html']]
@@ -463,6 +466,11 @@ function renderTiles() {
   if (can('*') || sessionStorage.getItem('mukhayyam_role') === 'admin') { // the administrator only
     const a = document.createElement('a'); a.className = 'tile'; a.href = 'busmove.html';
     a.innerHTML = '<div class="i">🔁</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Change bus / withdrew' : 'نقل باص / انسحاب';
+    box.appendChild(a);
+  }
+  if (can('*') || (can('checkin') && can('allbuses'))) { // the external trip: going and coming back by face or name
+    const a = document.createElement('a'); a.className = 'tile'; a.href = 'supervisor.html#trip';
+    a.innerHTML = '<div class="i">🚗</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'External trip' : 'الرحلة الخارجية';
     box.appendChild(a);
   }
   if (can('lostfound')) { // items kept under a student's name; «lost and found» is for items whose owner is unknown
@@ -553,7 +561,7 @@ function renderTicks(container, items, selected) {
 // [section, name, what it opens, sensitive]. A permission the server adds later and is not listed here still shows, in «أخرى».
 const PERM_META = {
   checkin: ['bus', 'تسجيل الحضور', 'مشرف الباص: يسجّل صعود ونزول طلاب باصه'],
-  allbuses: ['bus', 'كل الباصات', 'يسجّل الحضور لأي باص، لا لباصه فقط', 1],
+  allbuses: ['bus', 'كل الباصات', 'يسجّل الحضور لأي باص، ويفتح شاشة «الرحلة الخارجية» (بلا اختيار باص)', 1],
   undo: ['bus', 'التراجع عن الصعود', 'يلغي تسجيل صعود أي طالب في أي وقت (المشرف العام)', 1],
   override: ['bus', 'تجاوز التحقق عند باب الباص', 'يُصعد طالباً لم يمرّ على الاستلام أو من باص آخر', 1],
   counter: ['arrive', 'نقطة الاستلام', 'تصوير الطالب، استلام الهاتف، تسليم جواز المخيم'],
@@ -590,7 +598,7 @@ const PERM_SECS = [['bus', 'الباصات'], ['org', 'التنظيم'], ['arriv
 const PERM_DEAD = ['actpublish', 'committee', 'finance', 'approve', 'budget', 'team', 'users'];
 function permName(k) { return PERM_META[k] ? PERM_META[k][1] : (SCREEN_NAMES[k] || ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k).split(':')[0].split('(')[0].trim()); }
 // Ready roles shown as buttons inside the editor (the account type list stays for new accounts).
-const PE_ROLES = ['supervisor', 'organizer', 'general_supervisor', 'camp_leader', 'viewer', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
+const PE_ROLES = ['supervisor', 'trip', 'organizer', 'general_supervisor', 'camp_leader', 'viewer', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
 
 // The editor. o = { selected, committees, bus, ids: {bus, busBox, comm, commBox}, onChange(text) }.
 // Returns { el, perms(), committees(), bus(), setPerms(list, text) }. Every row is a real checkbox (role=switch), so keyboard and screen readers work.
@@ -792,7 +800,7 @@ form.addEventListener('submit', async (e) => {
     username: document.getElementById('newUsername').value.trim(),
     password: document.getElementById('newPassword').value,
     fullName: document.getElementById('newFullName').value.trim(),
-    role: roleSelect.value,
+    role: roleSelect.value === 'trip' ? 'supervisor' : roleSelect.value,
     assignedBus: !isAdminRole && newEd ? newEd.bus() : '',
     permissions: isAdminRole || !newEd ? [] : newEd.perms(),
     committees: !isAdminRole && newEd ? newEd.committees() : []
