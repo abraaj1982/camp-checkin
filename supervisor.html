@@ -653,7 +653,7 @@ async function faceStart() {
   document.body.appendChild(box); faceExtras(box); faceUi();
   await faceCamera();
   try { await loadFaceNets(true); } catch (e) { fNote = k.fNoLib; faceUi(); return; }
-  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs(); faceLoop();
+  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs().then(() => { if (faceOn && anyBusNow()) otherFaces(); }); faceLoop();
 }
 let fSeq = 0, fCamErr = ''; // the reason why there is no camera stays on the screen until it works
 async function faceCamera() {
@@ -682,7 +682,8 @@ async function faceLoop() {
         else if (m.kind === 'none') otherFaces();
         if (m.kind === 'sure' && faceAutoOn() && !faceIn(m.list[0].s) && !faceNote(m.list[0].s)) { fMiss = 0; fBuf = []; faceBoard(m.list[0].s.id, true); } // sure enough: recorded at once (with a 5-second undo)
         else if (m.kind === 'sure') { fHit = m; fMiss = 0; fBuf = []; feedback(faceNote(m.list[0].s) ? 'bad' : 'ok'); }
-        else if (m.kind === 'other') { fHit = m; fMiss = 0; fBuf = []; ofHits = []; feedback('bad'); if (!OP[oid]) api({ action: 'photoGet', ids: [oid] }).then(g => { if (g && g.success && g.photos[oid]) { OP[oid] = g.photos[oid]; faceUi(); } }).catch(() => {}); }
+        else if (m.kind === 'other' && anyBusNow() && faceAutoOn()) { fMiss = 0; fBuf = []; ofHits = []; faceBoard(oid, true); }
+        else if (m.kind === 'other') { fHit = m; fMiss = 0; fBuf = []; ofHits = []; feedback(anyBusNow() ? 'ok' : 'bad'); if (!OP[oid]) api({ action: 'photoGet', ids: [oid] }).then(g => { if (g && g.success && g.photos[oid]) { OP[oid] = g.photos[oid]; faceUi(); } }).catch(() => {}); }
         else if (m.kind === 'maybe') { fHit = m; fMiss = 0; fBuf = []; }
         else if (m.kind === 'none') fMiss = 6;
         else if (fMiss > 0 && fMiss < 6) fMiss = 0;
@@ -699,7 +700,10 @@ function faceUi() {
   msg.innerHTML = esc(fCamErr || fNote || (c.length ? k.fCount(ready) : k.fEmpty)) + (noPrint.length ? `<div style="color:#F2D49A;font-size:13px;margin-top:3px">${esc(k.fNames(noPrint.slice(0, 4)))}</div>` : '') + (!fHit && !fNote && fMiss >= 6 ? `<div style="color:#F2B8B5;font-weight:700;margin-top:4px">${esc(ofBusy ? (ofNote || k.fOthers0) : k.fUnknown)}</div>` : '') + (!fHit && !fNote && hint ? `<div style="opacity:.8;font-size:13px;margin-top:2px;${fFar ? 'color:#F2D49A;font-weight:700' : ''}">${esc(hint)}</div>` : '') + (IS_ADMIN && fDbg && fDbg.d !== null ? `<div style="opacity:.55;font-size:12px;margin-top:4px;direction:ltr">${esc(k.fProx(fDbg.d, fDbg.v))}</div>` : '');
   if (!fHit) { res.innerHTML = fUndo ? `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:12px;border:3px solid #7FA85E;display:flex;gap:12px;align-items:center">${fUndo.photo ? `<img src="${esc(fUndo.photo)}" alt="" style="width:62px;height:78px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0;flex:1"><div style="font-weight:800;font-size:18px">${esc(fUndo.name)}</div><span class="pill ok">${esc(fUndo.out ? k.fExited('') : k.fBoarded('')).replace(/[:：]\s*$/, '')}</span></div><button class="btn alt" style="width:auto;min-height:48px;padding:0 14px;border-color:#B3261E;color:#B3261E" onclick="faceUndo()">${k.fUndoBtn} ${fUndo.n}</button></div>` : ''; return; }
   const pic = (id, w) => `<img src="${esc(photoOf(id))}" alt="" style="width:${w}px;height:${Math.round(w * 1.25)}px;object-fit:cover;border-radius:12px;flex:none">`;
-  if (fHit.kind === 'other') { const x = fHit.list[0].s, hit = fHit;
+  if (fHit.kind === 'other' && anyBusNow()) { const x = fHit.list[0].s, t = chosenStage(), rec = t.dir === 'out' ? (L().dir === 'rtl' ? 'تسجيل الخروج' : 'Record exit') : L().board;
+    res.innerHTML = `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #7FA85E"><div style="display:flex;gap:12px;align-items:center">${OP[x.id] ? `<img src="${esc(OP[x.id])}" alt="" style="width:104px;height:130px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0"><span class="pill ok">${k.fSure}</span><div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:6px">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div></div></div>
+      <button class="btn full" style="margin-top:12px;min-height:58px;font-size:19px;background:#1F7A45;color:#fff" onclick="faceBoard('${esc(x.id)}')">${rec}</button><button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fNotHim}</button></div>`;
+  } else if (fHit.kind === 'other') { const x = fHit.list[0].s, hit = fHit;
     res.innerHTML = `<div id="fother" style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #B3261E"><div style="display:flex;gap:12px;align-items:center">${OP[x.id] ? `<img src="${esc(OP[x.id])}" alt="" style="width:104px;height:130px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0"><span class="pill ok">${k.fKnown}</span><div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:6px">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div></div></div>
       <div class="banner bad" style="margin-top:10px;font-weight:800;font-size:17px">${esc(x.bus ? k.fOtherBus(x.bus) : k.withG)}</div><div class="muted" style="font-size:13px;margin-top:6px">${k.fNoRec}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt" style="flex:1;min-height:44px" onclick="otherCard('${esc(x.id)}')">${k.fOpen}</button><button class="btn alt" style="flex:1;min-height:44px" onclick="faceReject()">${k.fClose}</button></div></div>`;
     if (!hit.timer) hit.timer = setTimeout(() => { if (fHit === hit) faceReject(); }, 8000);
@@ -720,13 +724,14 @@ function faceUi() {
 }
 function facePick(id) { const x = faceCands().find(y => y.id === id); if (!x) return faceReject(); fHit = { kind: 'sure', list: [{ s: x, d: 0 }] }; faceUi(); }
 function faceReject() { (fHit && fHit.list || []).forEach(o => { fSkip[o.s.id] = Date.now() + 4000; }); fHit = null; fBuf = []; fMiss = 0; faceUi(); }
+const anyBusNow = () => { const x = MODE === 'bus' ? chosenStage() : null; return !!(x && x.anyBus); }; // a trip: students of every bus
 const faceDue = x => stageCheck(Object.assign({ mine: true }, x)).due || null;
 async function faceBoard(id, auto, due) {
   const k = LK(); fHit = null; fSkip[id] = Date.now() + 6000; faceUi();
   await identify(id); const c = st.cur, stg = chosenStage(); if (due && c && c.mine) c.dueOk = true; const out = !!(stg && stg.dir === 'out');
   const fl = $('fflash'), show = (ok, t) => { if (!fl) return; fl.style.display = 'block'; fl.style.background = ok ? '#A8D285' : '#F2B8B5'; fl.style.color = '#2B1D14'; fl.textContent = t; setTimeout(() => { fl.style.display = 'none'; }, 2200); };
   if (!c || cardRefused(c)) { show(false, (c ? c.name + ': ' : '') + refusalText(c)); st.cur = null; render(); faceHeadUi(); faceRemUi(); return; }
-  const name = c.name || id, photo = photoOf(id) || c.photo || '';
+  const name = c.name || id, photo = photoOf(id) || OP[id] || c.photo || '';
   board(true); hideConfirm(); show(true, out ? k.fExited(name) : k.fBoarded(name)); fBuf = []; fSkip[id] = Date.now() + 12000;
   if (auto) { fUndo = { id: id, name: name, photo: photo, out: out, n: 5 }; clearInterval(fUndoT); fUndoT = setInterval(() => { if (!faceOn || !fUndo) { clearInterval(fUndoT); return; } fUndo.n--; if (fUndo.n <= 0) { fUndo = null; clearInterval(fUndoT); } faceUi(); }, 1000); }
   faceUi(); faceHeadUi(); faceRemUi();
