@@ -187,6 +187,7 @@ label.field{display:block;font-size:15px;font-weight:600;margin:16px 0 8px}
         <select id="newRole">
           <option value="supervisor">مشرف باص</option>
           <option value="trip">🚗 مشرف الرحلة الخارجية (خروج ورجوع)</option>
+          <option value="track">🧭 متابع حركة الطالب (بالوجه أو الاسم)</option>
           <option value="organizer">مشرف تنظيم</option>
           <option value="camp_leader">قائد المخيم</option>
           <option value="viewer">متابع (يشاهد فقط، ليس قائدًا)</option>
@@ -286,6 +287,7 @@ const roleLabels = {
   admin: 'السكرتارية',
   supervisor: 'مشرف باص',
   trip: '🚗 مشرف الرحلة الخارجية',
+  track: '🧭 متابع حركة الطالب',
   organizer: 'مشرف تنظيم',
   camp_leader: 'قائد المخيم',
   viewer: 'متابع',
@@ -305,6 +307,7 @@ const roleLabels = {
 const ROLE_PRESETS = {
   supervisor: ['checkin'],
   trip: ['checkin', 'allbuses'], // the external trip screen; saved on the server as a supervisor without a bus
+  track: ['dashboard', 'counter'], // opens «حركة الطالب» (the server gives the history to dashboard, and the photos to counter); saved as a viewer
   organizer: ['directory'], // answers «which bus, which team?»
   camp_leader: ['dashboard'],
   viewer: ['stats', 'livemap'],
@@ -588,7 +591,7 @@ const PERM_META = {
   shirts: ['serv', 'توزيع القمصان', 'تسليم القمصان ومتابعة المخزون'],
   lostfound: ['serv', 'أمانات الطلاب والمفقودات', 'تصوير أغراض الطلاب وحفظها وتسليمها. أضف معها «مشرف تنظيم» للبحث باسم الطالب'],
   print: ['serv', 'الطباعة', 'ملصقات الجوازات والكشوف'],
-  dashboard: ['follow', 'مركز العمليات', 'للقائد: يتابع كل شيء، ويستقبل النداءات العاجلة، ويغلق البلاغات'],
+  dashboard: ['follow', 'مركز العمليات', 'للقائد: يتابع كل شيء، ويستقبل النداءات العاجلة، ويغلق البلاغات. ومع «نقطة الاستلام» أو «تسجيل الحضور» تظهر «حركة الطالب» 🧭'],
   stats: ['follow', 'مركز العمليات (مشاهدة)', 'الأعداد والحضور والبلاغات، بلا أي تعديل ولا نداءات'],
   livemap: ['follow', 'حالة الباصات (مشاهدة فقط)', 'مواقع الباصات وعدد من صعد، داخل مركز العمليات'],
   reports: ['follow', 'التقارير', 'استخراج الكشوف وطباعتها'],
@@ -606,7 +609,7 @@ const PERM_SECS = [['bus', 'الباصات'], ['org', 'التنظيم'], ['arriv
 const PERM_DEAD = ['actpublish', 'committee', 'finance', 'approve', 'budget', 'team', 'users'];
 function permName(k) { return PERM_META[k] ? PERM_META[k][1] : (SCREEN_NAMES[k] || ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k).split(':')[0].split('(')[0].trim()); }
 // Ready roles shown as buttons inside the editor (the account type list stays for new accounts).
-const PE_ROLES = ['supervisor', 'trip', 'organizer', 'general_supervisor', 'camp_leader', 'viewer', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
+const PE_ROLES = ['supervisor', 'trip', 'track', 'organizer', 'general_supervisor', 'camp_leader', 'viewer', 'activity_supervisor', 'doctor', 'nutrition_officer', 'custody_officer', 'scout', 'secretariat', 'shirts_coordinator', 'printer', 'support'];
 
 // The editor. o = { selected, committees, bus, ids: {bus, busBox, comm, commBox}, onChange(text) }.
 // Returns { el, perms(), committees(), bus(), setPerms(list, text) }. Every row is a real checkbox (role=switch), so keyboard and screen readers work.
@@ -808,7 +811,7 @@ form.addEventListener('submit', async (e) => {
     username: document.getElementById('newUsername').value.trim(),
     password: document.getElementById('newPassword').value,
     fullName: document.getElementById('newFullName').value.trim(),
-    role: roleSelect.value === 'trip' ? 'supervisor' : roleSelect.value,
+    role: ({ trip: 'supervisor', track: 'viewer' })[roleSelect.value] || roleSelect.value,
     assignedBus: !isAdminRole && newEd ? newEd.bus() : '',
     permissions: isAdminRole || !newEd ? [] : newEd.perms(),
     committees: !isAdminRole && newEd ? newEd.committees() : []
