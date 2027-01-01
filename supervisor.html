@@ -412,12 +412,34 @@ function tripRes() { // the trip's search: every bus together, the trip's own st
 function tripRefresh() { if (!st.tripOn) return; clearTimeout(trT); trT = setTimeout(async () => { if (queue.length) return tripRefresh(); await refreshRoster(true); faceOn ? faceHeadUi() : render(); }, 2500); } // the numbers come from the server
 function tripCount() { const x = chosenStage(), m = (st.roster && st.roster.mineByStage) || {}, t = tripStages((st.roster && st.roster.allStages) || []), o = t.find(y => y.dir === 'out'), n = y => (y && m[y.id]) || { done: 0, total: 0 };
   return x && x.dir === 'in' ? { done: n(x).done, total: n(o).done } : { done: n(x).done, total: n(x).total }; }
+// «Not yet» opens the names with the reason (left with permission, never arrived, in the camp); coming back: who is still on the trip.
+// Everything is already on the phone (the lists of the buses); opening it reads them again, so the reasons are of now.
+let whyOpen = false, whyAt = 0, whyBusy = false;
+function tripWhy() { whyOpen = !whyOpen; render(); if (whyOpen) whyLoad(); }
+async function whyLoad() {
+  if (whyBusy || !navigator.onLine || Date.now() - whyAt < 20000) return;
+  whyBusy = true; whyAt = Date.now(); whyPaint();
+  try { if (tripNamesP) await tripNamesP; if (!queue.length) await refreshRoster(true); await tripLoadNames(); } catch (e) {} whyBusy = false;
+  const c = tripCount(), a = $('tripDone'), b = $('tripLeft'); if (a) a.textContent = c.done; if (b) b.textContent = Math.max(0, c.total - c.done); whyPaint();
+}
+function whyPaint() { const e = $('tripWhy'); if (e) e.innerHTML = whyHtml(); }
+function whyHtml() {
+  const x = chosenStage(); if (!whyOpen || !x || !x.tripOnly || !st.roster) return '';
+  const o = tripStages(st.roster.allStages).find(y => y.dir === 'out'), out = x.dir === 'out', seen = {}, c = tripCount(), left = Math.max(0, c.total - c.done), did = (s, y) => !!y && (s.stagesDone || []).indexOf(y.id) !== -1;
+  const list = (st.roster.students || []).concat(tripNames).filter(s => !seen[s.id] && (seen[s.id] = 1)).filter(s => (s.stagesOk || []).indexOf(x.id) !== -1 && !did(s, x) && (out || did(s, o)));
+  const why = s => s.state === 'withdrawn' ? TT('🚪 خرج باستئذان', '🚪 Left with permission') : s.state === 'departed' ? TT('غادر المخيم', 'Left the camp') : s.state === 'on_trip' ? TT('🏕 ما زال في الرحلة', '🏕 Still on the trip') : s.state === 'boarded' ? (out ? TT('⛺ في المخيم ولم يخرج للرحلة', '⛺ In the camp, did not go out') : TT('⛺ مسجَّل داخل المخيم', '⛺ Recorded inside the camp')) : s.counter ? TT('مرّ على الاستقبال ولم يُسجَّل وصوله', 'Passed the reception, arrival not recorded') : TT('❔ لم يُسجَّل وصوله إلى المخيم', '❔ Never recorded as arrived');
+  const g = {}; list.forEach(s => { const k = why(s); (g[k] = g[k] || []).push(s); });
+  const rows = Object.keys(g).sort((a, b) => g[a].length - g[b].length).map(k => `<div class="whyG" style="margin-top:12px"><div style="font-weight:800">${esc(k)} (${g[k].length})</div>${g[k].sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(s.name)}</b><div class="muted" style="font-size:13.5px">${esc(s.id)}${s.cls ? ' · ' + esc(clsTxt(s.cls)) : ''}${s.team ? ' · ' + esc(s.team) : ''}</div></div>`).join('')}</div>`).join('');
+  const gap = left - list.length;
+  return rows + (whyBusy ? `<div class="muted" style="margin-top:10px">${TT('يُحدَّث الآن…', 'Updating…')}</div>` : gap > 0 ? `<div class="muted" style="margin-top:10px">${TT('لم تظهر أسماء ' + gap + ' بعد. أغلق القائمة وافتحها بعد قليل.', gap + ' more not shown yet. Close the list and open it again shortly.')}</div>` : '');
+}
 function tripTop() {
   const cur = chosenStage(); if (!cur || !cur.tripOnly) return `<section class="card muted">${L().loading}</section>`;
   const c = tripCount(), left = Math.max(0, c.total - c.done), out = cur.dir === 'out';
   return `<section class="card" id="tripTop" style="border-color:var(--brand)"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${tripStages(st.roster.allStages).sort((a, b) => a.order - b.order).map(x => { const on = x.id === cur.id;
     return `<button data-trip="${esc(x.id)}" aria-pressed="${on}" onclick="pickStage('${esc(x.id)}')" style="min-height:84px;border-radius:16px;font-family:inherit;cursor:pointer;padding:8px;border:3px solid ${on ? '#1F7A45' : 'var(--line)'};background:${on ? '#1F7A45' : 'var(--card)'};color:${on ? '#fff' : 'var(--ink)'}"><div style="font-size:21px;font-weight:800">${on ? '✓ ' : ''}${x.dir === 'out' ? TT('ذهاب', 'Going') : TT('رجوع', 'Coming back')}</div><div style="font-size:13.5px;margin-top:4px">${esc(x.day)}</div></button>`; }).join('')}</div>
-    <div style="display:flex;gap:10px;margin-top:12px;text-align:center"><div style="flex:1"><div style="font-size:34px;font-weight:800;line-height:1.1" id="tripDone">${c.done}</div><div class="muted" style="font-size:13.5px">${out ? TT('خرجوا', 'Went out') : TT('رجعوا', 'Came back')}</div></div><div style="flex:1"><div style="font-size:34px;font-weight:800;line-height:1.1;color:${!out && left ? 'var(--bad)' : 'inherit'}" id="tripLeft">${left}</div><div class="muted" style="font-size:13.5px">${out ? TT('لم يخرجوا', 'Not yet') : TT('ما زالوا في الرحلة', 'Still on the trip')}</div></div></div>
+    <div style="display:flex;gap:10px;margin-top:12px;text-align:center"><div style="flex:1"><div style="font-size:34px;font-weight:800;line-height:1.1" id="tripDone">${c.done}</div><div class="muted" style="font-size:13.5px">${out ? TT('خرجوا', 'Went out') : TT('رجعوا', 'Came back')}</div></div><button id="tripWhyB" ${left ? '' : 'disabled'} aria-expanded="${whyOpen}" onclick="tripWhy()" style="flex:1;font-family:inherit;color:inherit;background:transparent;border:2px solid ${left ? 'var(--line)' : 'transparent'};border-radius:14px;padding:6px;cursor:pointer"><div style="font-size:34px;font-weight:800;line-height:1.1;color:${!out && left ? 'var(--bad)' : 'inherit'}" id="tripLeft">${left}</div><div class="muted" style="font-size:13.5px">${out ? TT('لم يخرجوا', 'Not yet') : TT('ما زالوا في الرحلة', 'Still on the trip')}</div>${left ? `<div style="font-size:13px;font-weight:700;margin-top:3px">${whyOpen ? TT('إخفاء ▲', 'Hide ▲') : TT('اضغط: من هم؟ ▼', 'Tap: who? ▼')}</div>` : ''}</button></div>
+    <div id="tripWhy">${whyHtml()}</div>
     ${tripDayOk(cur) ? '' : `<div class="banner warn" style="margin-top:12px">${esc(TT('للتجربة الآن: لن يُحفظ شيء. يوم ' + cur.day + ' يُفتح التسجيل وحده من الصباح ويبقى مفتوحًا طوال النهار.', 'Trial for now: nothing is saved. On ' + cur.day + ' recording opens by itself in the morning and stays open all day.'))}</div>`}</section>`;
 }
 function tripFind() {
