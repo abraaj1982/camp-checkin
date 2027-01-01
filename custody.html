@@ -152,7 +152,7 @@ function applyPending() { // a decision not yet confirmed by the server stays vi
     if (b.action === 'medClearApprove') x.status = 'approved'; else if (b.action === 'medClearReturn') { x.status = 'returned'; x.returnReason = b.reason; } else return; st.docPending = Math.max(0, st.docPending - 1); });
 }
 async function loadSummary() { try { const r = await api({ action: 'custodySummary' }); if (r.success) st.sum = r; } catch (e) {} }
-async function loadWds() { try { const r = await api({ action: 'withdrawList' }); if (r.success) { st.wds = r.withdrawals; if (st.tab === 'list') picsLoad(st.wds.slice(0, 45).map(w => w.studentId)); } } catch (e) {} }
+async function loadWds() { try { const r = await api({ action: 'withdrawList' }); if (r.success) { st.wds = r.withdrawals; if (st.tab === 'list' || st.tab === 'summary') picsLoad(st.wds.slice(0, 45).map(w => w.studentId)); } } catch (e) {} }
 async function loadDocs() { try { const r = await api({ action: 'medClearList' }); if (r.success) { st.docs = r.list; st.docPending = r.pending; applyPending(); notifyDocs(); } } catch (e) {} }
 async function loadAll() { await Promise.all([loadSummary(), loadWds(), loadDocs()]); }
 function setTab(t) { st.tab = t; st.msg = null; render(); loadAll().then(render); }
@@ -205,15 +205,20 @@ function notifyDocs() {
 function listView() {
   const l = L();
   if (!st.wds.length) return `<div class="card muted">${l.noWd}</div>`;
+  return wdItems(st.wds);
+}
+function wdItems(list) {
+  const l = L();
   const th = id => PICS[id] ? `<img src="${esc(PICS[id])}" alt="" style="width:52px;height:65px;object-fit:cover;border-radius:10px;flex:none">` : '';
-  return st.wds.map(w => `<div class="item"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">${th(w.studentId)}<b style="flex:1;min-width:0">${esc(w.name)}</b><span class="pill ${w.status === 'open' ? 'warn' : w.status === 'closed' ? 'ok' : ''}">${l[w.status] || esc(w.status)}</span></div>
-    <div class="muted" style="font-size:13px">${esc(w.studentId)} · ${esc(w.team)} · ${l.bus(esc(w.bus))}${w.reason === MED_REASON ? ' · ' + l.medTag : ''}</div><div style="margin:6px 0">${l.recvBy}: ${esc(w.guardian)}${w.reason === MED_REASON ? '' : ' · ' + esc(w.reason)}</div>
+  const when = w => w.status !== 'closed' || !w.closedAt ? '' : `<div style="font-weight:700">🚪 ${st.lang === 'en' ? 'Left: ' : 'خرج: '}${esc(new Date(w.closedAt).toLocaleDateString(st.lang === 'en' ? 'en-GB' : 'ar', { weekday: 'long', timeZone: 'Asia/Muscat' }))} ${hhmm(w.closedAt)}</div>`;
+  return list.map(w => `<div class="item"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">${th(w.studentId)}<b style="flex:1;min-width:0">${esc(w.name)}</b><span class="pill ${w.status === 'open' ? 'warn' : w.status === 'closed' ? 'ok' : ''}">${l[w.status] || esc(w.status)}</span></div>
+    <div class="muted" style="font-size:13px">${esc(w.studentId)} · ${esc(w.team)} · ${l.bus(esc(w.bus))}${w.reason === MED_REASON ? ' · ' + l.medTag : ''}</div><div style="margin:6px 0">${l.recvBy}: ${esc(w.guardian)}${w.reason === MED_REASON ? '' : ' · ' + esc(w.reason)}</div>${when(w)}
     ${w.status === 'open' ? `<button class="btn alt full" style="min-height:46px" data-cancelwd="${esc(w.id)}">${l.cancelWd}</button>` : w.status === 'closed' ? `<button class="btn alt full" style="min-height:46px" data-readmit="${esc(w.id)}">↩ ${l.readmit}</button>` : ''}</div>`).join('');
 }
 function summaryView() {
   const l = L(), s = st.sum; if (!s) return `<div class="card muted">...</div>`;
   const k = (lab, v) => `<div class="card"><div class="kl">${lab}</div><div class="kv">${v}</div></div>`;
-  return `<div class="kpis">${k(l.sOpen, s.withdrawalsOpen)}${k(l.sClosed, s.withdrawalsClosed)}${k(l.sDoc, st.docPending)}</div>`;
+  return `<div class="kpis">${k(l.sOpen, s.withdrawalsOpen)}${k(l.sClosed, s.withdrawalsClosed)}${k(l.sDoc, st.docPending)}</div>${(o => `<h2 class="h2" style="margin:18px 4px 10px">${st.lang === 'en' ? 'Out of the camp now' : 'خارج المخيم الآن'} (${o.length})</h2>${o.length ? wdItems(o) : `<div class="card muted">${st.lang === 'en' ? 'Nobody' : 'لا أحد'}</div>`}`)(st.wds.filter(w => w.status === 'closed'))}`;
 }
 function render() {
   const l = L(); document.documentElement.lang = st.lang; document.documentElement.dir = l.dir; document.documentElement.dataset.theme = st.theme; document.title = l.title + ' — MUKHAYYAM';

@@ -101,10 +101,20 @@ async function open1(id) { $('one').innerHTML = '<section class="card muted">⏳
   if (t) $('one').innerHTML = `<section class="card"><div class="banner bad">${esc(t)}</div><button class="btn full" data-id="${esc(id)}" style="margin-top:10px">أعد المحاولة</button></section>`; }
 MKFace.use({ api: api, onHit: f => show(f.id) });
 $('fb').innerHTML = MKFace.button();
-let qt = null;
-$('q').addEventListener('input', () => { clearTimeout(qt); const v = $('q').value.trim(); if (v.length < 2) { $('res').innerHTML = ''; return; }
-  qt = setTimeout(async () => { let r = null; try { r = await api({ action: 'lookup', q: v }); } catch (e) {} if ($('q').value.trim() !== v) return;
-    $('res').innerHTML = !r || !r.success ? '<div class="muted" style="padding:8px">تعذّر الاتصال. اكتب الاسم من جديد.</div>' : r.results.length ? r.results.map(s => `<button class="n" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc([s.id, 'صف ' + s.cls, s.team].join(' · '))}</small></button>`).join('') : '<div class="muted" style="padding:8px">لا توجد نتيجة</div>'; }, 350); });
+// The names are loaded once when the page opens, so the search answers at once and «احمد» finds «أحمد». They stay in this page's memory only.
+let ALL = null, qt = null;
+const norm = t => String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/(^|\s)عبد\s+(?=\S)/g, '$1عبد').replace(/\s+/g, ' ').trim();
+async function names() { try { const r = await api(can('counter') ? { action: 'roster', mode: 'counter' } : { action: 'directory' }); if (r.success && r.students && r.students.length) { ALL = r.students.map(s => ({ id: s.id, name: s.name, cls: s.cls, team: s.team, k: ' ' + norm(s.name), t: String(s.tid || '').toLowerCase() })); find(); } } catch (e) {} }
+const MAX = 30, note = t => `<div class="muted" style="padding:10px 4px">${t}</div>`;
+function rows(l) { return l.length ? l.slice(0, MAX).map(s => `<button class="n" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc([s.id, 'صف ' + s.cls, s.team].join(' · '))}</small></button>`).join('') + (l.length > MAX ? note('النتائج ' + l.length + '. اكتب بقية الاسم.') : '') : note('لا يوجد طالب بهذا الاسم'); }
+function find() {
+  clearTimeout(qt); const v = $('q').value.trim(), n = norm(v), w = n.split(' ').filter(Boolean); if (n.length < 2) { $('res').innerHTML = ''; return; }
+  if (ALL) { const rank = s => s.id.toLowerCase() === n || s.t === n ? 0 : s.k.indexOf(' ' + n) === 0 ? 1 : w.every(x => s.k.indexOf(' ' + x) !== -1) ? 2 : w.every(x => s.k.indexOf(x) !== -1) || s.id.toLowerCase().indexOf(n) === 0 ? 3 : 9;
+    $('res').innerHTML = rows(ALL.map(s => [rank(s), s]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, 'ar')).map(x => x[1])); return; }
+  $('res').innerHTML = note('⏳ جارٍ البحث…'); // the list is not here yet: the server is asked
+  qt = setTimeout(async () => { let r = null; try { r = await api({ action: 'lookup', q: v }); } catch (e) {} if (ALL || $('q').value.trim() !== v) return; if (!r || !r.success) names(); $('res').innerHTML = r && r.success ? rows(r.results) : note('تعذّر الاتصال. تُعاد المحاولة…'); }, 350);
+}
+$('q').addEventListener('input', find); names();
 document.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) open1(b.dataset.id); });
 </script>
 </body></html>
