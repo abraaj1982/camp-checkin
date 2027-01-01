@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شاشة الطوارئ — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="ui.js" defer></script>
+<style>
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.sum div{border-radius:14px;padding:10px 4px;background:var(--soft)}.sum b{display:block;font-size:30px;line-height:1.2}.sum small{font-size:13px}
+.sum .g{background:#E3F1DE;color:#1F6B2E}.sum .r{background:#F6D9D6;color:#8C1D18}
+.big{border-radius:16px;padding:14px;text-align:center;font-weight:800;font-size:19px;line-height:1.6;margin-top:10px;background:#1F7A45;color:#fff}
+.day{font-weight:800;font-size:15px;margin:16px 0 6px;color:var(--muted)}
+.tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tg button{font:inherit;font-weight:800;font-size:16px;min-height:76px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:inherit;cursor:pointer;padding:8px 6px;line-height:1.4}
+.tg span{display:block;width:fit-content;margin:5px auto 0;font-size:13.5px;border-radius:9px;padding:2px 9px;background:#fff;color:#372A25}.tg .ok{background:#1F7A45;color:#fff}.tg .bad{background:#B3261E;color:#fff}
+.n{display:flex;align-items:center;gap:10px;width:100%;text-align:start;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:13px 8px;cursor:pointer}.n b{display:block;font-size:17px}.n small{display:block;color:var(--muted);font-size:13px}.n i{flex:none;font-style:normal;font-weight:800;font-size:14px;margin-inline-start:auto}
+.n.x{background:#F6D9D6;color:#8C1D18;border-radius:12px}.n.x small{color:inherit}
+.foot{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--card,#FFFDF7)}.foot .btn{min-height:64px;font-size:19px;background:#1F7A45;color:#fff}.foot .btn.w{background:#B3261E}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" id="homeBtn" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🚨</div><div><h1>شاشة الطوارئ</h1><p>الإخلاء: عدّ كل فريق مع مشرفه، واعرف الناقص فورًا</p></div></section>
+  <main id="app"></main>
+</div>
+<script>
+// Evacuation roll call. It reads the list once (who is in the camp now) and then works without the network.
+// The marks stay on this phone only: nothing is written to the attendance records, so a drill or an alarm never disturbs tomorrow's buses.
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+const can = p => perms.indexOf('*') !== -1 || perms.indexOf(p) !== -1;
+if (!token) location.href = 'login.html'; else if (!(can('counter') && (can('dashboard') || can('manage')))) location.href = 'hub.html';
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+(function themeInit() {
+  let th = 'light'; try { th = localStorage.getItem('mk_pref_theme') || 'light'; } catch (e) {}
+  const btn = $('themeBtn'), paint = () => { document.documentElement.dataset.theme = th; btn.textContent = th === 'light' ? '🌙 داكن' : '☀ فاتح'; };
+  btn.addEventListener('click', () => { th = th === 'light' ? 'dark' : 'light'; try { localStorage.setItem('mk_pref_theme', th); } catch (e) {} paint(); });
+  paint();
+})();
+const api = async body => {
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, body)) })).json();
+  if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
+  return r;
+};
+const KEY = 'mk_emergency', fresh = () => ({ at: 0, m: {}, t: {} }); // m: student -> 1 out with his team, 2 missing · t: team -> when it was confirmed
+let K = fresh(); try { K = Object.assign(K, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch (e) {} };
+const hm = t => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' });
+let ALL = null, TEAM = null, MISS = {}, bad = false;
+// Who should be at the meeting point: everybody recorded in the camp, and also the ones who passed the reception desk without an arrival (they may well be inside).
+const inside = s => s.state === 'boarded' || (!!s.counter && !s.state) || (!!s.counter && s.state === 'none');
+const WHERE = { withdrawn: 'خارج المخيم باستئذان', on_trip: 'في الرحلة الخارجية', departed: 'غادر إلى البيت' };
+const byName = (a, b) => a.name.localeCompare(b.name, 'ar'), of = t => ALL.filter(s => (s.team || '') === t && inside(s)).sort(byName);
+async function names() {
+  let r = null; try { r = await api({ action: 'roster', mode: 'counter' }); } catch (e) { if (e.message === 'auth') return; }
+  if (r && r.success && r.students && r.students.length) { ALL = r.students.map(s => ({ id: s.id, name: s.name, cls: s.cls, team: s.team || '', state: s.state, counter: s.counter })); bad = false; } else bad = true;
+  if (TEAM === null || !ALL) draw();
+}
+const st = t => { const l = of(t), miss = l.filter(s => K.m[s.id] === 2).length, left = l.filter(s => !K.m[s.id]).length; return { all: l.length, miss: miss, left: left }; };
+function teamBtn(t) {
+  const c = window.capOf && capOf(t), x = st(t), s = x.left ? (x.left === x.all ? [x.all + ' طالبًا', ''] : ['بقي ' + x.left + ' لم يُعدّوا', '']) : x.miss ? ['⚠ ناقص ' + x.miss + ' من ' + x.all, 'bad'] : ['✅ خرج ' + x.all, 'ok'];
+  return `<button type="button" data-team="${esc(t)}"${c ? ` style="background:${c.color};color:${c.ink}"` : ''}>${esc(t || 'بلا فريق')}<span class="${s[1]}">${s[0]}</span></button>`;
+}
+function main() {
+  const l = ALL.filter(inside), out = l.filter(s => K.m[s.id] === 1).length, miss = l.filter(s => K.m[s.id] === 2).sort(byName), left = l.length - out - miss.length;
+  const all = [...new Set(l.map(s => s.team))], used = {}, g = Object.keys(TEAM_NAMES_).map(k => [k, TEAM_NAMES_[k].split('|').map(n => all.find(t => teamKey_(t) === teamKey_(n))).filter(x => x !== undefined)]);
+  g.forEach(x => x[1].forEach(t => { used[t] = 1; })); g.push(['', all.filter(t => !used[t])]);
+  return `<section class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin-bottom:8px">في المخيم الآن: ${l.length} طالبًا${K.at ? ` <span class="muted" style="font-size:13px">· بدأ العدّ ${hm(K.at)}</span>` : ''}</div>
+    <div class="sum"><div class="g"><b>${out}</b><small>خرجوا</small></div><div class="r"><b>${miss.length}</b><small>ناقصون</small></div><div><b>${left}</b><small>لم يُعدّوا بعد</small></div></div>
+    ${l.length && !left && !miss.length ? `<div class="big" id="done">✅ خرج الجميع: ${out} طالبًا</div>` : ''}</section>
+    ${miss.length ? `<section class="card" id="miss" style="border:2px solid #B3261E"><h2 class="h2" style="color:#B3261E">⚠ ابحثوا عنهم الآن (${miss.length})</h2>${miss.map(s => `<div class="n"><div><b>${esc(s.name)}</b><small>${esc([s.team, 'صف ' + s.cls, s.id].join(' · '))}</small></div><button class="btn" style="margin-inline-start:auto;flex:none;background:#1F7A45;color:#fff" data-found="${esc(s.id)}">وجدناه ✓</button></div>`).join('')}</section>` : ''}
+    <section class="card"><div class="muted" style="font-size:14px">اضغط الفريق الذي وصل إلى نقطة التجمع.</div>${g.filter(x => x[1].length).map(x => `<div class="day">${x[0] ? 'الصفوف ' + x[0] : 'فرق أخرى'}</div><div class="tg">${x[1].map(teamBtn).join('')}</div>`).join('')}
+    ${K.at ? '<button class="btn alt full" id="again" style="margin-top:18px">ابدأ العدّ من جديد (في هذا الجوال فقط)</button>' : ''}</section>`;
+}
+const footer = () => { const n = of(TEAM).length, k = of(TEAM).filter(s => MISS[s.id]).length; return `<button class="btn full${k ? ' w' : ''}" id="ok">${k ? `تأكيد: خرج ${n - k}، وناقص ${k}` : `✅ تأكيد خروج الفريق كاملًا (${n})`}</button>`; };
+function teamView() {
+  const t = TEAM, l = of(t), c = window.capOf && capOf(t), away = ALL.filter(s => s.team === t && !inside(s)).sort(byName);
+  return `<section class="card"><button class="btn alt full" id="back">↩ كل الفرق</button>
+    <div style="border-radius:16px;padding:12px;margin:10px 0;text-align:center;border:1px solid var(--line);${c ? `background:${c.color};color:${c.ink}` : 'background:var(--soft)'}"><div style="font-size:22px;font-weight:800">${esc(t || 'بلا فريق')}</div><div style="font-weight:700">المطلوب عند نقطة التجمع: ${l.length}</div></div>
+    <div class="banner warn">نادِ الأسماء، واضغط اسم الطالب <b>غير الموجود</b> فقط، ثم اضغط التأكيد في الأسفل.</div>
+    <div id="list">${l.map(s => `<button type="button" class="n${MISS[s.id] ? ' x' : ''}" data-id="${esc(s.id)}"><div><b>${esc(s.name)}</b><small>${esc(['صف ' + s.cls, s.id].join(' · '))}${s.state === 'boarded' ? '' : ' · ⚠ لم يُسجَّل وصوله، تأكد منه'}</small></div><i>${MISS[s.id] ? '✕ غير موجود' : ''}</i></button>`).join('')}</div>
+    <div class="foot" id="foot">${footer()}</div>
+    ${K.t[t] ? '<button class="btn alt full" id="undo">إلغاء تأكيد هذا الفريق</button>' : ''}
+    ${away.length ? `<details style="margin-top:12px"><summary class="muted">ليسوا في المخيم حسب النظام (${away.length})</summary>${away.map(s => `<div class="n" style="cursor:default"><div><b>${esc(s.name)}</b><small>${esc(WHERE[s.state] || 'لم يُسجَّل وصوله')}</small></div></div>`).join('')}</details>` : ''}</section>`;
+}
+function draw() {
+  $('app').innerHTML = (bad ? `<div class="banner bad">تعذّر تحميل الأسماء${ALL ? '. الأسماء الظاهرة من آخر تحميل' : ''}.</div><button class="btn full" id="retry" style="margin:8px 0">أعد المحاولة</button>` : '') + (!ALL ? (bad ? '' : '<section class="card muted">⏳ جارٍ تحميل الأسماء…</section>') : TEAM === null ? main() : teamView());
+}
+function openTeam(t) { TEAM = t; MISS = {}; of(t).forEach(s => { if (K.m[s.id] === 2) MISS[s.id] = 1; }); draw(); scrollTo(0, 0); }
+function closeTeam() { TEAM = null; draw(); scrollTo(0, 0); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.team !== undefined) openTeam(d.team);
+  else if (d.id) { if (MISS[d.id]) delete MISS[d.id]; else MISS[d.id] = 1; b.classList.toggle('x', !!MISS[d.id]); b.querySelector('i').textContent = MISS[d.id] ? '✕ غير موجود' : ''; $('foot').innerHTML = footer(); }
+  else if (d.found) { K.m[d.found] = 1; keep(); draw(); }
+  else if (b.id === 'ok') { const now = Date.now(); if (!K.at) K.at = now; of(TEAM).forEach(s => { K.m[s.id] = MISS[s.id] ? 2 : 1; }); K.t[TEAM] = now; keep(); closeTeam(); }
+  else if (b.id === 'undo') { of(TEAM).forEach(s => { delete K.m[s.id]; }); delete K.t[TEAM]; keep(); closeTeam(); }
+  else if (b.id === 'back') closeTeam();
+  else if (b.id === 'retry') { bad = false; draw(); names(); }
+  else if (b.id === 'again') { if (confirm('هل تبدأ العدّ من جديد؟ تُمسح علامات العدّ من هذا الجوال فقط، ولا يتغير أي سجل.')) { K = fresh(); keep(); closeTeam(); names(); } }
+});
+draw(); names();
+</script>
+</body></html>
