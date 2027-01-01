@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="fast.js"></script>
 <script src="ui.js" defer></script>
+<script src="face.js" defer></script>
 <script src="outbox.js"></script>
 <script src="calls.js" defer></script>
 <style>
@@ -89,15 +90,30 @@ function onQ(v) {
   if (v.trim().length < 1) { st.results = []; return renderResults(); }
   qTimer = setTimeout(async () => { try { const r = await api({ action: 'custodyFind', q: v.trim() }); if (r.success && st.q === v) { st.results = r.results; renderResults(); } } catch (e) {} }, 300);
 }
-function pick(id) { const s = st.results.find(x => x.id === id) || (st.cur && st.cur.id === id ? st.cur : null); if (!s) return; st.cur = s; st.guardian = ''; st.reason = ''; st.msg = null; render(); phoneLoad(id); }
+function pick(id) { const s = st.results.find(x => x.id === id) || (st.cur && st.cur.id === id ? st.cur : null); if (!s) return; st.cur = s; st.face = null; st.guardian = ''; st.reason = ''; st.msg = null; render(); phoneLoad(id); }
+// The face camera (face.js) only says who he is: his card opens with his photo and his phone. Nothing is recorded.
+const canFace = () => can('counter') || can('checkin');
+function faceOpen() {
+  MKFace.open({ api: api, onPhoto: (id, u) => { if (st.face && st.face.id === id) { st.face.photo = u; render(); } }, onHit: async f => {
+    st.face = f; st.cur = null; st.q = ''; st.results = []; st.guardian = ''; st.reason = ''; st.msg = null; delete phones[f.id]; phoneLoad(f.id); faceCard(f); toCard();
+  } });
+}
+const toCard = () => { const e = $('stuCard'); if (e) e.scrollIntoView({ block: 'start' }); }; // his photo and his phone first, without scrolling
+async function faceCard(f) { f.fail = false; render(); try { const r = await api({ action: 'custodyFind', q: f.id }), h = r.success && r.results.find(x => x.id === f.id); if (st.face !== f) return; if (h) st.cur = h; else f.fail = true; } catch (e) { f.fail = true; } if (st.face === f) { render(); toCard(); } }
 // Did he hand in a phone at the reception point? Recorded there; shown here so it is not forgotten when he leaves.
 const phones = {};
-async function phoneLoad(id) { if (!can('counter') && !can('checkin')) return; try { const r = await api({ action: 'lookup', q: id }); const h = r.success && r.results.find(x => x.id === id); if (h) { phones[id] = h.counter ? (h.counter.phone ? 'yes' : 'no') : 'none'; const e = $('phTag'); if (e && st.cur && st.cur.id === id) e.innerHTML = phoneTag(id); } } catch (e) {} }
-function phoneTag(id) { const p = phones[id], en = st.lang === 'en'; return !p ? '' : `<span class="pill ${p === 'yes' ? 'warn' : ''}">${p === 'yes' ? (en ? '📱 Has a phone' : '📱 عنده هاتف') : p === 'no' ? (en ? 'No phone' : 'بلا هاتف') : (en ? '📱 Phone: not recorded' : '📱 الهاتف: غير مسجَّل')}</span>`; }
+async function phoneLoad(id) { if (!canFace()) return; if (!phones[id] || phones[id] === 'fail') phones[id] = 'wait'; phonePaint(id); try { const r = await api({ action: 'lookup', q: id }); const h = r.success && r.results.find(x => x.id === id); phones[id] = h ? (h.counter ? (h.counter.phone ? 'yes' : 'no') : 'none') : 'fail'; } catch (e) { phones[id] = 'fail'; } phonePaint(id); }
+function phonePaint(id) { const e = $('phTag'); if (e && e.dataset.id === id) e.innerHTML = phoneTag(id); }
+function phoneTag(id) { const p = phones[id], en = st.lang === 'en'; if (!p) return '';
+  const t = { yes: ['#8A4B00', '#FCE3BF', '📱 عنده هاتف (استُلم عند الدخول)', '📱 Has a phone (handed in on arrival)'], no: ['#1F6B2E', '#E3F1DE', 'لا يوجد عنده هاتف', 'No phone'], none: ['#8C1D18', '#F6D9D6', '📱 الهاتف غير مسجَّل. اسأل الطالب', '📱 Phone not recorded. Ask the student'], wait: ['#5B4B40', '#EFE6D2', '⏳ جارٍ التحقق من الهاتف…', '⏳ Checking the phone…'], fail: ['#8C1D18', '#F6D9D6', 'تعذّر التحقق من الهاتف', 'Could not check the phone'] }[p];
+  return `<div class="phBox" data-state="${p}" style="margin-top:10px;padding:12px;border-radius:14px;background:${t[1]};color:${t[0]};font-weight:800;font-size:19px;text-align:center">${t[en ? 3 : 2]}</div>${p === 'fail' ? `<button class="btn alt full" style="margin-top:8px;min-height:44px" data-phretry="${esc(id)}">${en ? 'Try again' : 'أعد المحاولة'}</button>` : ''}`; }
+const phoneBox = id => `<div id="phTag" data-id="${esc(id)}">${phoneTag(id)}</div>`;
+const facePic = id => st.face && st.face.id === id && st.face.photo ? `<img src="${esc(st.face.photo)}" alt="" style="width:96px;height:120px;object-fit:cover;border-radius:14px;flex:none">` : '';
+const faceAsk = id => facePic(id) ? `<div class="muted" style="font-size:13px;margin-top:6px">${st.lang === 'en' ? 'Found by his face. Make sure the photo is his.' : 'عُرف من وجهه. تأكد أن الصورة له.'}</div>` : '';
 async function approve() {
   if (st.busy) return; st.busy = true; say('ok', '⏳ جاري الحفظ…'); render();
   try { const r = await api({ action: 'withdrawStart', studentId: st.cur.id, guardian: st.guardian, reason: st.reason, clientId: uid() });
-    if (r.success) { say('ok', L().sentOk(st.cur.name)); st.cur = null; st.q = ''; st.results = []; st.guardian = ''; st.reason = ''; loadAll().then(render); }
+    if (r.success) { say('ok', L().sentOk(st.cur.name)); st.cur = null; st.face = null; st.q = ''; st.results = []; st.guardian = ''; st.reason = ''; loadAll().then(render); }
     else say('bad', errText(r));
   } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
   st.busy = false; render();
@@ -147,13 +163,13 @@ function resultsHtml() {
 function renderResults() { const e = $('qres'); if (e) e.innerHTML = resultsHtml(); }
 function newView() {
   const l = L(), c = st.cur;
-  const card = !c ? '' : (c.withdrawal
-    ? `<section class="card"><div class="big2">${esc(c.name)}</div><div class="muted" style="font-size:13px">${esc(c.id)}</div><div id="phTag" style="margin-top:6px">${phoneTag(c.id)}</div><div class="item" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${l.openNow}</b><span class="pill warn">${l.open}</span></div><div class="muted" style="margin:6px 0">${l.recvBy}: ${esc(c.withdrawal.guardian)} · ${esc(c.withdrawal.reason)}</div><button class="btn alt full" data-cancelwd="${esc(c.withdrawal.id)}">${l.cancelWd}</button></div></section>`
-    : `<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><div class="muted" style="font-size:13px">${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="pill">${esc(c.team)}</span><span class="pill">${l.bus(esc(c.bus))}</span><span id="phTag">${phoneTag(c.id)}</span></div></div><button class="tool" data-clear="1" aria-label="x">✕</button></div>
+  const f = st.face, card = !c ? (!f ? '' : `<section class="card"><div style="display:flex;gap:12px;align-items:center">${facePic(f.id)}<div style="min-width:0"><div class="muted" style="font-size:13px">${esc(f.id)}</div><div class="big2">${esc(f.name)}</div></div></div>${phoneBox(f.id)}${f.fail ? `<div class="banner bad" style="margin-top:10px">${l.error}</div><button class="btn alt full" style="margin-top:8px" data-faceretry="1">${st.lang === 'en' ? 'Try again' : 'أعد المحاولة'}</button>` : `<div class="muted" style="margin-top:10px">⏳ ${st.lang === 'en' ? 'Opening his card…' : 'جارٍ فتح بطاقته…'}</div>`}</section>`) : (c.withdrawal
+    ? `<section class="card"><div style="display:flex;gap:12px;align-items:center">${facePic(c.id)}<div style="min-width:0"><div class="big2">${esc(c.name)}</div><div class="muted" style="font-size:13px">${esc(c.id)}</div></div></div>${faceAsk(c.id)}${phoneBox(c.id)}<div class="item" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${l.openNow}</b><span class="pill warn">${l.open}</span></div><div class="muted" style="margin:6px 0">${l.recvBy}: ${esc(c.withdrawal.guardian)} · ${esc(c.withdrawal.reason)}</div><button class="btn alt full" data-cancelwd="${esc(c.withdrawal.id)}">${l.cancelWd}</button></div></section>`
+    : `<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">${facePic(c.id)}<div style="flex:1;min-width:0"><div class="muted" style="font-size:13px">${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="pill">${esc(c.team)}</span><span class="pill">${l.bus(esc(c.bus))}</span></div></div><button class="tool" data-clear="1" aria-label="x">✕</button></div>${faceAsk(c.id)}${phoneBox(c.id)}
        <label class="lbl" for="g" style="margin-top:12px">${l.guardian}</label><input id="g" type="text" value="${esc(st.guardian)}" maxlength="60" autocomplete="off" placeholder="${esc(l.guardianPh)}">
        <label class="lbl" for="rs" style="margin-top:8px">${l.reason}</label><input id="rs" type="text" value="${esc(st.reason)}" maxlength="200" autocomplete="off">
        <button class="btn go full" style="margin-top:12px" data-approve="1" ${st.guardian.trim().length < 2 || st.reason.trim().length < 3 ? 'disabled' : ''}>${l.approve}</button></section>`);
-  return `${docPendingBlock()}<section class="card"><label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off"><div id="qres" style="margin-top:6px">${resultsHtml()}</div></section>${card}`;
+  return `${docPendingBlock()}<section class="card">${canFace() ? `<button class="btn full" id="faceBtn" data-face="1" style="min-height:72px;font-size:21px;background:#1F7A45;color:#fff;margin-bottom:14px">☺ ${st.lang === 'en' ? 'Read the face' : 'قراءة الوجه'}</button>` : ''}<label class="lbl" for="q">${canFace() ? (st.lang === 'en' ? 'Or: ' : 'أو: ') : ''}${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off"><div id="qres" style="margin-top:6px">${resultsHtml()}</div></section><div id="stuCard" style="scroll-margin-top:8px">${card}</div>`;
 }
 function docCard(x) {
   const l = L(), pend = x.status === 'pending', ret = st.retId === x.id;
@@ -212,7 +228,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.tab) setTab(d.tab);
   else if (d.pick) pick(d.pick);
-  else if (d.clear) { st.cur = null; st.msg = null; render(); }
+  else if (d.face) faceOpen();
+  else if (d.faceretry) { if (st.face) { faceCard(st.face); phoneLoad(st.face.id); } }
+  else if (d.phretry) phoneLoad(d.phretry);
+  else if (d.clear) { st.cur = null; st.face = null; st.msg = null; render(); }
   else if (d.approve) approve();
   else if (d.cancelwd) cancelWd(d.cancelwd);
   else if (d.readmit) readmit(d.readmit);
