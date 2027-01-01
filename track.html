@@ -20,6 +20,7 @@
 #one [data-mkfbox] img{width:130px!important;height:162px!important}
 .day{font-weight:800;font-size:15px;margin:16px 0 4px;color:var(--muted)}
 .ev{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}.ev:last-child{border:0}.ev time{flex:none;width:52px;font-weight:800;font-size:16px}.ev i{flex:none;font-style:normal;font-size:20px;line-height:1.3}.ev b{display:block;font-size:16px}.ev small{color:var(--muted);font-size:12.5px}
+.tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tg button{font:inherit;font-weight:800;font-size:16px;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:inherit;cursor:pointer;padding:6px}
 .n{display:block;width:100%;text-align:start;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 4px;cursor:pointer}.n small{display:block;color:var(--muted);font-size:13px}
 </style>
 </head>
@@ -30,7 +31,7 @@
     <div class="tools"><a class="tool" id="homeBtn" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
   <section class="hero compact"><div class="ic" aria-hidden="true">🧭</div><div><h1>حركة الطالب</h1><p>وجّه الكاميرا إلى وجهه، وتظهر حركته كلها في المخيم</p></div></section>
-  <main id="app"><section class="card"><div id="fb"></div><label class="lbl" for="q">أو ابحث بالاسم أو الرقم</label><input id="q" type="search" autocomplete="off"><div id="res"></div></section><div id="one"></div></main>
+  <main id="app"><section class="card"><div id="fb"></div><button type="button" class="btn alt full" id="tmBtn" style="margin-top:10px;min-height:56px;font-size:18px">👥 طلاب الفريق</button><label class="lbl" for="q">أو ابحث بالاسم أو الرقم</label><input id="q" type="search" autocomplete="off"><div id="res"></div></section><div id="one"></div></main>
 </div>
 <script>
 // Read only: who he is (face.js or a name), where he is now (lookup) and everything recorded about him (history). Nothing is saved, here or on the server's records.
@@ -75,8 +76,10 @@ function lines(l) {
     const h = k === day ? '' : `<div class="day">${esc(fmt(e.time, { weekday: 'long', day: 'numeric', month: 'long' }))}</div>`; day = k;
     return `${h}<div class="ev" data-kind="${esc(e.kind)}"><time>${hm(e.time)}</time><i>${x[0]}</i><div><b>${esc(x[1])}</b><small>${esc([x[2], e.by ? 'سجّله: ' + e.by : ''].filter(Boolean).join(' · '))}</small></div></div>`; }).join('');
 }
-function nowBox(s) {
-  const t = { withdrawn: ['🚪 خارج المخيم باستئذان', '#F6D9D6', '#8C1D18'], on_trip: ['🏔️ في الرحلة الخارجية', '#FCE3BF', '#8A4B00'], departed: ['🏠 غادر المخيم', '#EFE6D2', '#5B4B40'], boarded: ['✓ موجود في المخيم', '#E3F1DE', '#1F6B2E'] }[s.state] || [s.counter ? '⚠ مرّ على الاستلام ولم يُسجَّل وصوله' : '✕ لم يُسجَّل وصوله', '#F6D9D6', '#8C1D18'];
+function where(s) {
+  return { withdrawn: ['🚪 خارج المخيم باستئذان', '#F6D9D6', '#8C1D18'], on_trip: ['🏔️ في الرحلة الخارجية', '#FCE3BF', '#8A4B00'], departed: ['🏠 غادر المخيم', '#EFE6D2', '#5B4B40'], boarded: ['✓ موجود في المخيم', '#E3F1DE', '#1F6B2E'] }[s.state] || [s.counter ? '⚠ مرّ على الاستلام ولم يُسجَّل وصوله' : '✕ لم يُسجَّل وصوله', '#F6D9D6', '#8C1D18'];
+}
+function nowBox(s) { const t = where(s);
   return `<div class="now" id="now" style="background:${t[1]};color:${t[2]}">${t[0]}</div>`;
 }
 // Did he ask to leave? An approved exit that the gate has not confirmed yet is not a movement, so it is read from the gate's own answer.
@@ -85,14 +88,9 @@ function leave(s, l, g) {
   const t = g && g.exit === 'approved' ? 'معه إذن خروج، ولم يخرج بعد' : !out ? (g ? 'لم يستأذن' : 'لم يخرج باستئذان') : 'استأذن وخرج ' + w(out) + (s.state === 'withdrawn' || !back ? '، ولم يرجع' : '، ورجع ' + w(back));
   return `<div id="leave" style="text-align:center;font-weight:700;padding:6px 0">الاستئذان: ${esc(t)}</div>`;
 }
-// The colour of each team, as in the registration tab (the same team always has the same colour).
-const TEAM_COL = [['رمادي فاتح', '#D3D3D3', 'خاتم الأنبياء|الإحسان|جبل شمس'], ['عنّابي', '#7B1E2B', 'سيد الأوصياء|كظم الغيظ|جبل سمحان'], ['أزرق ملكي', '#2B4FC7', 'الكوثر|التقوى|الجبل الأخضر'], ['كحلي', '#14224F', 'معز المؤمنين|الإيثار|جبل حفيت'],
-  ['أزرق فاتح', '#A9D3EE', 'سفينة النجاة|المودة'], ['برتقالي فاقع', '#FF6A13', 'ذو الثفنات|الصدق'], ['أسود', '#151515', 'الشاكر|الحياء'], ['كاكي', '#C3B091', 'الفاضل|العفو'], ['أخضر غامق', '#14532D', 'الصابر|الحلم'], ['أصفر ليموني', '#FFF44F', 'أنيس النفوس|التسامح'],
-  ['برتقالي', '#F59322', 'المنتجب|جبل الكور'], ['سماوي', '#62C1EC', 'الناصح|جبل القرا'], ['أخضر فاتح', '#90D98A', 'السراج|جبل مدر'], ['أصفر', '#FFD60A', 'المؤمل'], ['أحمر', '#D32121', 'التواضع'], ['رمادي', '#808080', 'حسن الذكر']];
-function teamBar(team) {
-  if (!team) return ''; const k = t => String(t).replace(/[\u064B-\u0652]/g, '').trim(), c = TEAM_COL.find(x => x[2].split('|').indexOf(k(team)) !== -1);
-  const n = c ? parseInt(c[1].slice(1), 16) : 0, dark = c && (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 < 125;
-  return `<div id="team" style="border-radius:16px;padding:12px;margin:10px 0;text-align:center;border:1px solid var(--line);${c ? `background:${c[1]};color:${dark ? '#fff' : '#1E1714'}` : 'background:var(--soft)'}"><div style="font-size:13px">الفريق</div><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(team)}</div>${c ? `<div style="font-size:15px;font-weight:700">اللون: ${c[0]}</div>` : ''}</div>`;
+function teamBar(team) { // the colours are in ui.js (capOf), the same the reception desk uses
+  if (!team) return ''; const c = capOf(team);
+  return `<div id="team" style="border-radius:16px;padding:12px;margin:10px 0;text-align:center;border:1px solid var(--line);${c ? `background:${c.color};color:${c.ink}` : 'background:var(--soft)'}"><div style="font-size:13px">الفريق</div><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(team)}</div>${c ? `<div style="font-size:15px;font-weight:700">اللون: ${esc(c.name)}</div>` : ''}</div>`;
 }
 let seq = 0;
 async function show(id) { // returns a text when it fails
@@ -102,30 +100,45 @@ async function show(id) { // returns a text when it fails
   if (!h.success || !s) return h.code === 'NOT_FOUND' || (h.success && k.success) ? 'لم يُعثر على الطالب.' : 'تعذّر تحميل حركته.';
   h.events.sort((a, b) => new Date(a.time) - new Date(b.time));
   const inCamp = h.events.filter(e => dayKey(e.time) >= CAMP), old = h.events.filter(e => dayKey(e.time) < CAMP);
-  $('q').value = ''; $('res').innerHTML = '';
+  $('q').value = ''; $('res').innerHTML = TEAM ? `<button class="btn alt full" id="tback" style="margin-top:10px">↩ طلاب فريق ${esc(TEAM)}</button>` : ''; OPEN = true;
   const busN = b => !b ? 'بلا باص' : /^\d+$/.test(b) ? 'باص ' + b : b, home = s.back || (s.guardian ? 'ولي الأمر' : s.bus), D = (n, v) => v ? `<div><small>${n}</small><b>${esc(v)}</b></div>` : '';
   $('one').innerHTML = `<section class="card"><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(s.name)}</div>${MKFace.box(s.id)}${teamBar(s.team)}<div class="dt">${D('الصف', s.cls)}${D('باص الرجوع', busN(home))}${D('رقم الطالب', s.id)}${D('رقم التدريس', s.tid)}</div>${nowBox(s)}${leave(s, inCamp, g && g.success && (g.results || []).find(x => x.id === id))}
     <div id="evs">${inCamp.length ? lines(inCamp) : '<div class="muted" style="padding:10px 0">لا توجد له أي حركة مسجَّلة في المخيم.</div>'}</div>
     ${old.length ? `<details style="margin-top:12px"><summary class="muted">قبل المخيم (${old.length})</summary>${lines(old)}</details>` : ''}</section>`;
 }
 async function open1(id) { $('one').innerHTML = '<section class="card muted">⏳ جارٍ تحميل حركته…</section>'; let t; try { t = await show(id); } catch (e) { if (e.message === 'auth') return; t = 'تعذّر الاتصال.'; }
+  if (!t) $('one').scrollIntoView({ block: 'start' });
   if (t) $('one').innerHTML = `<section class="card"><div class="banner bad">${esc(t)}</div><button class="btn full" data-id="${esc(id)}" style="margin-top:10px">أعد المحاولة</button></section>`; }
-MKFace.use({ api: api, onHit: f => show(f.id) });
+MKFace.use({ api: api, onHit: f => { TEAM = null; return show(f.id); } });
 $('fb').innerHTML = MKFace.button();
 // The names are loaded once when the page opens, so the search answers at once and «احمد» finds «أحمد». They stay in this page's memory only.
-let ALL = null, qt = null;
+let ALL = null, qt = null, OPEN = false, TEAM = null; // OPEN: one student is on the screen. TEAM: null = not asked, '' = choosing, or the chosen team
 const norm = t => String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/(^|\s)عبد\s+(?=\S)/g, '$1عبد').replace(/\s+/g, ' ').trim();
-async function names() { try { const r = await api(can('counter') ? { action: 'roster', mode: 'counter' } : { action: 'directory' }); if (r.success && r.students && r.students.length) { ALL = r.students.map(s => ({ id: s.id, name: s.name, cls: s.cls, team: s.team, k: ' ' + norm(s.name), t: String(s.tid || '').toLowerCase() })); find(); } } catch (e) {} }
+async function names() { try { const r = await api(can('counter') ? { action: 'roster', mode: 'counter' } : { action: 'directory' }); if (r.success && r.students && r.students.length) { ALL = r.students.map(s => ({ id: s.id, name: s.name, cls: s.cls, team: s.team, k: ' ' + norm(s.name), t: String(s.tid || '').toLowerCase(), state: s.state, counter: s.counter })); if (!OPEN) find(); } } catch (e) {} if (!ALL && TEAM !== null) $('res').innerHTML = note('تعذّر تحميل الأسماء. اضغط «طلاب الفريق» مرة أخرى.'); }
 const MAX = 30, note = t => `<div class="muted" style="padding:10px 4px">${t}</div>`;
+// The teams of the list itself, by grades; the students of the chosen one with where each is now.
+function teams() {
+  const all = [...new Set(ALL.map(s => s.team).filter(Boolean))], used = {}, btn = t => { const c = capOf(t); return `<button type="button" data-team="${esc(t)}"${c ? ` style="background:${c.color};color:${c.ink}"` : ''}>${esc(t)}</button>`; };
+  const g = Object.keys(TEAM_NAMES_).map(k => [k, TEAM_NAMES_[k].split('|').map(n => all.find(t => teamKey_(t) === teamKey_(n))).filter(Boolean)]); g.forEach(x => x[1].forEach(t => { used[t] = 1; })); g.push(['', all.filter(t => !used[t])]);
+  return g.filter(x => x[1].length).map(x => `<div class="day">${x[0] ? 'الصفوف ' + x[0] : 'فرق أخرى'}</div><div class="tg">${x[1].map(btn).join('')}</div>`).join('');
+}
+function teamList(t) {
+  const l = ALL.filter(s => s.team === t).sort((a, b) => a.name.localeCompare(b.name, 'ar')), n = {}; l.forEach(s => { if (s.state) { const w = where(s)[0]; n[w] = (n[w] || 0) + 1; } });
+  return '<button class="btn alt full" data-team="" style="margin-top:10px">↩ كل الفرق</button>' + teamBar(t) + `<div style="font-weight:800;padding:4px">عدد الطلاب: ${l.length}</div><div class="muted" style="padding:0 4px 6px">${Object.keys(n).map(w => esc(w) + ': ' + n[w]).join('<br>')}</div>` +
+    l.map(s => { const w = s.state ? where(s) : null; return `<button class="n" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc([s.id, 'صف ' + s.cls].join(' · '))}</small>${w ? `<small style="display:inline-block;background:${w[1]};color:${w[2]};border-radius:8px;padding:1px 8px;margin-top:3px;font-weight:700">${w[0]}</small>` : ''}</button>`; }).join('');
+}
 function rows(l) { return l.length ? l.slice(0, MAX).map(s => `<button class="n" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc([s.id, 'صف ' + s.cls, s.team].join(' · '))}</small></button>`).join('') + (l.length > MAX ? note('النتائج ' + l.length + '. اكتب بقية الاسم.') : '') : note('لا يوجد طالب بهذا الاسم'); }
 function find() {
-  clearTimeout(qt); const v = $('q').value.trim(), n = norm(v), w = n.split(' ').filter(Boolean); if (n.length < 2) { $('res').innerHTML = ''; return; }
+  clearTimeout(qt); OPEN = false; if (TEAM !== null) { $('res').innerHTML = !ALL ? note('⏳ جارٍ تحميل الأسماء…') : TEAM ? teamList(TEAM) : teams(); return; } const v = $('q').value.trim(), n = norm(v), w = n.split(' ').filter(Boolean); if (n.length < 2) { $('res').innerHTML = ''; return; }
   if (ALL) { const rank = s => s.id.toLowerCase() === n || s.t === n ? 0 : s.k.indexOf(' ' + n) === 0 ? 1 : w.every(x => s.k.indexOf(' ' + x) !== -1) ? 2 : w.every(x => s.k.indexOf(x) !== -1) || s.id.toLowerCase().indexOf(n) === 0 ? 3 : 9;
     $('res').innerHTML = rows(ALL.map(s => [rank(s), s]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, 'ar')).map(x => x[1])); return; }
   $('res').innerHTML = note('⏳ جارٍ البحث…'); // the list is not here yet: the server is asked
   qt = setTimeout(async () => { let r = null; try { r = await api({ action: 'lookup', q: v }); } catch (e) {} if (ALL || $('q').value.trim() !== v) return; if (!r || !r.success) names(); $('res').innerHTML = r && r.success ? rows(r.results) : note('تعذّر الاتصال. تُعاد المحاولة…'); }, 350);
 }
-$('q').addEventListener('input', find); names();
-document.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) open1(b.dataset.id); });
+$('q').addEventListener('input', () => { TEAM = null; find(); });
+function team(t) { TEAM = t; $('q').value = ''; $('one').innerHTML = ''; seq++; find(); if (t || !ALL) names(); } // shown at once, then brought up to date
+$('tmBtn').addEventListener('click', () => team(TEAM === '' && ALL ? null : ''));
+names();
+document.addEventListener('click', e => { const g = e.target.closest('[data-team]'); if (g) { team(g.dataset.team); return; } if (e.target.id === 'tback') { team(TEAM); return; } const b = e.target.closest('[data-id]'); if (b) open1(b.dataset.id); });
 </script>
 </body></html>
