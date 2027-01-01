@@ -368,14 +368,14 @@ const tripDayOk = x => !x.startMs || (muscatDay(x.startMs) === muscatDay() && Da
 const tripDayMsg = x => TT('تجربة: لم يُحفظ شيء. التسجيل مفتوح طوال نهار ' + x.day + '.', 'Trial: nothing was saved. Recording is open all day on ' + x.day + '.');
 const tripDup = x => x.dir === 'out' ? TT('خروجه في الرحلة مسجَّل من قبل.', 'His trip exit is already recorded.') : TT('هو مسجَّل داخل المخيم بالفعل.', 'He is already recorded inside the camp.');
 const tripRec = x => x.dir === 'out' ? TT('تسجيل الخروج', 'Record exit') : TT('تسجيل الرجوع', 'Record return');
-let tripNames = [], trT = null;
+let tripNames = [], trT = null, tripNamesP = null;
 async function tripStart() {
   st.tripOn = true; try { history.replaceState(null, '', '#trip'); } catch (e) {} st.method = 'name'; st.cur = null; st.last = null; st.banner = null; st.stageId = ''; render();
   if (!st.roster || st.roster.busMissing || !st.roster.stages) { // any bus will do: the server only needs one to answer
     if (st.roster) { st.roster = null; st.pick = ''; await refreshRoster(); }
     const b = (st.buses || []).find(x => /^\d+$/.test(String(x.bus))); if (b) { st.pick = String(b.bus); store.set('pick', st.pick); await refreshRoster(); }
   }
-  paintHero(); render(); tripLoadNames();
+  paintHero(); render(); tripNamesP = tripLoadNames();
 }
 async function tripLoadNames() { // the students of the other buses (name, class, team, on the trip or not), so the search shows the class and forgives the spelling (احمد = أحمد)
   if (!navigator.onLine) return;
@@ -644,22 +644,27 @@ async function faceCheck(cv) {
 // Students of the OTHER buses: looked for only when the face is not one of this bus. The phone keeps their face numbers, not their photos.
 let OF = { epoch: '', map: {} }, OP = {}, ofBusy = false, ofAt = 0, ofNote = '', ofHits = [], ofBest = 9;
 if (MODE === 'bus') { const o0 = store.get('facesOther', null); if (o0 && o0.map) OF = o0; }
+// On the trip screen the students registered for the trip are prepared FIRST: with the newest photos first, they came after the whole Friday arrival.
+const tripOn = id => { const x = chosenStage(), s = rosterFind(id) || tripNames.find(y => y.id === id); return !!(x && s && (s.stagesOk || []).indexOf(x.id) !== -1); };
+let ofIds = [];
+function tripReady() { const own = faceCands().filter(x => tripOn(x.id)), oth = ofIds.filter(id => !rosterFind(id) && tripOn(id)); return { done: own.filter(x => FD[x.id]).length + oth.filter(id => OF.map[id]).length, total: own.length + oth.length }; }
 async function otherFaces() {
   if (ofBusy || !navigator.onLine || Date.now() - ofAt < 45000) return; ofBusy = true; ofAt = Date.now();
   try {
     const q = { action: 'photoGet', list: true }; if (picks && st.pick) q.bus = st.pick;
     const r = await api(q); if (!r || !r.success || !r.others) return; // an older server: nothing more to look in
     if (OF.epoch !== String(r.epoch || '')) OF = { epoch: String(r.epoch || ''), map: {} };
+    ofIds = r.others.map(o => o.id); if (st.tripOn && tripNamesP) await Promise.race([tripNamesP, new Promise(z => setTimeout(z, 20000))]);
     const live = {}; r.others.forEach(o => { live[o.id] = 1; const f = OF.map[o.id]; if (f) { f.name = o.name; f.bus = o.bus; f.team = o.team; } });
     Object.keys(OF.map).forEach(id => { if (!live[id]) delete OF.map[id]; });
-    const todo = r.others.filter(o => !OF.map[o.id] || OF.map[o.id].at !== o.at).sort((a, b) => b.at - a.at); // the latest first
+    const todo = r.others.filter(o => !OF.map[o.id] || OF.map[o.id].at !== o.at).sort((a, b) => (st.tripOn ? tripOn(b.id) - tripOn(a.id) : 0) || b.at - a.at); // the latest first (on the trip: its own students before all)
     for (let i = 0; i < todo.length && faceOn; i += 15) {
       const part = todo.slice(i, i + 15), g = await api({ action: 'photoGet', ids: part.map(o => o.id) }); if (!g || !g.success) break;
       for (let j = 0; j < part.length && faceOn; j++) { const o = part[j], u = (g.photos || {})[o.id]; if (!u) continue; ofNote = LK().fOthers(i + j + 1, todo.length); OP[o.id] = u; OF.map[o.id] = { at: o.at, name: o.name, bus: o.bus, team: o.team, d: await descOfImg(u) }; }
       store.set('facesOther', OF);
     }
     store.set('facesOther', OF);
-  } catch (e) {} finally { ofBusy = false; ofNote = ''; faceUi(); }
+  } catch (e) {} finally { ofBusy = false; ofNote = ''; if (!faceOn) ofAt = 0; faceUi(); } // closed before the end: it goes on at the next opening
 }
 // The same person, clearly, in 3 of the last 5 looks: only then is a student of another bus named.
 function otherVote(desc, own) {
@@ -686,10 +691,10 @@ function faceTemp(id, reason) {
 }
 let fdBusy = false, faceOn = false, fStream = null, fTimer = null, fHit = null, fNote = '', fSeen = { id: '', n: 0 }, fMiss = 0, fSkip = {}, fFacing = 'environment';
 async function descOfImg(u) { const im = new Image(); im.src = u; await im.decode(); const all = await faceapi.detectAllFaces(im, faceOpts(320, 0.35)).withFaceLandmarks().withFaceDescriptors(), r = all.sort((a, b) => b.detection.box.area - a.detection.box.area)[0]; return r ? Array.from(r.descriptor, x => Math.round(x * 1e4) / 1e4) : 0; }
-async function faceDescs() { // the prints still missing (new arrivals), one by one
+async function faceDescs(all) { // the prints still missing (new arrivals), one by one
   if (fdBusy) return; fdBusy = true;
-  try { const todo = faceCands().filter(x => { const f = FD[x.id]; return !f || f.n !== photoOf(x.id).length; }); let i = 0;
-    for (const x of todo) { if (!faceOn) break; i++; fNote = LK().fPrep(i, todo.length); faceUi(); const u = photoOf(x.id); FD[x.id] = { n: u.length, d: await descOfImg(u) }; }
+  try { const todo = faceCands().filter(x => all || !st.tripOn || tripOn(x.id)).filter(x => { const f = FD[x.id]; return !f || f.n !== photoOf(x.id).length; }); let i = 0;
+    for (const x of todo) { if (!faceOn) break; i++; if (!all) { fNote = LK().fPrep(i, todo.length); faceUi(); } const u = photoOf(x.id); FD[x.id] = { n: u.length, d: await descOfImg(u) }; }
     store.set('faces2', { epoch: PH.epoch, map: FD });
   } catch (e) {} finally { fdBusy = false; fNote = ''; faceUi(); }
 }
@@ -722,7 +727,7 @@ async function faceStart() {
   document.body.appendChild(box); faceExtras(box); faceUi();
   await faceCamera();
   try { await loadFaceNets(true); } catch (e) { fNote = k.fNoLib; faceUi(); return; }
-  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs().then(() => { if (faceOn && anyBusNow()) otherFaces(); }); faceLoop();
+  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs().then(async () => { if (faceOn && anyBusNow()) { await otherFaces(); if (faceOn && st.tripOn) faceDescs(true); } }); faceLoop();
 }
 let fSeq = 0, fCamErr = ''; // the reason why there is no camera stays on the screen until it works
 async function faceCamera() {
@@ -763,11 +768,12 @@ async function faceLoop() {
   }
   fTimer = setTimeout(faceLoop, fHit ? 500 : 220);
 }
+const tripFaceMsg = k => { const t = tripReady(); return !t.total ? (ofBusy ? k.fLoading : TT('لا توجد صور لطلاب الرحلة.', 'No photos of the trip students.')) : t.done < t.total ? TT('انتظر: تجهيز صور طلاب الرحلة ' + t.done + ' من ' + t.total, 'Wait: preparing the trip photos ' + t.done + ' of ' + t.total) : TT('جاهز. صور طلاب الرحلة: ' + t.total, 'Ready. Photos of the trip students: ' + t.total); };
 function faceUi() {
   if (!faceOn) return; const k = LK(), msg = $('fmsg'), res = $('fres'); if (!msg || !res) return;
   const c = faceCands(), ready = c.filter(x => FD[x.id] && FD[x.id].d).length, noPrint = c.filter(x => FD[x.id] && FD[x.id].d === 0 && FD[x.id].n === photoOf(x.id).length).map(x => String(x.name).split(' ').slice(0, 2).join(' '));
   const hint = fFar ? k.fFar : fMiss < 6 && c.length ? k.fAim : '';
-  msg.innerHTML = esc(fCamErr || fNote || (st.tripOn ? (ofBusy ? (ofNote ? TT('تجهيز الصور', 'Preparing the photos') + ofNote.replace(/^[^\d]*/, ' ') : k.fLoading) : TT('جاهز. صور محفوظة: ', 'Ready. Saved photos: ') + (ready + Object.keys(OF.map).filter(i => OF.map[i].d && !rosterFind(i)).length)) : c.length ? k.fCount(ready) : k.fEmpty)) + (noPrint.length ? `<div style="color:#F2D49A;font-size:13px;margin-top:3px">${esc(k.fNames(noPrint.slice(0, 4)))}</div>` : '') + (!fHit && !fNote && fMiss >= 6 ? `<div style="color:#F2B8B5;font-weight:700;margin-top:4px">${esc(ofBusy ? (ofNote || k.fOthers0) : st.tripOn ? TT('لم يُعرف هذا الوجه. ابحث بالاسم.', 'Face not recognised. Search by name.') : k.fUnknown)}</div>` : '') + (!fHit && !fNote && hint ? `<div style="opacity:.8;font-size:13px;margin-top:2px;${fFar ? 'color:#F2D49A;font-weight:700' : ''}">${esc(hint)}</div>` : '') + (IS_ADMIN && fDbg && fDbg.d !== null ? `<div style="opacity:.55;font-size:12px;margin-top:4px;direction:ltr">${esc(k.fProx(fDbg.d, fDbg.v))}</div>` : '');
+  msg.innerHTML = esc(fCamErr || fNote || (st.tripOn ? tripFaceMsg(k) : c.length ? k.fCount(ready) : k.fEmpty)) + (noPrint.length ? `<div style="color:#F2D49A;font-size:13px;margin-top:3px">${esc(k.fNames(noPrint.slice(0, 4)))}</div>` : '') + (!fHit && !fNote && fMiss >= 6 ? `<div style="color:#F2B8B5;font-weight:700;margin-top:4px">${esc(st.tripOn ? TT('لم يُعرف هذا الوجه. ابحث بالاسم.', 'Face not recognised. Search by name.') : k.fUnknown)}</div>` : '') + (!fHit && !fNote && hint ? `<div style="opacity:.8;font-size:13px;margin-top:2px;${fFar ? 'color:#F2D49A;font-weight:700' : ''}">${esc(hint)}</div>` : '') + (IS_ADMIN && fDbg && fDbg.d !== null ? `<div style="opacity:.55;font-size:12px;margin-top:4px;direction:ltr">${esc(k.fProx(fDbg.d, fDbg.v))}</div>` : '');
   if (!fHit) { res.innerHTML = fUndo ? `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:12px;border:3px solid #7FA85E;display:flex;gap:12px;align-items:center">${fUndo.photo ? `<img src="${esc(fUndo.photo)}" alt="" style="width:62px;height:78px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0;flex:1"><div style="font-weight:800;font-size:18px">${esc(fUndo.name)}</div><span class="pill ok">${esc(fUndo.out ? k.fExited('') : fUndo.back ? TT('✓ تم تسجيل الرجوع', '✓ Return recorded') : k.fBoarded('')).replace(/[:：]\s*$/, '')}</span></div><button class="btn alt" style="width:auto;min-height:48px;padding:0 14px;border-color:#B3261E;color:#B3261E" onclick="faceUndo()">${k.fUndoBtn} ${fUndo.n}</button></div>` : ''; return; }
   const pic = (id, w) => `<img src="${esc(photoOf(id))}" alt="" style="width:${w}px;height:${Math.round(w * 1.25)}px;object-fit:cover;border-radius:12px;flex:none">`;
   if (fHit.kind === 'other' && anyBusNow()) { const x = fHit.list[0].s, t = chosenStage(), rec = tripRec(t);
