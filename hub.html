@@ -281,8 +281,13 @@ if (!token) { window.location.href = 'login.html'; }
 
 let fullName = sessionStorage.getItem('mukhayyam_fullName') || '';
 let role = sessionStorage.getItem('mukhayyam_role') || '';
-let permissions = [];
-try { permissions = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+// «شاشة الطوارئ» is kept in two permissions that open nothing any more: «team» = he has the screen, «committee» = the «counter» next to it
+// only brings the names (he was not given the reception desk). realPerms = what he was really given, without them.
+const hasEmg = l => l.indexOf('team') !== -1 && l.indexOf('counter') !== -1;
+const realPerms = l => hasEmg(l) ? l.filter(k => k !== 'team' && k !== 'committee' && !(k === 'counter' && l.indexOf('committee') !== -1)) : l.slice();
+let permissions = [], emergency = false;
+const takePerms = l => { emergency = l.indexOf('*') !== -1 || hasEmg(l); permissions = realPerms(l); };
+try { takePerms(JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]')); } catch (e) {}
 
 const roleLabels = {
   admin: 'السكرتارية',
@@ -310,7 +315,7 @@ const ROLE_PRESETS = {
   supervisor: ['checkin'],
   trip: ['checkin', 'allbuses'], // the external trip screen; saved on the server as a supervisor without a bus
   track: ['dashboard', 'counter'], // «حركة الطالب» alone (the server gives the history to dashboard, and the photos to counter); saved as a viewer, and whoever has exactly these two sees no other screen
-  emergency: ['stats', 'counter'], // the evacuation roll call alone (the names come with counter); saved as a viewer, like «track»
+  emergency: ['team', 'committee', 'counter'], // the evacuation roll call alone (see realPerms); saved as a viewer, like «track»
   organizer: ['directory'], // answers «which bus, which team?»
   camp_leader: ['dashboard'],
   viewer: ['stats', 'livemap'],
@@ -447,17 +452,16 @@ function groupTiles(box) {
 // An account made only for the external trip has one screen: it opens straight away, with no menu to choose from.
 const TRIP_ONLY = () => permissions.length === 2 && permissions.indexOf('checkin') !== -1 && permissions.indexOf('allbuses') !== -1 && !(sessionStorage.getItem('mukhayyam_assignedBus') || '').trim();
 const TRACK_ONLY = () => role !== 'camp_leader' && permissions.length === 2 && permissions.indexOf('dashboard') !== -1 && permissions.indexOf('counter') !== -1; // the same for «حركة الطالب»
-const EMERGENCY_ONLY = () => role !== 'camp_leader' && permissions.length === 2 && permissions.indexOf('stats') !== -1 && permissions.indexOf('counter') !== -1; // and for «شاشة الطوارئ»
 function renderTiles() {
-  if (EMERGENCY_ONLY()) { location.replace('emergency.html'); return; }
-  if (TRACK_ONLY()) { location.replace('track.html'); return; }
-  if (TRIP_ONLY()) { location.replace('supervisor.html#trip'); return; }
+  if (emergency && !permissions.length) { location.replace('emergency.html'); return; }
+  if (TRACK_ONLY() && !emergency) { location.replace('track.html'); return; }
+  if (TRIP_ONLY() && !emergency) { location.replace('supervisor.html#trip'); return; }
   const box = document.getElementById('tiles');
   box.innerHTML = '';
   // Fixed order: daily work first, committees next, secretariat tools, then the display screen; user management is always last.
   const ORDER = ['checkin', 'counter', 'dashboard', 'stats', 'medical', 'nutrition', 'custody', 'gate', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts', 'results', 'announce', 'verify', 'print', 'directory', 'reports'];
   const rank = k => { const i = ORDER.indexOf(k); return i === -1 ? 99 : i; };
-  const keys = Object.keys(SCREEN_NAMES).filter(k => k !== 'users' && HIDDEN_PERMS.indexOf(k) === -1 && (can(k) || (k === 'actenter' && can('actpublish')))).sort((a, b) => rank(a) - rank(b));
+  const keys = Object.keys(SCREEN_NAMES).filter(k => !TRACK_ONLY() && k !== 'users' && HIDDEN_PERMS.indexOf(k) === -1 && (can(k) || (k === 'actenter' && can('actpublish')))).sort((a, b) => rank(a) - rank(b));
   const seen = {};
   keys.forEach(k => {
     if (SCREEN_LINKS[k]) { if (seen[SCREEN_LINKS[k]]) return; seen[SCREEN_LINKS[k]] = true; }
@@ -481,7 +485,7 @@ function renderTiles() {
     a.innerHTML = '<div class="i">🧭</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Student movements' : 'حركة الطالب';
     box.appendChild(a);
   }
-  if (can('counter') && (can('dashboard') || can('manage') || can('stats'))) { // evacuation: counting every team at the meeting point
+  if (emergency) { // evacuation: counting every team at the meeting point
     const a = document.createElement('a'); a.className = 'tile'; a.href = 'emergency.html';
     a.innerHTML = '<div class="i">🚨</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Emergency' : 'شاشة الطوارئ';
     box.appendChild(a);
@@ -627,8 +631,9 @@ const PE_ROLES = ['supervisor', 'trip', 'track', 'emergency', 'organizer', 'gene
 // Returns { el, perms(), committees(), bus(), setPerms(list, text) }. Every row is a real checkbox (role=switch), so keyboard and screen readers work.
 const PE_LIVE = []; // open editors: their bus list is redrawn once the student sheet's buses arrive
 function permEditor(o) {
-  const on = new Set((o.selected || []).filter(k => PERM_DEAD.indexOf(k) === -1));
-  const kept = (o.selected || []).filter(k => PERM_DEAD.indexOf(k) !== -1);   // never removed behind the admin's back
+  const on = new Set(realPerms(o.selected || []).filter(k => PERM_DEAD.indexOf(k) === -1)); let emg = hasEmg(o.selected || []);
+  const raw = () => Array.from(on).concat(emg ? (on.has('counter') ? ['team'] : ['team', 'committee', 'counter']) : []); // as it is saved
+  const kept = realPerms(o.selected || []).filter(k => PERM_DEAD.indexOf(k) !== -1);   // never removed behind the admin's back
   const keys = (catalog ? catalog.permissions.map(p => p.key) : Object.keys(PERM_META)).filter(k => PERM_DEAD.indexOf(k) === -1);
   ['stats', 'livemap'].concat(Array.from(on)).forEach(k => { if (keys.indexOf(k) === -1) keys.push(k); }); // the two viewing rights are not in the sheet's catalog
   const secOf = k => PERM_META[k] ? PERM_META[k][0] : 'other';
@@ -644,7 +649,7 @@ function permEditor(o) {
   const roles = document.createElement('div'); roles.className = 'pe-roles'; rolesD.appendChild(roles);
   const rl = document.createElement('div'); rl.className = 'lbl'; rl.textContent = 'يستبدل الصلاحيات الحالية بصلاحيات الدور، ويمكنك التراجع:'; roles.appendChild(rl);
   PE_ROLES.forEach(r => { const b = document.createElement('button'); b.type = 'button'; b.textContent = roleLabels[r] || r;
-    b.addEventListener('click', () => { undoList = Array.from(on); rolesD.open = false; setPerms(ROLE_PRESETS[r] || [], 'طُبّق دور «' + (roleLabels[r] || r) + '»', true); }); roles.appendChild(b); });
+    b.addEventListener('click', () => { undoList = raw(); rolesD.open = false; setPerms(ROLE_PRESETS[r] || [], 'طُبّق دور «' + (roleLabels[r] || r) + '»', true); }); roles.appendChild(b); });
   root.appendChild(rolesD);
 
   // «حركة الطالب» is one screen that needs two permissions (the history and the photos): one switch turns on what is missing and says so.
@@ -658,31 +663,18 @@ function permEditor(o) {
     const was = trkSolo(); let what; const names = l => l.map(k => '«' + permName(k) + '»').join(' و');
     if (trkSw.checked) { trkAdded = []; if (!on.has('dashboard') && !on.has('manage')) trkAdded.push('dashboard'); if (!on.has('counter') && !on.has('checkin')) trkAdded.push('counter'); trkAdded.forEach(k => { on.add(k); if (keys.indexOf(k) === -1) keys.push(k); }); what = 'أُضيفت «حركة الطالب»' + (trkAdded.length ? ' ومعها ' + names(trkAdded) : ''); }
     else { const gone = (trkSolo() ? ['dashboard', 'counter'] : trkAdded.length ? trkAdded : ['dashboard']).filter(k => on.has(k)); trkAdded = []; gone.forEach(k => on.delete(k)); what = trkOn() ? 'تبقى «حركة الطالب» لأن الحساب يملك «إدارة المستخدمين»' : 'أُزيلت «حركة الطالب» ومعها ' + names(gone); }
-    if (trkSolo()) what = 'أُضيفت «حركة الطالب» وهي شاشته الوحيدة'; else if (was) what = 'أُزيلت «حركة الطالب»';
-    setPerms(Array.from(on), what, false);
+    if (trkSolo()) what = 'أُضيفت «حركة الطالب»' + (emg ? '' : ' وهي شاشته الوحيدة'); else if (was) what = 'أُزيلت «حركة الطالب»';
+    setPerms(raw(), what, false);
   });
 
-  // «شاشة الطوارئ»: the names (counter) and any of the follow-up permissions. Given to an account with nothing else, it is its only screen.
-  // One who already has the reception desk or the operations centre keeps it: «livemap» is added so the pair is never mistaken for «only this screen».
-  const emgSolo = () => o.role !== 'camp_leader' && on.size === 2 && on.has('stats') && on.has('counter');
-  const emgOn = () => on.has('counter') && (on.has('dashboard') || on.has('manage') || on.has('stats')) && !trkSolo();
-  let emgAdded = [];
+  // «شاشة الطوارئ»: a switch of its own; whatever it needs behind it is not shown and opens nothing else (see realPerms).
   const emgRow = document.createElement('label'); emgRow.className = 'pe-row';
-  emgRow.innerHTML = '<span class="tx"><b>🚨 شاشة الطوارئ</b><small>عند الإخلاء: يعدّ كل فريق عند نقطة التجمع ويعرف الناقص. إذا كانت وحدها تفتح له مباشرة بلا أي شاشة أخرى</small></span><input type="checkbox" class="pe-sw" role="switch" id="' + (o.ids ? 'newEmg' : 'edEmg') + '" value="_emergency">';
+  emgRow.innerHTML = '<span class="tx"><b>🚨 شاشة الطوارئ</b><small>عند الإخلاء: يعدّ كل فريق عند نقطة التجمع ويعرف الناقص. لا تفتح معها أي شاشة أخرى</small></span><input type="checkbox" class="pe-sw" role="switch" id="' + (o.ids ? 'newEmg' : 'edEmg') + '" value="_emergency">';
   const emgSw = emgRow.querySelector('input');
   emgSw.addEventListener('change', () => {
-    let what; const names = l => l.map(k => '«' + permName(k) + '»').join(' و');
-    if (emgSw.checked) {
-      const add = k => { if (on.has(k)) return; on.add(k); emgAdded.push(k); if (keys.indexOf(k) === -1) keys.push(k); };
-      const had = on.has('counter') || on.has('stats'), t = trkSolo(); emgAdded = [];
-      add('counter'); if (t || (!on.has('dashboard') && !on.has('manage'))) add('stats'); if (had && emgSolo()) add('livemap'); if (trkSolo()) add('stats');
-      what = emgSolo() ? 'أُضيفت «شاشة الطوارئ» وهي شاشته الوحيدة' : 'أُضيفت «شاشة الطوارئ»' + (emgAdded.length ? ' ومعها ' + names(emgAdded) : '');
-    } else {
-      const solo = emgSolo(), gone = (solo ? ['stats', 'counter'] : emgAdded.length ? emgAdded : o.role === 'viewer' && !on.has('dashboard') ? ['counter'] : ['stats', 'livemap']).filter(k => on.has(k)); emgAdded = [];
-      gone.forEach(k => on.delete(k));
-      what = emgOn() ? 'تبقى «شاشة الطوارئ» لأن الحساب يملك «نقطة الاستلام» مع المتابعة' : 'أُزيلت «شاشة الطوارئ»' + (solo || !gone.length ? '' : ' ومعها ' + names(gone));
-    }
-    setPerms(Array.from(on), what, false);
+    emg = emgSw.checked; undoList = null;
+    if (emg && on.size === 3 && on.has('dashboard') && on.has('counter') && on.has('stats')) on.delete('stats'); // the first version of this switch left it behind
+    setPerms(raw(), emg ? 'أُضيفت «شاشة الطوارئ»' + (on.size ? '' : ' وهي شاشته الوحيدة') : 'أُزيلت «شاشة الطوارئ»', false);
   });
 
   const boxes = {}, counts = {};
@@ -739,11 +731,11 @@ function permEditor(o) {
   root.appendChild(more);
 
   function paint() {
-    const emg = emgSolo(), solo = trkSolo() || emg, list = keys.filter(k => on.has(k));
-    ['dashboard', 'stats', 'counter'].forEach(k => { const i = root.querySelector('input.pe-sw[value="' + k + '"]'); if (i) i.closest('.pe-row').style.display = solo && on.has(k) ? 'none' : ''; });
+    const solo = trkSolo(), list = keys.filter(k => on.has(k));
+    ['dashboard', 'counter'].forEach(k => { const i = root.querySelector('input.pe-sw[value="' + k + '"]'); if (i) i.closest('.pe-row').style.display = solo ? 'none' : ''; });
     const noBus = on.has('checkin') && !on.has('allbuses') && !busVal.length;
-    trkSw.checked = trkOn(); emgSw.checked = emgOn();
-    sum.innerHTML = ''; more.innerHTML = ''; const t = document.createElement('b'); t.textContent = list.length ? 'سيرى ' + list.length + (list.length === 1 ? ' شاشة / صلاحية' : ' شاشات / صلاحيات') : 'لن يرى أي شاشة بعد'; if (solo) t.textContent = 'سيرى شاشة واحدة: ' + (emg ? '🚨 شاشة الطوارئ' : '🧭 حركة الطالب'); if (noBus) t.textContent += ' · ⚠ اختر الباص'; sum.appendChild(t);
+    trkSw.checked = trkOn(); emgSw.checked = emg;
+    sum.innerHTML = ''; more.innerHTML = ''; const t = document.createElement('b'); const E = '🚨 شاشة الطوارئ', all = list.length + (emg ? 1 : 0); t.textContent = all ? 'سيرى ' + all + (all === 1 ? ' شاشة / صلاحية' : ' شاشات / صلاحيات') : 'لن يرى أي شاشة بعد'; if (solo) t.textContent = emg ? 'سيرى شاشتين: 🧭 حركة الطالب و' + E : 'سيرى شاشة واحدة: 🧭 حركة الطالب'; else if (emg && !list.length) t.textContent = 'سيرى شاشة واحدة: ' + E; if (noBus) t.textContent += ' · ⚠ اختر الباص'; sum.appendChild(t);
     if (list.length && !solo) { const c = document.createElement('div'); c.className = 'pe-chips'; list.forEach(k => { const x = document.createElement('span'); x.textContent = permName(k); c.appendChild(x); }); more.appendChild(c); }
     const warn = [];
     if (noBus) warn.push('⚠ «تسجيل الحضور» مفعّلة بلا باص: اختر الباص من قسم الباصات.');
@@ -753,19 +745,19 @@ function permEditor(o) {
     warn.forEach(w => { const d = document.createElement('div'); d.className = 'pe-warn'; d.textContent = w; more.appendChild(d); }); more.hidden = !more.children.length;
     if (undoList) { const u = document.createElement('button'); u.type = 'button'; u.className = 'pe-undo'; u.textContent = 'تراجع عن تطبيق الدور';
       u.addEventListener('click', () => { const back = undoList; undoList = null; setPerms(back, 'أُعيدت الصلاحيات السابقة', false); }); sum.appendChild(u); }
-    PERM_SECS.forEach(([id]) => { if (counts[id]) { const n = solo ? (id === 'follow' ? 1 : 0) : keys.filter(k => secOf(k) === id && on.has(k)).length; counts[id].textContent = n ? n + ' مفعّلة' : ''; } });
+    PERM_SECS.forEach(([id]) => { if (counts[id]) { const n = (solo ? (id === 'follow' ? 1 : 0) : keys.filter(k => secOf(k) === id && on.has(k)).length) + (emg && id === 'follow' ? 1 : 0); counts[id].textContent = n ? n + ' مفعّلة' : ''; } });
     busBox.hidden = !(on.has('checkin') || busVal.length);
     commBox.hidden = !(on.has('actenter') || on.has('actpublish'));
   }
   function setPerms(list, text, keepUndo) {
-    on.clear(); (list || []).forEach(k => { if (PERM_DEAD.indexOf(k) === -1) { on.add(k); if (keys.indexOf(k) === -1) keys.push(k); } });
+    emg = hasEmg(list || []); on.clear(); realPerms(list || []).forEach(k => { if (PERM_DEAD.indexOf(k) === -1) { on.add(k); if (keys.indexOf(k) === -1) keys.push(k); } });
     root.querySelectorAll('input.pe-sw').forEach(i => { i.checked = on.has(i.value); });
     if (!keepUndo) undoList = null; paint(); if (o.onChange && text) o.onChange(text);
   }
   paint();
   const api_ = {
     el: root,
-    perms: () => keys.filter(k => on.has(k)).concat(kept),
+    perms: () => keys.filter(k => on.has(k) || (k === 'counter' && emg)).concat(kept, emg ? (on.has('counter') ? ['team'] : ['team', 'committee']) : []),
     committees: () => commBox.hidden ? [] : ticked(comm),
     bus: () => busBox.hidden ? '' : buses().join(','),
     busAll: () => buses().join(','),
@@ -867,7 +859,7 @@ form.addEventListener('submit', async (e) => {
     username: document.getElementById('newUsername').value.trim(),
     password: document.getElementById('newPassword').value,
     fullName: document.getElementById('newFullName').value.trim(),
-    role: !isAdminRole && roleSelect.value !== 'camp_leader' && newEd && /^counter,(dashboard|stats)$/.test(newEd.perms().slice().sort().join()) ? 'viewer' : roleSelect.value === 'trip' ? 'supervisor' : roleSelect.value === 'track' || roleSelect.value === 'emergency' ? 'viewer' : roleSelect.value,
+    role: !isAdminRole && roleSelect.value !== 'camp_leader' && newEd && /^(committee,counter,team|counter,dashboard(,team)?)$/.test(newEd.perms().slice().sort().join()) ? 'viewer' : roleSelect.value === 'trip' ? 'supervisor' : roleSelect.value === 'track' || roleSelect.value === 'emergency' ? 'viewer' : roleSelect.value,
     assignedBus: !isAdminRole && newEd ? newEd.bus() : '',
     permissions: isAdminRole || !newEd ? [] : newEd.perms(),
     committees: !isAdminRole && newEd ? newEd.committees() : []
@@ -902,23 +894,25 @@ const editBox = document.getElementById('editBox');
 let usersCache = [];
 
 // The permissions of a user as small tags under his name: readable from the list, without opening him.
-const onlyTrack = u => u.role !== 'camp_leader' && (u.permissions || []).slice().sort().join() === 'counter,dashboard'; // one screen, named as such
-const onlyEmg = u => u.role !== 'camp_leader' && (u.permissions || []).slice().sort().join() === 'counter,stats';
+// The names of what he has; an account with one screen («حركة الطالب» or «شاشة الطوارئ») is named as such.
+function permNames(u) {
+  const all = u.permissions || [], real = realPerms(all).filter(k => PERM_DEAD.indexOf(k) === -1), trk = u.role !== 'camp_leader' && real.slice().sort().join() === 'counter,dashboard';
+  const l = (trk ? ['🧭 حركة الطالب'] : real.map(permName)).concat(hasEmg(all) ? ['🚨 شاشة الطوارئ'] : []);
+  return l.length === 1 && (trk || !real.length) ? [l[0] + ' فقط'] : l;
+}
 function paintPermChips(box, u) {
   box.innerHTML = '';
   const add = (t, cls) => { const c = document.createElement('span'); c.className = 'pchip' + (cls ? ' ' + cls : ''); c.textContent = t; box.appendChild(c); };
   if (u.role === 'admin') add('كل الصلاحيات', 'all');
   else {
-    const names = onlyTrack(u) ? ['🧭 حركة الطالب فقط'] : onlyEmg(u) ? ['🚨 شاشة الطوارئ فقط'] : (u.permissions || []).filter(k => PERM_DEAD.indexOf(k) === -1).map(permName);
+    const names = permNames(u);
     if (!names.length) add('بلا صلاحيات', 'none'); else names.forEach(n => add(n));
   }
   if (u.assignedBus) add((String(u.assignedBus).indexOf(',') !== -1 ? 'باصات ' : 'باص ') + String(u.assignedBus).split(',').join('، '), 'bus');
 }
 function permSummary(u) {
   if (u.role === 'admin') return 'كل الصلاحيات';
-  if (onlyTrack(u)) return 'حركة الطالب فقط';
-  if (onlyEmg(u)) return 'شاشة الطوارئ فقط';
-  const names = (u.permissions || []).filter(k => PERM_DEAD.indexOf(k) === -1).map(permName);
+  const names = permNames(u);
   return names.length ? names.join('، ') : '—';
 }
 
@@ -935,7 +929,7 @@ document.getElementById('userSearch').addEventListener('input', e => {
 async function printUsers() {
   const esc = v => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   try { await ensureCatalog(); } catch (e) { /* the names fall back to the screen names */ }
-  const names = u => u.role === 'admin' ? ['كل الصلاحيات'] : (u.permissions || []).map(k => SCREEN_NAMES[k] || (catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k);
+  const names = u => u.role === 'admin' ? ['كل الصلاحيات'] : permNames(u);
   const st = u => !u.active ? 'معطَّل' : (u.locked ? 'مقفول' : 'نشط');
   const rows = (usersCache || []).map((u, i) => '<tr><td>' + (i + 1) + '</td><td>' + escH(u.fullName) + '</td><td dir="ltr" style="text-align:start">' + escH(u.username) + '</td><td>' + escH(roleLabels[u.role] || u.role) + '</td><td>' + escH(u.assignedBus || '—') + '</td><td>' + st(u) + '</td><td>' + (names(u).map(esc).join('، ') || 'بلا صلاحيات') + '</td></tr>').join('');
   const when = new Date().toLocaleString('ar-u-nu-latn', { dateStyle: 'long', timeStyle: 'short' });
@@ -1087,7 +1081,7 @@ async function loadUsersList() {
       const chips = document.createElement('div'); chips.className = 'pchips'; paintPermChips(chips, u);
       tdWho.appendChild(nm); tdWho.appendChild(sm); tdWho.appendChild(chips); tr.appendChild(tdWho);
       // hovering the row (a computer) shows every permission, one per line, without opening the user
-      tr.title = u.fullName + ' (' + u.username + ')\n' + (roleLabels[u.role] || u.role) + (u.assignedBus ? ' · باص ' + u.assignedBus : '') + '\n' + (u.role === 'admin' ? 'كل الصلاحيات' : ((u.permissions || []).map(k => '• ' + (SCREEN_NAMES[k] || (catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || k)).join('\n') || 'بلا صلاحيات'));
+      tr.title = u.fullName + ' (' + u.username + ')\n' + (roleLabels[u.role] || u.role) + (u.assignedBus ? ' · باص ' + u.assignedBus : '') + '\n' + (u.role === 'admin' ? 'كل الصلاحيات' : (permNames(u).map(n => '• ' + n).join('\n') || 'بلا صلاحيات'));
 
       const tdStatus = document.createElement('td'); tdStatus.className = 'stt';
       const badge = document.createElement('span');
@@ -1428,10 +1422,10 @@ setInterval(() => { if (!document.hidden) loadDocBadge(); }, 30000);
   try {
     const me = await api({ action: 'getMyAccess' });
     if (me.success) {
-      permissions = me.permissions || [];
+      takePerms(me.permissions || []);
       role = me.role || role;
       fullName = me.fullName || fullName;
-      sessionStorage.setItem('mukhayyam_permissions', JSON.stringify(permissions));
+      sessionStorage.setItem('mukhayyam_permissions', JSON.stringify(me.permissions || []));
       try { sessionStorage.setItem('mk_server_build', me.build || ''); if (window.mkShowBuild) mkShowBuild(); } catch (e) {}
       sessionStorage.setItem('mukhayyam_role', role);
       renderHeader();
