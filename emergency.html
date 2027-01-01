@@ -41,8 +41,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9
 const token = sessionStorage.getItem('mukhayyam_token');
 let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
 const can = p => perms.indexOf('*') !== -1 || perms.indexOf(p) !== -1;
-if (!token) location.href = 'login.html'; else if (!(can('counter') && (can('dashboard') || can('manage')))) location.href = 'hub.html';
+if (!token) location.href = 'login.html'; else if (!(can('counter') && (can('dashboard') || can('manage') || can('stats')))) location.href = 'hub.html';
 const $ = id => document.getElementById(id);
+// An account made only for this screen has no menu: «الرئيسية» becomes the way out.
+if (sessionStorage.getItem('mukhayyam_role') !== 'camp_leader' && perms.length === 2 && can('stats') && can('counter')) { const h = $('homeBtn'); h.textContent = 'خروج'; h.href = 'login.html'; h.addEventListener('click', () => { if (window.mkWipeLocal) mkWipeLocal(); sessionStorage.clear(); }); }
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
 (function themeInit() {

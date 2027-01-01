@@ -117,7 +117,8 @@ paint();
 // One screen only (check-in) -> straight to it; otherwise the home menu of that person's screens.
 // An account with exactly these two permissions (the switch «حركة الطالب» alone; not a camp leader) has one screen: track.html.
 const trackOnly = (p, r) => r !== 'camp_leader' && p.length === 2 && p.indexOf('dashboard') !== -1 && p.indexOf('counter') !== -1;
-function destOf(p, r) { return trackOnly(p, r) ? 'track.html' : (p.length === 2 && p.indexOf('checkin') !== -1 && p.indexOf('allbuses') !== -1) ? 'supervisor.html#trip' : (p.length === 1 && (p[0] === 'checkin' || p[0] === 'counter')) ? 'supervisor.html' : (p.length === 1 && p[0] === 'gate') ? 'gate.html' : 'hub.html'; }
+const emergencyOnly = (p, r) => r !== 'camp_leader' && p.length === 2 && p.indexOf('stats') !== -1 && p.indexOf('counter') !== -1; // the same for «شاشة الطوارئ»
+function destOf(p, r) { return trackOnly(p, r) ? 'track.html' : emergencyOnly(p, r) ? 'emergency.html' : (p.length === 2 && p.indexOf('checkin') !== -1 && p.indexOf('allbuses') !== -1) ? 'supervisor.html#trip' : (p.length === 1 && (p[0] === 'checkin' || p[0] === 'counter')) ? 'supervisor.html' : (p.length === 1 && p[0] === 'gate') ? 'gate.html' : 'hub.html'; }
 // Already signed in (a tab that came back with Back, or a second visit): go on to the screens instead of showing the form.
 // If the session has really ended, the screen sends him back here and clears it, so this cannot loop.
 function resume() {
