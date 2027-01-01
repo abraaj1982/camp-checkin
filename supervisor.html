@@ -748,12 +748,12 @@ async function faceLoop() {
   const v = $('fcv');
   if (!fHit && v && v.videoWidth && window.faceapi && faceapi.nets.faceRecognitionNet.isLoaded) {
     try {
-      const r = await faceapi.detectSingleFace(v, faceOpts(320, 0.5)).withFaceLandmarks().withFaceDescriptor();
+      const r = await mkSee(v);
       if (!faceOn) return;
       const fr = $('fframe'); if (fr) fr.style.borderColor = r ? '#7FA85E' : '#EBBA4E'; // green: the camera sees a face
       if (!r) { fMiss = 0; fFar = false; if (fBuf.length && ++fGap >= 4) { fBuf = []; fDbg = null; } }
       else {
-        fGap = 0; fFar = r.detection.box.width / v.videoWidth < 0.2;
+        fGap = 0; fFar = r.part < 0.2;
         const own = faceRank(r.descriptor); let m = faceVote(own);
         const oid = otherVote(r.descriptor, own.length ? own[0].d : 9);
         if (st.tripOn && (m.kind === 'sure' || m.kind === 'maybe') && ofBest < m.list[0].d + 0.05) m = { kind: 'wait' }; // a student of another bus looks as close or closer: never decided by the bus

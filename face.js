@@ -7,7 +7,7 @@
 (function () {
   var DIR = 'lib/face', KEY = 'mk_faces_all', on = false, seq = 0, sess = 0, // seq: the camera · sess: one opening of the layer
      stream = null, facing = 'environment', O = null, timer = null;
-  var P = {}, F = { epoch: '', map: {} }, names = {}, buf = [], gap = 0, miss = 0, busy = false, prog = { done: 0, total: 0, err: '' }, pick = null, camErr = '', libErr = false;
+  var P = {}, F = { epoch: '', map: {} }, names = {}, buf = [], gap = 0, miss = 0, none = 0, busy = false, prog = { done: 0, total: 0, err: '' }, pick = null, camErr = '', libErr = false;
   try { var f0 = JSON.parse(localStorage.getItem(KEY) || 'null'); if (f0 && f0.map) F = f0; } catch (e) {}
   var en = function () { return document.documentElement.lang === 'en'; }, T = function (a, e) { return en() ? e : a; }, $ = function (i) { return document.getElementById(i); };
   var esc = function (s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -62,9 +62,9 @@
   async function loop(my) {
     if (!on || my !== seq) return; var v = $('mkfV');
     if (!pick && v && v.videoWidth && window.faceapi && faceapi.nets.faceRecognitionNet.isLoaded) try {
-      var r = await faceapi.detectSingleFace(v, opts(0.5)).withFaceLandmarks().withFaceDescriptor(); if (!on || my !== seq) return;
+      var r = await mkSee(v); if (!on || my !== seq) return;
       $('mkfB').style.borderColor = r ? '#7FA85E' : '#EBBA4E';
-      if (r) { gap = 0; if (!pick) vote(rank(r.descriptor)); } else { miss = 0; if (++gap >= 4) buf = []; }
+      if (r) { gap = 0; none = 0; if (!pick) vote(rank(r.descriptor)); } else { miss = 0; none++; if (++gap >= 4) buf = []; }
       if (on) ui();
     } catch (e) {}
     timer = setTimeout(function () { loop(my); }, 220);
@@ -74,6 +74,7 @@
     m.innerHTML = (camErr && !libErr ? '<div style="color:#F2B8B5;font-weight:700;margin-bottom:4px">' + esc(camErr) + '</div>' : '') + esc(libErr ? T('تعذّر تحميل قارئ الوجه. تأكد من الإنترنت ثم أغلق الكاميرا وافتحها من جديد.', 'The face reader could not load. Check the connection, then close the camera and open it again.') : ready() ? (camErr ? '' : T('وجّه الكاميرا إلى وجه الطالب. ', 'Point the camera at the student. ')) + T('الصور جاهزة: ', 'Photos ready: ') + prog.total
       : prog.err ? T('لا يوجد اتصال بالسيرفر. تُعاد المحاولة…', 'No answer from the server. Trying again…') : prog.total ? T('تجهيز صور الطلاب ' + prog.done + ' من ' + prog.total + ' (مرة واحدة لهذا الجهاز)', 'Preparing the photos ' + prog.done + ' of ' + prog.total + ' (once on this phone)') : T('جارٍ التحميل…', 'Loading…'))
       + (miss > 0 && !pick ? '<div style="color:#F2B8B5;font-weight:700;margin-top:4px">' + T('لم يُعرف هذا الوجه. قرّبه وحسّن الإضاءة، أو ابحث بالاسم.', 'Face not recognised. Come closer, more light, or search by name.') + '</div>' : '');
+    if (ready() && !pick && !camErr && !libErr && none > 9) m.innerHTML += '<div style="color:#F2D49A;font-weight:700;margin-top:4px">' + T('لا يظهر وجه واضح. قرّب الجوال من وجهه، أو اضغط الزر بالأسفل وصوّره.', 'No clear face. Come closer, or press the button below and take his picture.') + '</div>';
     r.innerHTML = !pick ? '' : '<div style="background:#FFFBF0;color:#2B1D14;border-radius:18px;padding:12px;border:3px solid #EBBA4E"><b>' + T('من هو؟ اضغط على صورته', 'Who is he? Tap his photo') + '</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">' + pick.map(function (i) { return '<button type="button" data-mkf="' + esc(i) + '" style="border:1px solid #D9CBB0;background:#fff;color:#2B1D14;border-radius:12px;padding:6px;font:inherit">' + (P[i] ? '<img src="' + esc(P[i]) + '" alt="" style="width:80px;height:100px;object-fit:cover;border-radius:10px">' : '') + '<div style="font-size:12.5px;font-weight:700;margin-top:4px">' + esc((names[i] || {}).name || i) + '</div></button>'; }).join('') + '</div><button type="button" class="btn alt full" data-mkf="" style="margin-top:10px;min-height:44px">' + T('ليس واحدًا منهم', 'None of them') + '</button></div>';
   }
   async function camera() {
@@ -87,12 +88,12 @@
     if (!im || !on) return; camera(); try { await lib(); var d = await descOf(im); while (on && !ready()) await wait(400); var l = d ? rank(d) : []; if (!on) return; if (clear(l)) return hit(l[0].id); if (offer(l)) return; } catch (e) {} miss = 1; ui();
   }
   function open(o) {
-    close(); O = o; on = true; sess++; miss = 0; gap = 0; libErr = false; prog = { done: 0, total: 0, err: '' };
+    close(); O = o; on = true; sess++; miss = 0; none = 0; gap = 0; libErr = false; prog = { done: 0, total: 0, err: '' };
     var b = document.createElement('div'), B = 'width:auto;min-height:42px;padding:0 14px;'; b.id = 'mkface'; b.setAttribute('role', 'dialog');
     b.style.cssText = 'position:fixed;inset:0;z-index:80;background:#14100E;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 14px;overflow:auto';
     b.innerHTML = '<div style="width:100%;max-width:440px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">☺ ' + T('قراءة الوجه', 'Face reading') + '</b><span style="display:flex;gap:8px"><button type="button" class="btn" id="mkfF" style="' + B + 'font-size:13px;background:#3A2F2A;color:#fff;border:1px solid #8B7B70">' + T('تبديل الكاميرا', 'Flip') + '</button><button type="button" class="btn" id="mkfX" style="' + B + 'background:#EBBA4E;color:#2B1D14">' + T('إغلاق', 'Close') + '</button></span></div>'
       + '<div id="mkfB" style="width:100%;max-width:440px;aspect-ratio:3/4;max-height:52vh;border-radius:18px;overflow:hidden;border:4px solid #EBBA4E;background:#000;flex:none"><video id="mkfV" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video></div><div id="mkfM" role="status" style="font-size:14.5px;text-align:center;max-width:440px;min-height:20px"></div><div id="mkfR" style="width:100%;max-width:440px"></div>';
-    document.body.appendChild(b); b.appendChild(mkOwnCam(T('📱 كاميرا الجوال (إذا لم تظهر الصورة)', '📱 Phone camera (if no picture shows)'), still, function () { seq++; stopCam(); }, camera));
+    document.body.appendChild(b); b.appendChild(mkOwnCam(T('📱 لم يُعرف؟ صوّره بكاميرا الجوال', '📱 Not recognised? Take his picture'), still, function () { seq++; stopCam(); }, camera));
     $('mkfX').onclick = close; $('mkfF').onclick = function () { facing = facing === 'environment' ? 'user' : 'environment'; camera(); };
     $('mkfR').onclick = function (e) { var t = e.target.closest('[data-mkf]'); if (!t) return; var id = t.getAttribute('data-mkf'); if (id) return hit(id); pick = null; buf = []; miss = 1; ui(); };
     ui(); camera(); lib().then(function () { if (on) prepare(sess); }, function () { libErr = true; ui(); });
