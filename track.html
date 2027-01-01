@@ -16,6 +16,8 @@
 <script src="ui.js" defer></script>
 <style>
 .now{border-radius:18px;padding:14px;text-align:center;font-weight:800;font-size:21px;line-height:1.5;margin:12px 0 4px}.now small{display:block;font-weight:600;font-size:14px}
+.dt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dt div{background:var(--soft);border-radius:12px;padding:8px 10px}.dt small{display:block;color:var(--muted);font-size:12px}.dt b{font-size:16px}
+#one [data-mkfbox] img{width:130px!important;height:162px!important}
 .day{font-weight:800;font-size:15px;margin:16px 0 4px;color:var(--muted)}
 .ev{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}.ev:last-child{border:0}.ev time{flex:none;width:52px;font-weight:800;font-size:16px}.ev i{flex:none;font-style:normal;font-size:20px;line-height:1.3}.ev b{display:block;font-size:16px}.ev small{color:var(--muted);font-size:12.5px}
 .n{display:block;width:100%;text-align:start;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 4px;cursor:pointer}.n small{display:block;color:var(--muted);font-size:13px}
@@ -90,7 +92,8 @@ async function show(id) { // returns a text when it fails
   h.events.sort((a, b) => new Date(a.time) - new Date(b.time));
   const inCamp = h.events.filter(e => dayKey(e.time) >= CAMP), old = h.events.filter(e => dayKey(e.time) < CAMP);
   $('q').value = ''; $('res').innerHTML = '';
-  $('one').innerHTML = `<section class="card"><div class="muted">${esc(s.id)}</div><div style="font-size:21px;font-weight:800">${esc(s.name)}</div><div class="muted">${esc([s.cls ? 'صف ' + s.cls : '', s.team, s.guardian ? 'مع ولي الأمر' : s.bus ? 'باص ' + s.bus : 'بلا باص'].filter(Boolean).join(' · '))}</div>${nowBox(s)}${leave(s, inCamp, g && g.success && (g.results || []).find(x => x.id === id))}${MKFace.box(s.id)}
+  const busN = b => !b ? 'بلا باص' : /^\d+$/.test(b) ? 'باص ' + b : b, home = s.back || (s.guardian ? 'ولي الأمر' : s.bus), D = (n, v) => v ? `<div><small>${n}</small><b>${esc(v)}</b></div>` : '';
+  $('one').innerHTML = `<section class="card"><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(s.name)}</div>${MKFace.box(s.id)}<div class="dt">${D('الفريق', s.team)}${D('الصف', s.cls)}${D('باص الرجوع', busN(home))}${D('رقم الطالب', s.id)}${D('رقم التدريس', s.tid)}</div>${nowBox(s)}${leave(s, inCamp, g && g.success && (g.results || []).find(x => x.id === id))}
     <div id="evs">${inCamp.length ? lines(inCamp) : '<div class="muted" style="padding:10px 0">لا توجد له أي حركة مسجَّلة في المخيم.</div>'}</div>
     ${old.length ? `<details style="margin-top:12px"><summary class="muted">قبل المخيم (${old.length})</summary>${lines(old)}</details>` : ''}</section>`;
 }
