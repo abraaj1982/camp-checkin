@@ -307,7 +307,7 @@ const roleLabels = {
 const ROLE_PRESETS = {
   supervisor: ['checkin'],
   trip: ['checkin', 'allbuses'], // the external trip screen; saved on the server as a supervisor without a bus
-  track: ['dashboard', 'counter'], // opens «حركة الطالب» (the server gives the history to dashboard, and the photos to counter); saved as a viewer
+  track: ['dashboard', 'counter'], // «حركة الطالب» alone (the server gives the history to dashboard, and the photos to counter); saved as a viewer, and a viewer with exactly these two sees no other screen
   organizer: ['directory'], // answers «which bus, which team?»
   camp_leader: ['dashboard'],
   viewer: ['stats', 'livemap'],
@@ -443,7 +443,9 @@ function groupTiles(box) {
 
 // An account made only for the external trip has one screen: it opens straight away, with no menu to choose from.
 const TRIP_ONLY = () => permissions.length === 2 && permissions.indexOf('checkin') !== -1 && permissions.indexOf('allbuses') !== -1 && !(sessionStorage.getItem('mukhayyam_assignedBus') || '').trim();
+const TRACK_ONLY = () => role === 'viewer' && permissions.length === 2 && permissions.indexOf('dashboard') !== -1 && permissions.indexOf('counter') !== -1; // the same for «حركة الطالب»
 function renderTiles() {
+  if (TRACK_ONLY()) { location.replace('track.html'); return; }
   if (TRIP_ONLY()) { location.replace('supervisor.html#trip'); return; }
   const box = document.getElementById('tiles');
   box.innerHTML = '';
@@ -639,7 +641,7 @@ function permEditor(o) {
   const trkOn = () => (on.has('dashboard') || on.has('manage')) && (on.has('counter') || on.has('checkin'));
   let trkAdded = [];
   const trkRow = document.createElement('label'); trkRow.className = 'pe-row';
-  trkRow.innerHTML = '<span class="tx"><b>🧭 حركة الطالب<span class="pe-tag">حساسة</span></b><small>بالوجه أو الاسم: صورة الطالب وكل حركته في المخيم. تفعّل معها «مركز العمليات» (ونداءاته) و«نقطة الاستلام»</small></span><input type="checkbox" class="pe-sw" role="switch" id="' + (o.ids ? 'newTrk' : 'edTrk') + '" value="_track">';
+  trkRow.innerHTML = '<span class="tx"><b>🧭 حركة الطالب<span class="pe-tag">حساسة</span></b><small>بالوجه أو الاسم: صورة الطالب وكل حركته في المخيم. تفعّل معها ما تحتاجه وحدها. لتكون شاشته الوحيدة: أنشئ الحساب بنوع «متابع حركة الطالب»</small></span><input type="checkbox" class="pe-sw" role="switch" id="' + (o.ids ? 'newTrk' : 'edTrk') + '" value="_track">';
   const trkSw = trkRow.querySelector('input');
   trkSw.addEventListener('change', () => {
     let what; const names = l => l.map(k => '«' + permName(k) + '»').join(' و');
@@ -665,7 +667,9 @@ function permEditor(o) {
       const d = PERM_META[k] ? PERM_META[k][2] : ((catalog && (catalog.permissions.find(p => p.key === k) || {}).label) || '');
       if (d) { const sm = document.createElement('small'); sm.textContent = d; tx.appendChild(sm); }
       const sw = document.createElement('input'); sw.type = 'checkbox'; sw.className = 'pe-sw'; sw.setAttribute('role', 'switch'); sw.value = k; sw.checked = on.has(k);
-      sw.addEventListener('change', () => { if (sw.checked) on.add(k); else on.delete(k); undoList = null; paint(); if (o.onChange) o.onChange((sw.checked ? 'أُضيفت «' : 'أُزيلت «') + permName(k) + '»'); });
+      sw.addEventListener('change', () => { if (sw.checked) on.add(k); else on.delete(k); undoList = null;
+        if (k === 'checkin' && !sw.checked && trkAdded.length && !on.has('counter')) { on.add('counter'); trkAdded.push('counter'); const c = root.querySelector('input.pe-sw[value="counter"]'); if (c) c.checked = true; } // «حركة الطالب» was switched on here and still needs the photos
+        paint(); if (o.onChange) o.onChange((sw.checked ? 'أُضيفت «' : 'أُزيلت «') + permName(k) + '»'); });
       row.appendChild(tx); row.appendChild(sw); sec.appendChild(row);
     });
     boxes[id] = sec; root.appendChild(sec);
@@ -827,7 +831,7 @@ form.addEventListener('submit', async (e) => {
     username: document.getElementById('newUsername').value.trim(),
     password: document.getElementById('newPassword').value,
     fullName: document.getElementById('newFullName').value.trim(),
-    role: ({ trip: 'supervisor', track: 'viewer' })[roleSelect.value] || roleSelect.value,
+    role: !isAdminRole && newEd && newEd.perms().slice().sort().join() === 'counter,dashboard' ? 'viewer' : roleSelect.value === 'trip' ? 'supervisor' : roleSelect.value === 'track' ? 'viewer' : roleSelect.value,
     assignedBus: !isAdminRole && newEd ? newEd.bus() : '',
     permissions: isAdminRole || !newEd ? [] : newEd.perms(),
     committees: !isAdminRole && newEd ? newEd.committees() : []

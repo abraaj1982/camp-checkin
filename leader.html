@@ -90,6 +90,7 @@ let perms = [];
 try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
 const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
 if (!token) location.href = 'login.html'; else if (!can('dashboard') && !can('livemap') && !can('stats')) location.href = 'hub.html';
+else if (sessionStorage.getItem('mukhayyam_role') === 'viewer' && perms.length === 2 && can('dashboard') && can('counter')) location.replace('track.html'); // an account made only to follow the students
 if (!can('dashboard')) document.getElementById('mkCalls').remove(); // who only follows the camp neither sends nor receives calls
 
 const pref = { get(k, d) { try { return localStorage.getItem('mk_pref_' + k) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('mk_pref_' + k, v); } catch (e) {} } };

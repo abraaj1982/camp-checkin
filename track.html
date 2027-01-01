@@ -27,7 +27,7 @@
 <div class="wrap">
   <header class="hdr">
     <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
-    <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
+    <div class="tools"><a class="tool" id="homeBtn" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
   </header>
   <section class="hero compact"><div class="ic" aria-hidden="true">🧭</div><div><h1>حركة الطالب</h1><p>وجّه الكاميرا إلى وجهه، وتظهر حركته كلها في المخيم</p></div></section>
   <main id="app"><section class="card"><div id="fb"></div><label class="lbl" for="q">أو ابحث بالاسم أو الرقم</label><input id="q" type="search" autocomplete="off"><div id="res"></div></section><div id="one"></div></main>
@@ -40,6 +40,8 @@ let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permi
 const can = p => perms.indexOf('*') !== -1 || perms.indexOf(p) !== -1;
 if (!token) location.href = 'login.html'; else if (!((can('dashboard') || can('manage')) && (can('checkin') || can('counter')))) location.href = 'hub.html';
 const $ = id => document.getElementById(id);
+// An account made only for this screen has no menu: «الرئيسية» becomes the way out.
+if (sessionStorage.getItem('mukhayyam_role') === 'viewer' && perms.length === 2 && can('dashboard') && can('counter')) { const h = $('homeBtn'); h.textContent = 'خروج'; h.href = 'login.html'; h.addEventListener('click', () => { if (window.mkWipeLocal) mkWipeLocal(); sessionStorage.clear(); }); }
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
 (function themeInit() {

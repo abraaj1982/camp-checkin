@@ -115,12 +115,14 @@ $('fgSend').onclick = async () => {
 $('showPw').onclick = () => { const p = $('password'); p.type = p.type === 'password' ? 'text' : 'password'; paint(); p.focus(); };
 paint();
 // One screen only (check-in) -> straight to it; otherwise the home menu of that person's screens.
-function destOf(p) { return (p.length === 2 && p.indexOf('checkin') !== -1 && p.indexOf('allbuses') !== -1) ? 'supervisor.html#trip' : (p.length === 1 && (p[0] === 'checkin' || p[0] === 'counter')) ? 'supervisor.html' : (p.length === 1 && p[0] === 'gate') ? 'gate.html' : 'hub.html'; }
+// An account made only to follow the students (a viewer with exactly these two permissions) has one screen: track.html.
+const trackOnly = (p, r) => r === 'viewer' && p.length === 2 && p.indexOf('dashboard') !== -1 && p.indexOf('counter') !== -1;
+function destOf(p, r) { return trackOnly(p, r) ? 'track.html' : (p.length === 2 && p.indexOf('checkin') !== -1 && p.indexOf('allbuses') !== -1) ? 'supervisor.html#trip' : (p.length === 1 && (p[0] === 'checkin' || p[0] === 'counter')) ? 'supervisor.html' : (p.length === 1 && p[0] === 'gate') ? 'gate.html' : 'hub.html'; }
 // Already signed in (a tab that came back with Back, or a second visit): go on to the screens instead of showing the form.
 // If the session has really ended, the screen sends him back here and clears it, so this cannot loop.
 function resume() {
   let tok = null, p = []; try { tok = sessionStorage.getItem('mukhayyam_token'); p = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
-  if (tok) { location.replace(destOf(p)); return true; }
+  if (tok) { location.replace(destOf(p, sessionStorage.getItem('mukhayyam_role'))); return true; }
   return false;
 }
 // A page restored by the Back button comes back exactly as it was left (button greyed, "signed in…"): redo it.
@@ -142,7 +144,7 @@ function saveSession(data) {
   sessionStorage.setItem('mukhayyam_committees', JSON.stringify(data.committees || []));
 }
 // One screen only (check-in) -> straight to it; otherwise the home menu. replace: the login page does not stay in the history.
-function goOn(data) { location.replace(destOf(data.permissions || [])); }
+function goOn(data) { location.replace(destOf(data.permissions || [], data.role)); }
 
 /* ---------- sign-in with the face or fingerprint (passkeys) ----------
    The phone keeps a key that only its owner's Face ID / fingerprint unlocks; the server checks the phone's signature.
