@@ -95,7 +95,7 @@ async function show(id) { // returns a text when it fails
   const inCamp = h.events.filter(e => dayKey(e.time) >= CAMP), old = h.events.filter(e => dayKey(e.time) < CAMP);
   $('q').value = ''; $('res').innerHTML = '';
   const busN = b => !b ? 'بلا باص' : /^\d+$/.test(b) ? 'باص ' + b : b, home = s.back || (s.guardian ? 'ولي الأمر' : s.bus), D = (n, v) => v ? `<div><small>${n}</small><b>${esc(v)}</b></div>` : '';
-  $('one').innerHTML = `<section class="card"><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(s.name)}</div>${MKFace.box(s.id)}<div class="dt">${D('الفريق', s.team)}${D('الصف', s.cls)}${D('باص الرجوع', busN(home))}${D('رقم الطالب', s.id)}${D('رقم التدريس', s.tid)}</div>${nowBox(s)}${leave(s, inCamp, g && g.success && (g.results || []).find(x => x.id === id))}
+  $('one').innerHTML = `<section class="card"><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(s.name)}</div>${MKFace.box(s.id)}<div class="dt">${D('الفريق', s.team)}${D('الصف', s.cls)}${D('باص الرجوع', busN(home))}${D('رقم الطالب', s.id)}${D('رقم التدريس', s.tid)}${h.student && h.student.civil !== undefined ? D('الرقم المدني', h.student.civil || 'غير مسجَّل') : ''}</div>${nowBox(s)}${leave(s, inCamp, g && g.success && (g.results || []).find(x => x.id === id))}
     <div id="evs">${inCamp.length ? lines(inCamp) : '<div class="muted" style="padding:10px 0">لا توجد له أي حركة مسجَّلة في المخيم.</div>'}</div>
     ${old.length ? `<details style="margin-top:12px"><summary class="muted">قبل المخيم (${old.length})</summary>${lines(old)}</details>` : ''}</section>`;
 }
