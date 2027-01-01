@@ -89,7 +89,11 @@ function onQ(v) {
   if (v.trim().length < 1) { st.results = []; return renderResults(); }
   qTimer = setTimeout(async () => { try { const r = await api({ action: 'custodyFind', q: v.trim() }); if (r.success && st.q === v) { st.results = r.results; renderResults(); } } catch (e) {} }, 300);
 }
-function pick(id) { const s = st.results.find(x => x.id === id) || (st.cur && st.cur.id === id ? st.cur : null); if (!s) return; st.cur = s; st.guardian = ''; st.reason = ''; st.msg = null; render(); }
+function pick(id) { const s = st.results.find(x => x.id === id) || (st.cur && st.cur.id === id ? st.cur : null); if (!s) return; st.cur = s; st.guardian = ''; st.reason = ''; st.msg = null; render(); phoneLoad(id); }
+// Did he hand in a phone at the reception point? Recorded there; shown here so it is not forgotten when he leaves.
+const phones = {};
+async function phoneLoad(id) { if (!can('counter') && !can('checkin')) return; try { const r = await api({ action: 'lookup', q: id }); const h = r.success && r.results.find(x => x.id === id); if (h) { phones[id] = h.counter ? (h.counter.phone ? 'yes' : 'no') : 'none'; const e = $('phTag'); if (e && st.cur && st.cur.id === id) e.innerHTML = phoneTag(id); } } catch (e) {} }
+function phoneTag(id) { const p = phones[id], en = st.lang === 'en'; return !p ? '' : `<span class="pill ${p === 'yes' ? 'warn' : ''}">${p === 'yes' ? (en ? '📱 Has a phone' : '📱 عنده هاتف') : p === 'no' ? (en ? 'No phone' : 'بلا هاتف') : (en ? '📱 Phone: not recorded' : '📱 الهاتف: غير مسجَّل')}</span>`; }
 async function approve() {
   if (st.busy) return; st.busy = true; say('ok', '⏳ جاري الحفظ…'); render();
   try { const r = await api({ action: 'withdrawStart', studentId: st.cur.id, guardian: st.guardian, reason: st.reason, clientId: uid() });
@@ -144,8 +148,8 @@ function renderResults() { const e = $('qres'); if (e) e.innerHTML = resultsHtml
 function newView() {
   const l = L(), c = st.cur;
   const card = !c ? '' : (c.withdrawal
-    ? `<section class="card"><div class="big2">${esc(c.name)}</div><div class="muted" style="font-size:13px">${esc(c.id)}</div><div class="item" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${l.openNow}</b><span class="pill warn">${l.open}</span></div><div class="muted" style="margin:6px 0">${l.recvBy}: ${esc(c.withdrawal.guardian)} · ${esc(c.withdrawal.reason)}</div><button class="btn alt full" data-cancelwd="${esc(c.withdrawal.id)}">${l.cancelWd}</button></div></section>`
-    : `<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><div class="muted" style="font-size:13px">${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="pill">${esc(c.team)}</span><span class="pill">${l.bus(esc(c.bus))}</span></div></div><button class="tool" data-clear="1" aria-label="x">✕</button></div>
+    ? `<section class="card"><div class="big2">${esc(c.name)}</div><div class="muted" style="font-size:13px">${esc(c.id)}</div><div id="phTag" style="margin-top:6px">${phoneTag(c.id)}</div><div class="item" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${l.openNow}</b><span class="pill warn">${l.open}</span></div><div class="muted" style="margin:6px 0">${l.recvBy}: ${esc(c.withdrawal.guardian)} · ${esc(c.withdrawal.reason)}</div><button class="btn alt full" data-cancelwd="${esc(c.withdrawal.id)}">${l.cancelWd}</button></div></section>`
+    : `<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><div class="muted" style="font-size:13px">${esc(c.id)}</div><div class="big2">${esc(c.name)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="pill">${esc(c.team)}</span><span class="pill">${l.bus(esc(c.bus))}</span><span id="phTag">${phoneTag(c.id)}</span></div></div><button class="tool" data-clear="1" aria-label="x">✕</button></div>
        <label class="lbl" for="g" style="margin-top:12px">${l.guardian}</label><input id="g" type="text" value="${esc(st.guardian)}" maxlength="60" autocomplete="off" placeholder="${esc(l.guardianPh)}">
        <label class="lbl" for="rs" style="margin-top:8px">${l.reason}</label><input id="rs" type="text" value="${esc(st.reason)}" maxlength="200" autocomplete="off">
        <button class="btn go full" style="margin-top:12px" data-approve="1" ${st.guardian.trim().length < 2 || st.reason.trim().length < 3 ? 'disabled' : ''}>${l.approve}</button></section>`);
