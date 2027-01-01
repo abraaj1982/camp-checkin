@@ -50,8 +50,8 @@ const T = {
   tNew: n => 'استئذان الخروج' + (n ? ' 🩺' + n : ''), tDoc: 'سجل اللجنة الطبية', tList: 'الطلبات', tSummary: 'الملخص', docAlert: n => '🩺 وصل ' + (n === 1 ? 'طلب' : n + ' طلبات') + ' من اللجنة الطبية: لا مانع طبي من مغادرة ' + (n === 1 ? 'الطالب' : 'الطلاب') + '. راجعه أدناه ثم اعتمده أو أعده.', docPendTitle: '🩺 طلبات اللجنة الطبية بانتظار قرارك',
   search: 'ابحث بالاسم أو الرقم', none: 'لا نتائج', team: 'الفريق', bus: n => 'باص ' + n,
   guardian: 'اسم المستلِم وصلته (ولي الأمر أو من ينوب)', guardianPh: 'مثال: سالم أحمد — العم', reason: 'سبب الاستئذان', approve: 'اعتماد وإرسال للكشافة', openNow: 'استئذان خروج قائم', cancelWd: 'إلغاء الطلب',
-  sentOk: n => 'اعتُمد خروج ' + n + ' وأُرسل إلى الكشافة.', docOk: 'اعتُمد الطلب وأُرسل إلى الكشافة.', returnedOk: 'أُعيد الطلب إلى الطبيب.', cancelledOk: 'أُلغي الطلب.', readmittedOk: 'أُعيد الطالب إلى المخيم.', error: 'تعذّر الاتصال. حاول مرة أخرى.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.',
-  open: 'بانتظار الكشافة', closed: 'خرج', cancelled: 'ملغى', reversed: 'أُعيد الطالب', readmit: 'إعادة الطالب (سُجّل خروجه بالخطأ)', confirmReadmit: 'إعادة هذا الطالب إلى المخيم وإلغاء خروجه؟', noWd: 'لا توجد طلبات.', recvBy: 'المستلِم', medTag: '🩺 بتوصية طبية',
+  sentOk: n => 'اعتُمد خروج ' + n + ' وأُرسل إلى الكشافة.', docOk: 'اعتُمد الطلب وأُرسل إلى الكشافة.', returnedOk: 'أُعيد الطلب إلى الطبيب.', cancelledOk: 'أُلغي الطلب.', readmittedOk: 'تم تسجيل رجوعه إلى المخيم.', error: 'تعذّر الاتصال. حاول مرة أخرى.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.',
+  open: 'بانتظار الكشافة', closed: 'خرج', cancelled: 'ملغى', reversed: 'رجع إلى المخيم', readmit: 'رجع إلى المخيم: سجّل رجوعه', confirmReadmit: 'هل وصل الطالب إلى المخيم فعلًا؟ سيُحسب موجودًا من الآن.', noWd: 'لا توجد طلبات.', recvBy: 'المستلِم', medTag: '🩺 بتوصية طبية',
   sOpen: 'بانتظار الكشافة', sClosed: 'خرجوا', sDoc: 'طلبات الطبيب القائمة', confirmCancel: 'إلغاء استئذان الخروج؟',
   docTitle: 'طلبات عدم الممانعة من الطبيب', docNone: 'لا توجد طلبات من الطبيب.', docBy: 'الطبيب', docNote: 'ملاحظة الطبيب', docApprove: 'اعتماد وتحويل للكشافة', docReturn: 'إعادة للطبيب', docReturnWhy: 'سبب الإعادة للطبيب', docSend: 'إرسال الإعادة', docCancel: 'تراجع',
   stPending: 'بانتظار قرارك', stApproved: 'اعتُمد', stReturned: 'أُعيد للطبيب',
@@ -61,8 +61,8 @@ const T = {
   tNew: n => 'Exit permission' + (n ? ' 🩺' + n : ''), tDoc: 'Medical committee log', tList: 'Requests', tSummary: 'Summary', docAlert: n => '🩺 ' + (n === 1 ? 'A request' : n + ' requests') + ' from the medical committee: no medical objection to the student leaving. Review below, then approve or return.', docPendTitle: '🩺 Medical committee requests waiting for your decision',
   search: 'Search by name or number', none: 'No results', team: 'Team', bus: n => 'Bus ' + n,
   guardian: 'Receiver name and relation (guardian or delegate)', guardianPh: 'e.g. Salem Ahmed — uncle', reason: 'Reason', approve: 'Approve and send to the scouts', openNow: 'Exit request open', cancelWd: 'Cancel request',
-  sentOk: n => 'Exit approved for ' + n + ' and sent to the scouts.', docOk: 'Approved and sent to the scouts.', returnedOk: 'Returned to the doctor.', cancelledOk: 'Request cancelled.', readmittedOk: 'The student was re-admitted to the camp.', error: 'Connection problem. Try again.', sessionEnd: 'Session expired. Please log in again.',
-  open: 'Waiting for the scouts', closed: 'Left', cancelled: 'Cancelled', reversed: 'Re-admitted', readmit: 'Re-admit the student (recorded by mistake)', confirmReadmit: 'Bring this student back and cancel his exit?', noWd: 'No requests.', recvBy: 'Receiver', medTag: '🩺 medical recommendation',
+  sentOk: n => 'Exit approved for ' + n + ' and sent to the scouts.', docOk: 'Approved and sent to the scouts.', returnedOk: 'Returned to the doctor.', cancelledOk: 'Request cancelled.', readmittedOk: 'His return to the camp was recorded.', error: 'Connection problem. Try again.', sessionEnd: 'Session expired. Please log in again.',
+  open: 'Waiting for the scouts', closed: 'Left', cancelled: 'Cancelled', reversed: 'Back in the camp', readmit: 'Came back to the camp: record it', confirmReadmit: 'Is the student really back in the camp? He will be counted as present from now.', noWd: 'No requests.', recvBy: 'Receiver', medTag: '🩺 medical recommendation',
   sOpen: 'Waiting for the scouts', sClosed: 'Left', sDoc: 'Doctor requests pending', confirmCancel: 'Cancel the exit request?',
   docTitle: 'No-objection requests from the doctor', docNone: 'No requests from the doctor.', docBy: 'Doctor', docNote: 'Doctor’s note', docApprove: 'Approve and send to the scouts', docReturn: 'Return to the doctor', docReturnWhy: 'Reason for returning', docSend: 'Send', docCancel: 'Back',
   stPending: 'Waiting for your decision', stApproved: 'Approved', stReturned: 'Returned to the doctor',
@@ -90,7 +90,10 @@ function onQ(v) {
   if (v.trim().length < 1) { st.results = []; return renderResults(); }
   qTimer = setTimeout(async () => { try { const r = await api({ action: 'custodyFind', q: v.trim() }); if (r.success && st.q === v) { st.results = r.results; renderResults(); } } catch (e) {} }, 300);
 }
-function pick(id) { const s = st.results.find(x => x.id === id) || (st.cur && st.cur.id === id ? st.cur : null); if (!s) return; st.cur = s; st.face = null; st.guardian = ''; st.reason = ''; st.msg = null; render(); phoneLoad(id); }
+function pick(id) { const s = st.results.find(x => x.id === id) || (st.cur && st.cur.id === id ? st.cur : null); if (!s) return; st.cur = s; st.face = null; st.guardian = ''; st.reason = ''; st.msg = null; render(); phoneLoad(id); picsLoad([id]); }
+// His photo is shown whether he was found by name or by face, and beside every request.
+let PICS = {};
+async function picsLoad(ids) { if (!canFace() || !window.MKFace || !ids.length) return; const n = Object.keys(PICS).length; PICS = Object.assign({}, await MKFace.pics(ids, api)); if (Object.keys(PICS).length !== n && !(document.activeElement && document.activeElement.id)) render(); else if (st.cur && PICS[st.cur.id]) render(); }
 // The face camera (face.js) only says who he is: his card opens with his photo and his phone. Nothing is recorded.
 const canFace = () => can('counter') || can('checkin');
 function faceOpen() {
@@ -108,8 +111,9 @@ function phoneTag(id) { const p = phones[id], en = st.lang === 'en'; if (!p) ret
   const t = { yes: ['#8A4B00', '#FCE3BF', '📱 عنده هاتف (استُلم عند الدخول)', '📱 Has a phone (handed in on arrival)'], no: ['#1F6B2E', '#E3F1DE', 'لا يوجد عنده هاتف', 'No phone'], none: ['#8C1D18', '#F6D9D6', '📱 الهاتف غير مسجَّل. اسأل الطالب', '📱 Phone not recorded. Ask the student'], wait: ['#5B4B40', '#EFE6D2', '⏳ جارٍ التحقق من الهاتف…', '⏳ Checking the phone…'], fail: ['#8C1D18', '#F6D9D6', 'تعذّر التحقق من الهاتف', 'Could not check the phone'] }[p];
   return `<div class="phBox" data-state="${p}" style="margin-top:10px;padding:12px;border-radius:14px;background:${t[1]};color:${t[0]};font-weight:800;font-size:19px;text-align:center">${t[en ? 3 : 2]}</div>${p === 'fail' ? `<button class="btn alt full" style="margin-top:8px;min-height:44px" data-phretry="${esc(id)}">${en ? 'Try again' : 'أعد المحاولة'}</button>` : ''}`; }
 const phoneBox = id => `<div id="phTag" data-id="${esc(id)}">${phoneTag(id)}</div>`;
-const facePic = id => st.face && st.face.id === id && st.face.photo ? `<img src="${esc(st.face.photo)}" alt="" style="width:96px;height:120px;object-fit:cover;border-radius:14px;flex:none">` : '';
-const faceAsk = id => facePic(id) ? `<div class="muted" style="font-size:13px;margin-top:6px">${st.lang === 'en' ? 'Found by his face. Make sure the photo is his.' : 'عُرف من وجهه. تأكد أن الصورة له.'}</div>` : '';
+const picOf = id => (st.face && st.face.id === id && st.face.photo) || PICS[id] || '';
+const facePic = id => picOf(id) ? `<img src="${esc(picOf(id))}" alt="" style="width:96px;height:120px;object-fit:cover;border-radius:14px;flex:none">` : '';
+const faceAsk = id => st.face && st.face.id === id && facePic(id) ? `<div class="muted" style="font-size:13px;margin-top:6px">${st.lang === 'en' ? 'Found by his face. Make sure the photo is his.' : 'عُرف من وجهه. تأكد أن الصورة له.'}</div>` : '';
 async function approve() {
   if (st.busy) return; st.busy = true; say('ok', '⏳ جاري الحفظ…'); render();
   try { const r = await api({ action: 'withdrawStart', studentId: st.cur.id, guardian: st.guardian, reason: st.reason, clientId: uid() });
@@ -148,7 +152,7 @@ function applyPending() { // a decision not yet confirmed by the server stays vi
     if (b.action === 'medClearApprove') x.status = 'approved'; else if (b.action === 'medClearReturn') { x.status = 'returned'; x.returnReason = b.reason; } else return; st.docPending = Math.max(0, st.docPending - 1); });
 }
 async function loadSummary() { try { const r = await api({ action: 'custodySummary' }); if (r.success) st.sum = r; } catch (e) {} }
-async function loadWds() { try { const r = await api({ action: 'withdrawList' }); if (r.success) st.wds = r.withdrawals; } catch (e) {} }
+async function loadWds() { try { const r = await api({ action: 'withdrawList' }); if (r.success) { st.wds = r.withdrawals; if (st.tab === 'list') picsLoad(st.wds.slice(0, 45).map(w => w.studentId)); } } catch (e) {} }
 async function loadDocs() { try { const r = await api({ action: 'medClearList' }); if (r.success) { st.docs = r.list; st.docPending = r.pending; applyPending(); notifyDocs(); } } catch (e) {} }
 async function loadAll() { await Promise.all([loadSummary(), loadWds(), loadDocs()]); }
 function setTab(t) { st.tab = t; st.msg = null; render(); loadAll().then(render); }
@@ -201,7 +205,8 @@ function notifyDocs() {
 function listView() {
   const l = L();
   if (!st.wds.length) return `<div class="card muted">${l.noWd}</div>`;
-  return st.wds.map(w => `<div class="item"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(w.name)}</b><span class="pill ${w.status === 'open' ? 'warn' : w.status === 'closed' ? 'ok' : ''}">${l[w.status] || esc(w.status)}</span></div>
+  const th = id => PICS[id] ? `<img src="${esc(PICS[id])}" alt="" style="width:52px;height:65px;object-fit:cover;border-radius:10px;flex:none">` : '';
+  return st.wds.map(w => `<div class="item"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">${th(w.studentId)}<b style="flex:1;min-width:0">${esc(w.name)}</b><span class="pill ${w.status === 'open' ? 'warn' : w.status === 'closed' ? 'ok' : ''}">${l[w.status] || esc(w.status)}</span></div>
     <div class="muted" style="font-size:13px">${esc(w.studentId)} · ${esc(w.team)} · ${l.bus(esc(w.bus))}${w.reason === MED_REASON ? ' · ' + l.medTag : ''}</div><div style="margin:6px 0">${l.recvBy}: ${esc(w.guardian)}${w.reason === MED_REASON ? '' : ' · ' + esc(w.reason)}</div>
     ${w.status === 'open' ? `<button class="btn alt full" style="min-height:46px" data-cancelwd="${esc(w.id)}">${l.cancelWd}</button>` : w.status === 'closed' ? `<button class="btn alt full" style="min-height:46px" data-readmit="${esc(w.id)}">↩ ${l.readmit}</button>` : ''}</div>`).join('');
 }

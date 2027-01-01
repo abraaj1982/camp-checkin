@@ -112,17 +112,25 @@
   }
   var boxOf = function (id) { return Array.from(document.querySelectorAll('[data-mkfbox]')).filter(function (x) { return x.getAttribute('data-mkfbox') === id; })[0]; };
   function paint(id) { var b = boxOf(id); if (b) b.innerHTML = inner(id); }
+  // The photos of these students, for a card opened by name too: asked once, 15 at a time, kept in this page only.
+  var ASKED = {};
+  async function pics(ids, api) {
+    var l = ids.map(String).filter(function (i) { return !P[i] && !(Date.now() - ASKED[i] < 60000); }); l.forEach(function (i) { ASKED[i] = Date.now(); });
+    for (var k = 0; k < l.length; k += 15) { var t = l.slice(k, k + 15), g = null; try { g = await api({ action: 'photoGet', ids: t }); } catch (e) {} if (!g || !g.success) { l.slice(k).forEach(function (i) { delete ASKED[i]; }); break; } Object.keys(g.photos || {}).forEach(function (i) { P[i] = g.photos[i]; }); }
+    return P;
+  }
   // The server's own record of him (the same answer the bus screen gets). Kept one minute; an old answer stays on the screen while the new one comes.
   async function load(id) { var x = INFO[id] = INFO[id] || {}; if (x.busy) return; x.busy = true; x.fail = false; x.t = Date.now();
+    if (!P[id]) pics([id], PAGE.api).then(function () { if (P[id]) paint(id); });
     try { var r = await PAGE.api({ action: 'lookup', q: id }), h = r && r.success && r.results.filter(function (s) { return s.id === id; })[0]; if (h) x.s = h; else x.fail = true; } catch (e) { x.fail = true; } x.busy = false; paint(id); }
   function inner(id) {
     var x = INFO[id] || {}, s = x.s, p = s && s.counter ? s.counter.phone : null, B = function (bg, c, t) { return '<div class="mkfPh" style="padding:10px 12px;border-radius:14px;background:' + bg + ';color:' + c + ';font-weight:800;font-size:17px;text-align:center">' + t + '</div>'; };
     var W = !s ? '' : s.state === 'withdrawn' ? T('خرج باستئذان', 'Left with permission') : s.state === 'on_trip' ? T('في الرحلة الخارجية', 'On the external trip') : s.state === 'departed' ? T('غادر المخيم', 'Departed') : s.state === 'boarded' ? T('سُجّل حضوره', 'Recorded as present') : T('لا يوجد له تسجيل حضور', 'No arrival recorded');
-    return (last === id && P[id] ? '<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><img src="' + esc(P[id]) + '" alt="" style="width:88px;height:110px;object-fit:cover;border-radius:14px;flex:none"><span class="muted" style="font-size:13.5px">' + T('عُرف من وجهه. تأكد أن الصورة له.', 'Found by his face. Make sure the photo is his.') + '</span></div>' : '')
+    return (P[id] ? '<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><img src="' + esc(P[id]) + '" alt="" style="width:88px;height:110px;object-fit:cover;border-radius:14px;flex:none"><span class="muted" style="font-size:13.5px">' + (last === id ? T('عُرف من وجهه. تأكد أن الصورة له.', 'Found by his face. Make sure the photo is his.') : T('صورته عند الوصول', 'His photo on arrival')) + '</span></div>' : '')
       + (s ? (p === true ? B('#FCE3BF', '#8A4B00', T('📱 عنده هاتف (استُلم عند الدخول)', '📱 Has a phone (handed in on arrival)')) : p === false ? B('#E3F1DE', '#1F6B2E', T('لا يوجد عنده هاتف', 'No phone')) : B('#F6D9D6', '#8C1D18', T('📱 الهاتف غير مسجَّل. اسأل الطالب', '📱 Phone not recorded. Ask the student'))) + '<div style="text-align:center;font-weight:700;font-size:14px;margin-top:6px">' + W + (s.at && s.state !== 'none' ? ' · ' + esc(s.at) : '') + '</div>'
         : x.fail ? B('#F6D9D6', '#8C1D18', T('تعذّر التحقق من الهاتف', 'Could not check the phone')) + '<button type="button" class="btn alt full" data-mkfre="' + esc(id) + '" style="margin-top:8px;min-height:44px;width:100%">' + T('أعد المحاولة', 'Try again') + '</button>' : B('#EFE6D2', '#5B4B40', T('⏳ جارٍ التحقق من الهاتف…', '⏳ Checking the phone…')));
   }
   function box(id) { id = String(id); if (!PAGE || !can()) return ''; var x = INFO[id]; if (!x || (!x.fail && Date.now() - x.t > 60000)) load(id); return '<div data-mkfbox="' + esc(id) + '" style="margin:10px 0">' + inner(id) + '</div>'; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-mkface],[data-mkfre]'); if (!b || !PAGE) return; var id = b.getAttribute('data-mkfre'); if (id) { load(id); paint(id); } else { toast(''); open(PAGE); } });
-  window.MKFace = { open: open, close: close, can: can, use: function (o) { PAGE = o; }, button: button, box: box };
+  window.MKFace = { open: open, close: close, can: can, use: function (o) { PAGE = o; }, button: button, box: box, pics: pics };
 })();
