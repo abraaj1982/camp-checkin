@@ -206,7 +206,6 @@ window.mkCam = async function (getV, facing, size, alive) {
   }
   throw new Error('noframes');
 };
-// The phone's own camera (no live video needed): always there as the second way. fn receives the picture as an <img>.
 // One look of the face reader at the live camera. Light behind the student or a small face hides him from the reader, so when nothing is seen the same
 // picture is tried brighter, then closer (the picture laid over itself: the iPhone has no canvas filter). The view that saw a face is kept for the next look.
 // Only SEEING a face is easier here: who he is stays with the page (its distances and its votes). r.part: his face's share of the camera's width.
@@ -214,15 +213,16 @@ var seeC = null, seeK = 0, SEE = [[1, 0], [1, 1], [0.7, 1], [0.7, 0]];
 window.mkSee = async function (v) {
   seeC = seeC || document.createElement('canvas');
   for (var t = 0; t < 2; t++) {
-    var z = SEE[seeK][0], w = v.videoWidth * z, h = v.videoHeight * z, g = seeC.getContext('2d'); if (!w || !h) return null;
+    var W = v.videoWidth || v.width, H = v.videoHeight || v.height, z = SEE[seeK][0], w = W * z, h = H * z, g = seeC.getContext('2d'); if (!w || !h) return null;
     var k = Math.min(1, 640 / Math.max(w, h)); seeC.width = Math.round(w * k); seeC.height = Math.round(h * k);
-    for (var i = 0; i <= SEE[seeK][1]; i++) { g.globalCompositeOperation = i ? 'screen' : 'source-over'; g.drawImage(v, (v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h, 0, 0, seeC.width, seeC.height); }
+    for (var i = 0; i <= SEE[seeK][1]; i++) { g.globalCompositeOperation = i ? 'screen' : 'source-over'; g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h, 0, 0, seeC.width, seeC.height); }
     var r = await faceapi.detectSingleFace(seeC, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.35 })).withFaceLandmarks().withFaceDescriptor();
     if (r) { r.part = r.detection ? r.detection.box.width / seeC.width * z : 1; return r; }
     seeK = (seeK + 1) % SEE.length;
   }
   return null;
 };
+// The phone's own camera (no live video needed): always there as the second way. fn receives the picture as an <img>.
 window.mkOwnCam = function (text, fn, before, back) {
   var l = document.createElement('label'); l.className = 'btn'; l.id = 'ownCam'; l.style.cssText = 'width:min(78vw,340px);min-height:48px;background:#3A2F2A;color:#fff;border:1px solid #8B7B70;box-sizing:border-box;font-size:15px';
   l.textContent = text; var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.setAttribute('capture', 'environment'); f.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';

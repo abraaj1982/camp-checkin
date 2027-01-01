@@ -694,7 +694,8 @@ function faceTemp(id, reason) {
   faceUi(); faceHeadUi(); faceRemUi();
 }
 let fdBusy = false, faceOn = false, fStream = null, fTimer = null, fHit = null, fNote = '', fSeen = { id: '', n: 0 }, fMiss = 0, fSkip = {}, fFacing = 'environment';
-async function descOfImg(u) { const im = new Image(); im.src = u; await im.decode(); const all = await faceapi.detectAllFaces(im, faceOpts(320, 0.35)).withFaceLandmarks().withFaceDescriptors(), r = all.sort((a, b) => b.detection.box.area - a.detection.box.area)[0]; return r ? Array.from(r.descriptor, x => Math.round(x * 1e4) / 1e4) : 0; }
+async function descOfImg(u) { const im = new Image(); im.src = u; await im.decode(); return descOfEl(im); }
+async function descOfEl(im) { const all = await faceapi.detectAllFaces(im, faceOpts(320, 0.35)).withFaceLandmarks().withFaceDescriptors(), r = all.sort((a, b) => b.detection.box.area - a.detection.box.area)[0]; return r ? Array.from(r.descriptor, x => Math.round(x * 1e4) / 1e4) : 0; }
 async function faceDescs(all) { // the prints still missing (new arrivals), one by one
   if (fdBusy) return; fdBusy = true;
   try { const todo = faceCands().filter(x => all || !st.tripOn || tripOn(x.id)).filter(x => { const f = FD[x.id]; return !f || f.n !== photoOf(x.id).length; }); let i = 0;
@@ -733,6 +734,28 @@ async function faceStart() {
   try { await loadFaceNets(true); } catch (e) { fNote = k.fNoLib; faceUi(); return; }
   fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs().then(async () => { if (faceOn && anyBusNow()) { await otherFaces(); if (faceOn && st.tripOn) faceDescs(true); } }); faceLoop();
 }
+// One picture from the phone's own camera. It is ONE look, so nothing is recorded by itself: his card opens with the button to record him.
+let fHold = false; // the live reading waits while the picture is taken and read
+function faceOwnOpen() { fHold = true; fSeq++; fBuf = []; ofHits = []; if (fStream) { fStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); fStream = null; } }
+async function faceStill(im) {
+  const box = $('fcam'), here = () => faceOn && $('fcam') === box, say = (t, ms) => { fNote = t; faceUi(); if (ms) setTimeout(() => { if (here() && fNote === t) { fNote = ''; faceUi(); } }, ms); };
+  if (!box || !here()) return; faceCamera(); fHit = null; say(TT('جارٍ قراءة الصورة…', 'Reading the picture…'));
+  const none = () => say(TT('لم يُعرف من الصورة. قرّب الكاميرا من وجهه وصوّره مرة أخرى، أو ابحث بالاسم.', 'Not recognised. Take the picture closer, or search by name.'), 7000);
+  try {
+    if (!im) return none();
+    const cv = document.createElement('canvas'), z = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)); cv.width = Math.round(im.naturalWidth * z); cv.height = Math.round(im.naturalHeight * z); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    await loadFaceNets(true); let d = await descOfEl(cv); if (!d) { const r = await mkSee(cv) || await mkSee(cv); d = r ? r.descriptor : 0; } cv.width = 0;
+    if (!here()) return; if (!d) return say(TT('لا يظهر وجه واضح في الصورة. قرّب الكاميرا من وجهه وصوّره مرة أخرى.', 'No clear face in the picture. Come closer and take it again.'), 7000);
+    const full = () => { const t = tripReady(); return st.tripOn ? t.total > 0 && t.done >= t.total : !fdBusy && !ofBusy; };
+    for (let i = 0; i < 60 && here() && !full(); i++) { const t = tripReady(); say(TT('انتظر: تجهيز صور الطلاب', 'Wait: preparing the photos') + (st.tripOn && t.total ? ' ' + t.done + ' / ' + t.total : '') + '…'); await new Promise(r => setTimeout(r, 500)); }
+    if (!here()) return;
+    const l = faceCands().filter(x => FD[x.id] && FD[x.id].d).map(x => ({ s: x, own: true, d: faceapi.euclideanDistance(d, FD[x.id].d) })).concat(Object.keys(OF.map).filter(id => OF.map[id].d && !rosterFind(id)).map(id => ({ s: Object.assign({ id: id }, OF.map[id]), d: faceapi.euclideanDistance(d, OF.map[id].d) }))).sort((a, b) => a.d - b.d);
+    const t = l[0], sure = t && t.d < (full() ? 0.45 : 0.38) && (l[1] ? l[1].d : 9) - t.d > 0.05, near = l.filter(o => o.d < 0.6 && (o.own || anyBusNow())).slice(0, 3);
+    if (!sure && !near.length) return none();
+    const miss = (sure ? [t] : near).filter(o => !o.own && !OP[o.s.id]).map(o => o.s.id); if (miss.length) try { const g = await api({ action: 'photoGet', ids: miss }); if (g && g.success) Object.assign(OP, g.photos); } catch (e) {}
+    if (!here()) return; fNote = ''; fMiss = 0; fHit = sure ? { kind: t.own ? 'sure' : 'other', list: [t] } : { kind: 'maybe', list: near }; feedback(sure ? 'ok' : 'bad'); faceUi();
+  } catch (e) { if (here()) none(); } finally { if (here()) { fHold = false; fBuf = []; ofHits = []; } }
+}
 let fSeq = 0, fCamErr = ''; // the reason why there is no camera stays on the screen until it works
 async function faceCamera() {
   fCamErr = '';
@@ -741,15 +764,15 @@ async function faceCamera() {
   try { const s = await mkCam(() => $('fcv'), fFacing, { width: { ideal: 960 }, height: { ideal: 1280 } }, () => my === fSeq && faceOn && !!$('fcv')); if (!s) return; fStream = s; }
   catch (e) { if (my !== fSeq || !faceOn) return; fCamErr = /noframes/.test(String(e && e.message)) ? L().camEmptyFace : /NotAllowed|Permission|denied/i.test(String(e && (e.name + ' ' + e.message))) ? L().camDenied : L().noCam; faceUi(); }
 }
-function faceFlip() { fFacing = fFacing === 'environment' ? 'user' : 'environment'; faceCamera(); }
-function faceStop(quiet) { faceOn = false; fSeq++; clearTimeout(fTimer); clearInterval(fHeadT); clearInterval(fUndoT); fUndo = null; fRemOpen = false; if (fStream) { fStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); fStream = null; } const b = $('fcam'); if (b) b.remove(); if (!quiet) render(); }
+function faceFlip() { fHold = false; fFacing = fFacing === 'environment' ? 'user' : 'environment'; faceCamera(); }
+function faceStop(quiet) { faceOn = false; fHold = false; fSeq++; clearTimeout(fTimer); clearInterval(fHeadT); clearInterval(fUndoT); fUndo = null; fRemOpen = false; if (fStream) { fStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); fStream = null; } const b = $('fcam'); if (b) b.remove(); if (!quiet) render(); }
 async function faceLoop() {
   if (!faceOn) return;
   const v = $('fcv');
-  if (!fHit && v && v.videoWidth && window.faceapi && faceapi.nets.faceRecognitionNet.isLoaded) {
+  if (!fHit && !fHold && v && v.videoWidth && window.faceapi && faceapi.nets.faceRecognitionNet.isLoaded) {
     try {
       const r = await mkSee(v);
-      if (!faceOn) return;
+      if (!faceOn) return; if (fHold) throw 0; // a picture is being taken: this look does not count
       const fr = $('fframe'); if (fr) fr.style.borderColor = r ? '#7FA85E' : '#EBBA4E'; // green: the camera sees a face
       if (!r) { fMiss = 0; fFar = false; if (fBuf.length && ++fGap >= 4) { fBuf = []; fDbg = null; } }
       else {
@@ -779,7 +802,7 @@ function faceUi() {
   const hint = fFar ? k.fFar : fMiss < 6 && c.length ? k.fAim : '';
   msg.innerHTML = esc(fCamErr || fNote || (st.tripOn ? tripFaceMsg(k) : c.length ? k.fCount(ready) : k.fEmpty)) + (noPrint.length ? `<div style="color:#F2D49A;font-size:13px;margin-top:3px">${esc(k.fNames(noPrint.slice(0, 4)))}</div>` : '') + (!fHit && !fNote && fMiss >= 6 ? `<div style="color:#F2B8B5;font-weight:700;margin-top:4px">${esc(st.tripOn ? TT('لم يُعرف هذا الوجه. ابحث بالاسم.', 'Face not recognised. Search by name.') : k.fUnknown)}</div>` : '') + (!fHit && !fNote && hint ? `<div style="opacity:.8;font-size:13px;margin-top:2px;${fFar ? 'color:#F2D49A;font-weight:700' : ''}">${esc(hint)}</div>` : '') + (IS_ADMIN && fDbg && fDbg.d !== null ? `<div style="opacity:.55;font-size:12px;margin-top:4px;direction:ltr">${esc(k.fProx(fDbg.d, fDbg.v))}</div>` : '');
   if (!fHit) { res.innerHTML = fUndo ? `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:12px;border:3px solid #7FA85E;display:flex;gap:12px;align-items:center">${fUndo.photo ? `<img src="${esc(fUndo.photo)}" alt="" style="width:62px;height:78px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0;flex:1"><div style="font-weight:800;font-size:18px">${esc(fUndo.name)}</div>${phoneTag(fUndo.id)} <span class="pill ok">${esc(fUndo.out ? k.fExited('') : fUndo.back ? TT('✓ تم تسجيل الرجوع', '✓ Return recorded') : k.fBoarded('')).replace(/[:：]\s*$/, '')}</span></div><button class="btn alt" style="width:auto;min-height:48px;padding:0 14px;border-color:#B3261E;color:#B3261E" onclick="faceUndo()">${k.fUndoBtn} ${fUndo.n}</button></div>` : ''; return; }
-  const pic = (id, w) => `<img src="${esc(photoOf(id))}" alt="" style="width:${w}px;height:${Math.round(w * 1.25)}px;object-fit:cover;border-radius:12px;flex:none">`;
+  const pic = (id, w) => `<img src="${esc(photoOf(id) || OP[id] || '')}" alt="" style="width:${w}px;height:${Math.round(w * 1.25)}px;object-fit:cover;border-radius:12px;flex:none">`;
   if (fHit.kind === 'other' && anyBusNow()) { const x = fHit.list[0].s, t = chosenStage(), rec = tripRec(t);
     res.innerHTML = `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #7FA85E"><div style="display:flex;gap:12px;align-items:center">${OP[x.id] ? `<img src="${esc(OP[x.id])}" alt="" style="width:104px;height:130px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0"><span class="pill ok">${k.fSure}</span><div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:6px">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div>${phoneTag(x.id)}</div></div>
       <button class="btn full" style="margin-top:12px;min-height:58px;font-size:19px;background:#1F7A45;color:#fff" onclick="faceBoard('${esc(x.id)}')">${rec}</button><button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fNotHim}</button></div>`;
@@ -802,7 +825,7 @@ function faceUi() {
     res.innerHTML = `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:12px;border:3px solid #EBBA4E"><b>${k.fMaybe}</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">${fHit.list.map(o => `<button onclick="facePick('${esc(o.s.id)}')" style="border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:6px;font:inherit">${pic(o.s.id, 80)}<div style="font-size:12.5px;font-weight:700;margin-top:4px">${esc(String(o.s.name).split(' ').slice(0, 2).join(' '))}</div></button>`).join('')}</div><button class="btn alt full" style="margin-top:10px;min-height:44px" onclick="faceReject()">${k.fNoneOf}</button></div>`;
   }
 }
-function facePick(id) { const x = faceCands().find(y => y.id === id); if (!x) return faceReject(); fHit = { kind: 'sure', list: [{ s: x, d: 0 }] }; faceUi(); }
+function facePick(id) { const x = faceCands().find(y => y.id === id); if (!x && OF.map[id]) { fHit = { kind: 'other', list: [{ s: Object.assign({ id: id }, OF.map[id]), d: 0 }] }; return faceUi(); } if (!x) return faceReject(); fHit = { kind: 'sure', list: [{ s: x, d: 0 }] }; faceUi(); }
 function faceReject() { (fHit && fHit.list || []).forEach(o => { fSkip[o.s.id] = Date.now() + 4000; }); fHit = null; fBuf = []; fMiss = 0; faceUi(); }
 const anyBusNow = () => { const x = MODE === 'bus' ? chosenStage() : null; return !!(x && x.anyBus); }; // a trip: students of every bus
 const faceDue = x => stageCheck(Object.assign({ mine: true }, x)).due || null;
@@ -832,7 +855,7 @@ function faceCount() { // done / eligible for the chosen stage
 const faceRemaining = () => (st.roster ? st.roster.students : []).filter(x => !cardRefused(Object.assign({ mine: true }, x)));
 function faceExtras(box) {
   const head = document.createElement('div'); head.id = 'fhead'; head.style.cssText = 'width:100%;max-width:440px'; box.insertBefore(head, box.children[1] || null);
-  const rem = document.createElement('div'); rem.id = 'frem'; rem.style.cssText = 'width:100%;max-width:440px;padding-bottom:20px'; box.appendChild(rem);
+  const rem = document.createElement('div'); rem.id = 'frem'; rem.style.cssText = 'width:100%;max-width:440px;padding-bottom:20px'; box.appendChild(mkOwnCam(TT('📱 لم يُعرف؟ صوّره بكاميرا الجوال', '📱 Not recognised? Take his picture'), faceStill, faceOwnOpen, () => { fHold = false; faceCamera(); })); box.appendChild(rem);
   faceHeadUi(); faceRemShell(); clearInterval(fHeadT); fHeadT = setInterval(() => { if (faceOn) { faceHeadUi(); faceRemUi(); } }, 3000);
 }
 function faceHeadUi() {
