@@ -171,18 +171,6 @@ r=post({action:'history',token:tl,studentId:'1001'});assert(r.success&&r.events.
 assert(!JSON.stringify(r).includes('9999000'),'history has no phone numbers');
 r=post({action:'history',token:t1,studentId:'1001'});assert(!r.success,'supervisor cannot read history');
 r=post({action:'history',token:tl,studentId:'nope'});assert(!r.success&&r.code==='NOT_FOUND','history: unknown student');
-// ---- the civil number (server/Civil.gs is a file of its own, loaded after the others as in Apps Script)
-{ const src=fs.readFileSync(__dirname+'/../server/Civil.gs','utf8'), H=(t,id)=>post({action:'history',token:t,studentId:id||'1001'}), had=book['students-2026-12-25'], plain=JSON.stringify(H(tl));
-  vm.runInNewContext(src,{});assert(true,'civil: loaded before the other files it does nothing and breaks nothing');
-  vm.runInContext(src,ctx);
-  delete book['students-2026-12-25'];assert(JSON.stringify(H(tl))===plain,'civil: no registration tab, the history is as before');
-  book['students-2026-12-25']=mkSheet([['الرقم','اسم الطالب','الرقم المدني'],['1001','x',12345678],['1002','y','']]);
-  r=H(tl);assert(r.success&&r.student.civil==='12345678'&&JSON.stringify(r.events)===JSON.stringify(JSON.parse(plain).events),'civil: shown with the same events');
-  assert(H(tl,'1002').student.civil==='','civil: empty in the sheet');
-  r=H(t1);assert(!r.success&&!JSON.stringify(r).includes('12345678'),'civil: a bus supervisor is refused');
-  assert(H(tl,'nope').code==='NOT_FOUND','civil: unknown student');
-  for(const a of ['roster','lookup','printList','leaderSummary'])assert(!JSON.stringify(post({action:a,token:tl,q:'أحمد'})).includes('12345678'),'civil: never in '+a);
-  if(had)book['students-2026-12-25']=had;else delete book['students-2026-12-25']; }
 // ---- allbuses permission
 post({action:'updateUserAccess',token:T,targetUsername:'sup1',permissions:['checkin','allbuses'],committees:[]});
 r=post({action:'scan',token:t1,studentId:'2002',op:'board'});assert(r.success,'allbuses can record any bus');

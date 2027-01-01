@@ -41,7 +41,7 @@ const can = p => perms.indexOf('*') !== -1 || perms.indexOf(p) !== -1;
 if (!token) location.href = 'login.html'; else if (!((can('dashboard') || can('manage')) && (can('checkin') || can('counter')))) location.href = 'hub.html';
 const $ = id => document.getElementById(id);
 // An account made only for this screen has no menu: «الرئيسية» becomes the way out.
-if (sessionStorage.getItem('mukhayyam_role') === 'viewer' && perms.length === 2 && can('dashboard') && can('counter')) { const h = $('homeBtn'); h.textContent = 'خروج'; h.href = 'login.html'; h.addEventListener('click', () => { if (window.mkWipeLocal) mkWipeLocal(); sessionStorage.clear(); }); }
+if (sessionStorage.getItem('mukhayyam_role') !== 'camp_leader' && perms.length === 2 && can('dashboard') && can('counter')) { const h = $('homeBtn'); h.textContent = 'خروج'; h.href = 'login.html'; h.addEventListener('click', () => { if (window.mkWipeLocal) mkWipeLocal(); sessionStorage.clear(); }); }
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
 (function themeInit() {
@@ -85,6 +85,15 @@ function leave(s, l, g) {
   const t = g && g.exit === 'approved' ? 'معه إذن خروج، ولم يخرج بعد' : !out ? (g ? 'لم يستأذن' : 'لم يخرج باستئذان') : 'استأذن وخرج ' + w(out) + (s.state === 'withdrawn' || !back ? '، ولم يرجع' : '، ورجع ' + w(back));
   return `<div id="leave" style="text-align:center;font-weight:700;padding:6px 0">الاستئذان: ${esc(t)}</div>`;
 }
+// The colour of each team, as in the registration tab (the same team always has the same colour).
+const TEAM_COL = [['رمادي فاتح', '#D3D3D3', 'خاتم الأنبياء|الإحسان|جبل شمس'], ['عنّابي', '#7B1E2B', 'سيد الأوصياء|كظم الغيظ|جبل سمحان'], ['أزرق ملكي', '#2B4FC7', 'الكوثر|التقوى|الجبل الأخضر'], ['كحلي', '#14224F', 'معز المؤمنين|الإيثار|جبل حفيت'],
+  ['أزرق فاتح', '#A9D3EE', 'سفينة النجاة|المودة'], ['برتقالي فاقع', '#FF6A13', 'ذو الثفنات|الصدق'], ['أسود', '#151515', 'الشاكر|الحياء'], ['كاكي', '#C3B091', 'الفاضل|العفو'], ['أخضر غامق', '#14532D', 'الصابر|الحلم'], ['أصفر ليموني', '#FFF44F', 'أنيس النفوس|التسامح'],
+  ['برتقالي', '#F59322', 'المنتجب|جبل الكور'], ['سماوي', '#62C1EC', 'الناصح|جبل القرا'], ['أخضر فاتح', '#90D98A', 'السراج|جبل مدر'], ['أصفر', '#FFD60A', 'المؤمل'], ['أحمر', '#D32121', 'التواضع'], ['رمادي', '#808080', 'حسن الذكر']];
+function teamBar(team) {
+  if (!team) return ''; const k = t => String(t).replace(/[\u064B-\u0652]/g, '').trim(), c = TEAM_COL.find(x => x[2].split('|').indexOf(k(team)) !== -1);
+  const n = c ? parseInt(c[1].slice(1), 16) : 0, dark = c && (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 < 125;
+  return `<div id="team" style="border-radius:16px;padding:12px;margin:10px 0;text-align:center;border:1px solid var(--line);${c ? `background:${c[1]};color:${dark ? '#fff' : '#1E1714'}` : 'background:var(--soft)'}"><div style="font-size:13px">الفريق</div><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(team)}</div>${c ? `<div style="font-size:15px;font-weight:700">اللون: ${c[0]}</div>` : ''}</div>`;
+}
 let seq = 0;
 async function show(id) { // returns a text when it fails
   const my = ++seq; const [h, k, g] = await Promise.all([api({ action: 'history', studentId: id }), api({ action: 'lookup', q: id }), can('gate') || can('custody') || can('manage') ? api({ action: 'gateCheck', q: id }).catch(() => null) : null]);
@@ -95,7 +104,7 @@ async function show(id) { // returns a text when it fails
   const inCamp = h.events.filter(e => dayKey(e.time) >= CAMP), old = h.events.filter(e => dayKey(e.time) < CAMP);
   $('q').value = ''; $('res').innerHTML = '';
   const busN = b => !b ? 'بلا باص' : /^\d+$/.test(b) ? 'باص ' + b : b, home = s.back || (s.guardian ? 'ولي الأمر' : s.bus), D = (n, v) => v ? `<div><small>${n}</small><b>${esc(v)}</b></div>` : '';
-  $('one').innerHTML = `<section class="card"><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(s.name)}</div>${MKFace.box(s.id)}<div class="dt">${D('الفريق', s.team)}${D('الصف', s.cls)}${D('باص الرجوع', busN(home))}${D('رقم الطالب', s.id)}${D('رقم التدريس', s.tid)}${h.student && h.student.civil !== undefined ? D('الرقم المدني', h.student.civil || 'غير مسجَّل') : ''}</div>${nowBox(s)}${leave(s, inCamp, g && g.success && (g.results || []).find(x => x.id === id))}
+  $('one').innerHTML = `<section class="card"><div style="font-size:22px;font-weight:800;line-height:1.5">${esc(s.name)}</div>${MKFace.box(s.id)}${teamBar(s.team)}<div class="dt">${D('الصف', s.cls)}${D('باص الرجوع', busN(home))}${D('رقم الطالب', s.id)}${D('رقم التدريس', s.tid)}</div>${nowBox(s)}${leave(s, inCamp, g && g.success && (g.results || []).find(x => x.id === id))}
     <div id="evs">${inCamp.length ? lines(inCamp) : '<div class="muted" style="padding:10px 0">لا توجد له أي حركة مسجَّلة في المخيم.</div>'}</div>
     ${old.length ? `<details style="margin-top:12px"><summary class="muted">قبل المخيم (${old.length})</summary>${lines(old)}</details>` : ''}</section>`;
 }
