@@ -87,7 +87,7 @@ async function save() {
   st.busy = false;
   const ok = notes.length ? '✓ ' + L().done + ': ' + c.name + ' · ' + notes.filter(Boolean).join(' · ') : '';
   if (bad) { st.msg = { cls: 'bad', t: (ok ? ok + ' — ' : '') + bad }; render(); window.scrollTo({ top: 0 }); return; }
-  st.msg = { cls: 'ok', t: ok }; st.cur = null; await load();
+  st.msg = { cls: 'ok', t: ok }; st.cur = null; loadRo(); await load();
 }
 // withdrew / came back: always two taps
 async function setStatus(s, op) {
@@ -99,13 +99,30 @@ async function setStatus(s, op) {
   } catch (e) { if (e.message !== 'auth') st.msg = { cls: 'bad', t: L().error }; }
   st.busy = false; st.ask = ''; render(); window.scrollTo({ top: 0 });
 }
+// Who really goes home, and how: the roster (who is in the camp now) with the return bus of each one. Only counts on this page; nothing is written.
+let RO = null; const TT = (ar, en) => st.lang === 'en' ? en : ar, SEATS = 49;
+async function loadRo() { try { const r = await api('roster', { mode: 'counter' }); if (r.success && r.students) { RO = r.students; render(); } } catch (e) {} }
+const homeBus = s => s.back ? (isG(s.back) ? 'g' : s.back) : s.bus ? String(s.bus) : s.guardian ? 'g' : '';
+function homeStats() {
+  if (!RO) return `<section class="card"><h2 class="h2">🏠 ${TT('الرجوع يوم السبت', 'Going home on Saturday')}</h2><div class="muted">…</div></section>`;
+  const small = s => Number(s.cls) <= 6, at = RO.filter(s => s.state !== 'none'), g = at.filter(s => homeBus(s) === 'g'), left = g.filter(s => s.state === 'withdrawn' || s.state === 'departed').length;
+  const on = at.filter(s => s.state !== 'withdrawn' && homeBus(s) !== 'g'), buses = [...new Set(on.map(homeBus))].sort((a, b) => Number(a) - Number(b)), n = (b, y) => on.filter(s => homeBus(s) === b && small(s) === y).length;
+  const big = (v, t, c) => `<div style="flex:1;text-align:center"><div style="font-size:30px;font-weight:800;line-height:1.2;${c ? 'color:' + c : ''}">${v}</div><div class="muted" style="font-size:13px">${t}</div></div>`;
+  const cell = v => `<td style="text-align:center;padding:8px 4px;border-top:1px solid var(--line)"><b style="font-size:18px">${v}</b>${v ? `<div style="font-size:12px;${v > SEATS ? 'color:#B3261E;font-weight:800' : 'opacity:.75'}">${v > SEATS ? TT('زيادة ' + (v - SEATS), (v - SEATS) + ' too many') : TT('متبقٍّ ' + (SEATS - v), (SEATS - v) + ' free')}</div>` : ''}</td>`;
+  return `<section class="card" id="homeStats"><h2 class="h2">🏠 ${TT('الرجوع يوم السبت', 'Going home on Saturday')}</h2><div style="display:flex;gap:6px;margin:8px 0 12px">${big(g.length, TT('مع ولي الأمر', 'With guardian'))}${big(g.length - left, TT('ما زالوا في المخيم', 'Still in the camp'), '#8A4B00')}${big(left, TT('خرجوا', 'Left'), '#1F7A45')}</div>
+    <table style="width:100%;border-collapse:collapse"><tr><th style="text-align:start">${TT('الباص', 'Bus')}</th><th>4-6</th><th>7-11</th></tr>${buses.map(b => `<tr><td style="padding:8px 4px;border-top:1px solid var(--line);font-weight:700">${esc(say(b))}</td>${cell(n(b, true))}${cell(n(b, false))}</tr>`).join('')}</table>
+    <div class="muted" style="font-size:13px;margin-top:8px">${TT('الموجودون فعلاً فقط: بدون من خرج أو لم يصل أو يرجع مع ولي أمره. المقاعد 49 لكل باص.', 'Only those really here: not those who left, never arrived or go with a guardian. 49 seats a bus.')}</div></section>`;
+}
+// His father told us he takes him, and he has not left yet: one press, a note, save.
+const quickG = c => isG(c.back) ? `<div class="banner warn" style="font-weight:800">🚗 ${TT('مسجَّل: يرجع مع ولي الأمر', 'Marked: goes home with his guardian')}</div>` : !st.d.hasBack || c.manual ? '' : st.leg === 'back' && st.to === 'guardian' ? `<div id="gq" style="border:3px solid #1F7A45;border-radius:16px;padding:12px;margin:10px 0"><b>🚗 ${TT('سيرجع مع ولي الأمر', 'Goes home with his guardian')}</b><label class="lbl" for="gw" style="margin-top:8px">${TT('ملاحظة: مع من؟ ومتى؟ (اختياري)', 'Note: with whom, when? (optional)')}</label><input id="gw" type="text" maxlength="80" value="${esc(st.why)}" placeholder="${TT('مثال: مع أبيه بعد الغداء', 'e.g. with his father after lunch')}" autocomplete="off"><button class="btn full" style="margin-top:10px;min-height:58px;background:#1F7A45;color:#fff" data-save="1" ${st.busy ? 'disabled' : ''}>${st.busy ? '…' : L().save}</button></div>`
+  : `<button class="btn full" id="gq" style="min-height:62px;font-size:18px;background:#1F7A45;color:#fff;margin:10px 0" data-gq="1">🚗 ${TT('سيرجع مع ولي الأمر', 'Goes home with his guardian')}</button>`;
 const chip = (k, v, t) => `<button class="chip ${st[k] === v ? 'on' : ''}" data-set="${k}" data-v="${esc(v)}">${esc(t)}</button>`;
 const row = s => `<button class="res" data-stu="${esc(s.id)}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="muted" style="font-size:13px">${esc(L().cls + ' ' + s.cls)} · ${esc(L().go + ': ' + say(s.go))} · ${esc(L().back + ': ' + say(s.back))}</span>${s.day ? `<br><b style="color:#C8372D">⭐ ${esc(L().day + ': ' + L()[s.day])}</b>` : ''}</span></button>`;
 function view() {
   const l = L(), d = st.d, c = st.cur, msg = st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '';
   if (!d) return msg || '<div class="card muted">…</div>';
   if (c) return `${msg}${MKFace.button()}<section class="card" style="border-color:var(--brand)"><div class="big2">${esc(c.name)}</div><div class="muted">${esc(c.id)}${c.tid ? ' · ' + l.tid + ' <bdi>' + esc(c.tid) + '</bdi>' : ''} · ${l.cls} ${esc(c.cls)} · ${esc(c.team)}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="pill">${l.go}: ${esc(say(c.go))}</span><span class="pill">${l.back}: ${esc(say(c.back))}</span></div>${MKFace.box(c.id)}${c.moved ? `<div class="banner warn">🔁 ${esc(c.moved)}</div>` : ''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="pill">${l.go}: ${esc(say(c.go))}</span><span class="pill">${l.back}: ${esc(say(c.back))}</span></div>${MKFace.box(c.id)}${c.moved ? `<div class="banner warn">🔁 ${esc(c.moved)}</div>` : ''}${quickG(c)}
     ${c.manual || c.day === undefined ? '' : `<div class="lbl">${l.day}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['', l.dayC], ['wed', l.wed], ['fri', l.fri]].map(x => chip('day', x[0], x[1])).join('')}</div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0">`}
     ${d.hasBack ? `<div class="lbl">${l.leg}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${(c.manual ? ['both'] : ['go', 'back', 'both']).map(k => chip('leg', k, l[k])).join('')}</div>` : `<div class="banner warn">${l.noBack}</div>`}
     <div class="lbl" style="margin-top:12px">${l.to}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${d.buses.map(b => chip('to', b, l.bus(b))).join('')}${chip('to', 'guardian', '🚗 ' + l.g)}</div>
@@ -115,9 +132,10 @@ function view() {
     ${st.ask === c.id ? `<button class="btn full" style="background:#8A1C2B;color:#fff" data-out="1" ${st.busy ? 'disabled' : ''}>${st.busy ? '…' : l.outYes + ' · ' + esc(c.name)}</button>` : `<button class="btn alt full" data-ask="${esc(c.id)}">${l.outB}</button>`}`}</section>`;
   const cnt = (leg, g) => d.buses.map(b => [b, d.count[leg + '|' + g + '|' + b] || 0]).filter(x => x[1]).map(x => `<span class="pill">${esc(l.bus(x[0]))} <b>(${x[1]})</b></span>`).join(' ');
   return `${msg}<section class="card">${MKFace.button()}<label class="lbl" for="q">${l.find}</label><input id="q" type="text" value="${esc(st.q)}" autocomplete="off">${st.q.trim() ? (d.results.map(row).join('') || `<div class="muted" style="margin-top:8px">${l.none}</div>`) : ''}</section>
+  ${homeStats()}
+  <section class="card"><h2 class="h2">🚗 ${l.list} (${d.withGuardian.length})</h2>${d.withGuardian.map(s => s.moved ? row(s).replace('</span></button>', `<br><span style="font-size:13px;font-weight:700">📝 ${esc(s.moved)}</span></span></button>`) : row(s)).join('') || `<div class="muted">${l.empty}</div>`}</section>
   ${d.movedList ? `<section class="card"><h2 class="h2">🔁 ${l.moved} (${d.movedList.length})</h2>${d.movedList.map(s => row(s).replace('</span></button>', `<br><span style="font-size:13px;font-weight:700">🔁 ${esc(s.moved)}</span></span></button>`)).join('') || `<div class="muted">${l.empty}</div>`}</section>` : ''}
   <section class="card"><h2 class="h2">⛔ ${l.gone} (${(d.gone || []).length})</h2>${(d.gone || []).map(s => `<div class="arow"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="g">${esc(l.cls + ' ' + s.cls)} · ${esc(s.withdrew)}</span></span><button class="chip ${st.ask === s.id ? 'on' : ''}" data-${st.ask === s.id ? 'back' : 'ask'}="${esc(s.id)}" ${st.busy ? 'disabled' : ''}>${st.ask === s.id ? l.backAsk : l.backB}</button></div>`).join('') || `<div class="muted">${l.goneNo}</div>`}${d.total ? `<div class="muted" style="margin-top:8px">${l.total(d.total)}</div>` : ''}</section>
-  <section class="card"><h2 class="h2">${l.list} (${d.withGuardian.length})</h2>${d.withGuardian.map(row).join('') || `<div class="muted">${l.empty}</div>`}</section>
   <section class="card"><h2 class="h2">${l.counts}</h2>${[['go', '7-11'], ['go', '4-6'], ['back', '4-6'], ['back', '7-11']].map(x => `<div style="margin-top:10px"><div class="lbl">${l[x[0]]} · <bdi>${x[1]}</bdi></div><div style="display:flex;gap:6px;flex-wrap:wrap">${cnt(x[0], x[1])}</div></div>`).join('')}</section>`;
 }
 function render() {
@@ -128,11 +146,11 @@ function render() {
   if (keep && $(keep.id) && $(keep.id).tagName === 'INPUT') { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
 }
 let tm = null;
-document.addEventListener('input', e => { if (e.target.id === 'why') st.why = e.target.value; else if (e.target.id === 'q') { st.q = e.target.value; clearTimeout(tm); tm = setTimeout(load, 350); } });
+document.addEventListener('input', e => { if (e.target.id === 'why' || e.target.id === 'gw') { st.why = e.target.value; const o = $(e.target.id === 'why' ? 'gw' : 'why'); if (o) o.value = st.why; } else if (e.target.id === 'q') { st.q = e.target.value; clearTimeout(tm); tm = setTimeout(load, 350); } });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return;
-  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.ask) { st.ask = b.dataset.ask; render(); } else if (b.dataset.out) setStatus(st.cur, 'out'); else if (b.dataset.back) setStatus(st.d.gone.find(x => x.id === b.dataset.back), 'back'); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
+  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.gq) { st.leg = 'back'; st.to = 'guardian'; render(); const w = $('gw'); if (w) w.focus(); } else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.ask) { st.ask = b.dataset.ask; render(); } else if (b.dataset.out) setStatus(st.cur, 'out'); else if (b.dataset.back) setStatus(st.d.gone.find(x => x.id === b.dataset.back), 'back'); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
-render(); mkFast(load, ['busMoveFind']);
+render(); mkFast(load, ['busMoveFind']).then(loadRo); setInterval(() => { if (!document.hidden && !st.cur) loadRo(); }, 120000);
 </script>
 </body></html>
