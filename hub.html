@@ -635,6 +635,20 @@ function permEditor(o) {
     b.addEventListener('click', () => { undoList = Array.from(on); rolesD.open = false; setPerms(ROLE_PRESETS[r] || [], 'طُبّق دور «' + (roleLabels[r] || r) + '»', true); }); roles.appendChild(b); });
   root.appendChild(rolesD);
 
+  // «حركة الطالب» is one screen that needs two permissions (the history and the photos): one switch turns on what is missing and says so.
+  const trkOn = () => (on.has('dashboard') || on.has('manage')) && (on.has('counter') || on.has('checkin'));
+  let trkAdded = [];
+  const trkSec = document.createElement('section'); trkSec.className = 'pe-sec';
+  trkSec.innerHTML = '<label class="pe-row"><span class="tx"><b>🧭 حركة الطالب<span class="pe-tag">حساسة</span></b><small>بالوجه أو الاسم: صورة الطالب وكل حركته في المخيم. تفعّل معها «مركز العمليات» (ونداءاته) و«نقطة الاستلام»</small></span><input type="checkbox" class="pe-sw" role="switch" id="' + (o.ids ? 'newTrk' : 'edTrk') + '" value="_track"></label>';
+  const trkSw = trkSec.querySelector('input');
+  trkSw.addEventListener('change', () => {
+    let what; const names = l => l.map(k => '«' + permName(k) + '»').join(' و');
+    if (trkSw.checked) { trkAdded = []; if (!on.has('dashboard') && !on.has('manage')) trkAdded.push('dashboard'); if (!on.has('counter') && !on.has('checkin')) trkAdded.push('counter'); trkAdded.forEach(k => { on.add(k); if (keys.indexOf(k) === -1) keys.push(k); }); what = 'أُضيفت «حركة الطالب»' + (trkAdded.length ? ' ومعها ' + names(trkAdded) : ''); }
+    else { const gone = (trkAdded.length ? trkAdded : ['dashboard']).filter(k => on.has(k)); trkAdded = []; gone.forEach(k => on.delete(k)); what = trkOn() ? 'تبقى «حركة الطالب» لأن الحساب يملك «إدارة المستخدمين»' : 'أُزيلت «حركة الطالب» ومعها ' + names(gone); }
+    setPerms(Array.from(on), what, false);
+  });
+  root.appendChild(trkSec);
+
   const boxes = {}, counts = {};
   PERM_SECS.forEach(([id, name]) => {
     const ks = keys.filter(k => secOf(k) === id); if (!ks.length) return;
@@ -687,6 +701,7 @@ function permEditor(o) {
   function paint() {
     const list = keys.filter(k => on.has(k));
     const noBus = on.has('checkin') && !on.has('allbuses') && !busVal.length;
+    trkSw.checked = trkOn();
     sum.innerHTML = ''; more.innerHTML = ''; const t = document.createElement('b'); t.textContent = list.length ? 'سيرى ' + list.length + (list.length === 1 ? ' شاشة / صلاحية' : ' شاشات / صلاحيات') : 'لن يرى أي شاشة بعد'; if (noBus) t.textContent += ' · ⚠ اختر الباص'; sum.appendChild(t);
     if (list.length) { const c = document.createElement('div'); c.className = 'pe-chips'; list.forEach(k => { const x = document.createElement('span'); x.textContent = permName(k); c.appendChild(x); }); more.appendChild(c); }
     const warn = [];
