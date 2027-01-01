@@ -455,6 +455,28 @@ function fold(key, title, body) {
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fold]'); if (b) { const k = b.dataset.fold; folds[k] = !folds[k]; render(); const n = document.querySelector(`[data-fold="${k}"]`); if (n) n.focus({ preventScroll: true }); } });
 const ros = { special: [], sig: '', at: 0, busy: false, cls: null, moves: null, tid: null, fail: 0, why: '' };
+// Who is out on the trip now, with his photo: asked only when the card is open. The photos stay in the memory of this page (never saved on the phone).
+const trp = { list: null, n: -1, at: 0, busy: false, err: false, ph: {} };
+async function tripLoad() {
+  if (trp.busy) return; trp.busy = true; trp.err = false; render();
+  try {
+    const r = await api('roster', { mode: 'counter' }); if (!r || !r.success) throw new Error('roster');
+    trp.list = r.students.filter(s => s.state === 'on_trip').sort((a, b) => a.name.localeCompare(b.name, 'ar')); trp.at = Date.now(); render();
+    const need = trp.list.filter(s => s.hasPhoto && !trp.ph[s.id]).map(s => s.id);
+    for (let i = 0; i < need.length; i += 15) { const g = await api('photoGet', { ids: need.slice(i, i + 15) }); if (!g || !g.success) throw new Error('photos'); Object.assign(trp.ph, g.photos || {}); render(); }
+  } catch (e) { trp.err = true; }
+  trp.busy = false; render();
+}
+function tripCard(n) {
+  if (!can('counter') || !(n || (trp.list && trp.list.length))) return '';
+  const en = st.lang === 'en', l = trp.list;
+  const cell = s => `<div class="tripOne" style="text-align:center;min-width:0">${trp.ph[s.id] ? `<img src="${esc(trp.ph[s.id])}" alt="" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block">` : `<div class="muted" style="aspect-ratio:3/4;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:13px">${s.hasPhoto ? '…' : (en ? 'No photo' : 'لا توجد صورة')}</div>`}<div style="font-weight:700;font-size:13.5px;line-height:1.4;margin-top:5px">${esc(s.name)}</div><div class="muted" style="font-size:12.5px">${esc([s.id, L_().clsW + ' ' + s.cls].join(' · '))}</div><div class="muted" style="font-size:12.5px">${s.at ? (en ? 'Out ' : 'خرج ') + esc(s.at) : ''}</div></div>`;
+  const body = (trp.err ? `<div class="banner warn" style="margin:0 0 8px">${en ? 'Could not load everything.' : 'لم يكتمل التحميل.'} <button class="mini" id="tripAgain">${en ? 'Try again' : 'حاول مرة ثانية'}</button></div>` : '') + (l ? `<div id="tripGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px 10px">${l.map(cell).join('')}</div>` : trp.err ? '' : `<div class="muted">${esc(L_().loading)}</div>`);
+  return `<section class="card" id="tripCard" style="padding-top:4px">${fold('trip', `🚗 ${en ? 'Out on the trip now' : 'خرجوا في الرحلة الآن'} (${l && folds.trip ? l.length : n})`, body)}</section>`;
+}
+// Opened, or the number changed while it is open: bring the list again.
+function tripWatch(n) { if (folds.trip && can('counter') && !trp.busy && !trp.err && (n !== trp.n || !trp.list || Date.now() - trp.at > 120000)) { trp.n = n; setTimeout(tripLoad, 0); } }
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#tripAgain')) tripLoad(); });
 function rosNeeds() { return can('*') || can('reports'); }
 // The button waits from the first moment (also while the saved screen of last time is shown), until the data is here or two tries failed.
 function rosWait() { return rosNeeds() && !ros.cls && ros.fail < 2; }
@@ -625,7 +647,7 @@ function render() {
   const alertsCard = `<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="h2" style="margin:0">${alHidden && nAlerts ? `<span style="color:var(--${nBad ? 'bad' : 'warn'})">●</span> ${x.alCount(nAlerts)}` : x.alerts}</h2>${nAlerts ? `<button class="mini" id="alBtn">${alHidden ? x.alShow : x.alHide}</button>` : ''}</div>${alHidden && nAlerts ? '' : `<div style="margin-top:8px">${alertsHtml}</div>`}</section>`;
   $('app').innerHTML = `${healthBar()}${arrivedBanner()}${st.stale ? `<div class="muted" style="font-size:12.5px;text-align:center;margin:0 0 8px">${esc(l.stale(st.savedAt ? new Date(st.savedAt).toLocaleString(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', hour12: false }, Date.now() - st.savedAt > 43200000 ? { day: 'numeric', month: 'long' } : {})) : ''))}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
   <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button>${ex.gone && ex.added ? `<button class="mini" id="rosterBtn" ${rosWait() ? 'disabled' : ''}>${rosWait() ? l.wait : l.printRoster}</button>` : ''}</div>
-  ${donutHtml(s, g.dir !== 'out' && !noShow && g.done ? l.atCampRoad : '')}
+  ${donutHtml(s, g.dir !== 'out' && !noShow && g.done ? l.atCampRoad : '')}${tripCard(outNow(ex).trip)}
   ${grp('190,108,62', 'المتابعة', 'Follow-up', [alertsCard, `<div class="kpis">${stageTile}${kpi(l.wdWait, st.extra ? waiting : '…', l.wdWaitNote, waiting ? 'warn' : '')}${kpi(l.arrivedBuses, arrived + ' / ' + buses.length, '', arrived === buses.length && buses.length ? 'ok' : '')}</div>`, groupsHtml(ex), `<section class="card"><h2 class="h2" style="margin-bottom:8px">${x.cases}</h2>${casesHtml}</section>`])}
   ${grp('74,122,160', 'الطلبة', 'Students', [specialCard(), goneCard, guardCard, byTeam ? `<section class="card" id="teamCard" style="padding-top:4px">${fold('team', `${l.byTeam}`, byTeam)}</section>` : ''])}
   ${grp('218,156,40', 'الوصول والباصات', 'Arrival and buses', [st.extra ? stagesHtml(ex) : '', `<div class="cols"><section class="card c2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 class="h2">${l.map}</h2><span style="display:flex;gap:6px;align-items:center">${st.canSetCamp ? `<button class="mini" id="campBtn">${st.picking ? l.setCampHint : l.setCamp}</button>` : ''}${buses.some(b => moving(b) && b.lat !== null && b.lat !== undefined) ? `<span class="pill ok">● ${l.live}</span>` : `<span class="pill" id="noLive">${arrived && arrived === buses.length ? l.allArr : l.waitBus}</span>`}</span></div><div id="map"></div><div class="muted" style="font-size:12.5px;margin-top:8px">${st.camp ? l.note : l.campNone}</div></section>
@@ -633,7 +655,7 @@ function render() {
   ${grp('184,74,66', 'الصحة والخروج', 'Health and leaving', [comm, st.extra ? clinicHtml(ex) : '', wds])}
   ${grp('116,140,62', 'البرنامج والطقس', 'Programme and weather', [ev, programHtml(), weatherHtml()])}`;
   if (keepMap) { const ph = $('map'); if (ph) ph.replaceWith(keepMap); }
-  drawMap();
+  drawMap(); tripWatch(outNow(ex).trip);
 }
 document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('button,[data-open]'); if (!t) return;

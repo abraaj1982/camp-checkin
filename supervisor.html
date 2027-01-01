@@ -376,6 +376,7 @@ async function tripStart() {
     const b = (st.buses || []).find(x => /^\d+$/.test(String(x.bus))); if (b) { st.pick = String(b.bus); store.set('pick', st.pick); await refreshRoster(); }
   }
   paintHero(); render(); tripNamesP = tripLoadNames();
+  const x = chosenStage(); if (x && x.tripOnly && tripDayOk(x) && !faceOn && !st.q && !st.cur) faceStart(); // the camera first; the name search is under it, one press away
 }
 async function tripLoadNames() { // the students of the other buses (name, class, team, on the trip or not), so the search shows the class and forgives the spelling (احمد = أحمد)
   if (!navigator.onLine) return;
@@ -659,12 +660,12 @@ async function otherFaces() {
     Object.keys(OF.map).forEach(id => { if (!live[id]) delete OF.map[id]; });
     const todo = r.others.filter(o => !OF.map[o.id] || OF.map[o.id].at !== o.at).sort((a, b) => (st.tripOn ? tripOn(b.id) - tripOn(a.id) : 0) || b.at - a.at); // the latest first (on the trip: its own students before all)
     for (let i = 0; i < todo.length && faceOn; i += 15) {
-      const part = todo.slice(i, i + 15), g = await api({ action: 'photoGet', ids: part.map(o => o.id) }); if (!g || !g.success) break;
+      const part = todo.slice(i, i + 15), g = await api({ action: 'photoGet', ids: part.map(o => o.id) }); if (!g || !g.success) throw new Error('photos');
       for (let j = 0; j < part.length && faceOn; j++) { const o = part[j], u = (g.photos || {})[o.id]; if (!u) continue; ofNote = LK().fOthers(i + j + 1, todo.length); OP[o.id] = u; OF.map[o.id] = { at: o.at, name: o.name, bus: o.bus, team: o.team, d: await descOfImg(u) }; }
       store.set('facesOther', OF);
     }
     store.set('facesOther', OF);
-  } catch (e) {} finally { ofBusy = false; ofNote = ''; if (!faceOn) ofAt = 0; faceUi(); } // closed before the end: it goes on at the next opening
+  } catch (e) { ofAt = Date.now() - 40000; } finally { ofBusy = false; ofNote = ''; if (!faceOn) ofAt = 0; faceUi(); } // closed before the end: it goes on at the next opening
 }
 // The same person, clearly, in 3 of the last 5 looks: only then is a student of another bus named.
 function otherVote(desc, own) {
@@ -808,7 +809,7 @@ async function faceBoard(id, auto, due) {
   const fl = $('fflash'), show = (ok, t) => { if (!fl) return; fl.style.display = 'block'; fl.style.background = ok ? '#A8D285' : '#F2B8B5'; fl.style.color = '#2B1D14'; fl.textContent = t; setTimeout(() => { fl.style.display = 'none'; }, 2200); };
   if (!c || cardRefused(c)) { show(false, (c ? c.name + ': ' : '') + refusalText(c)); st.cur = null; render(); faceHeadUi(); faceRemUi(); return; }
   const name = c.name || id, photo = photoOf(id) || OP[id] || c.photo || '';
-  board(true); hideConfirm(); show(true, out ? k.fExited(name) : stg && stg.tripOnly ? TT('✓ تم تسجيل الرجوع: ', '✓ Return recorded: ') + name : k.fBoarded(name)); fBuf = []; fSkip[id] = Date.now() + 12000;
+  const m0 = st.method; if (st.tripOn) st.method = 'face'; board(true); st.method = m0; hideConfirm(); show(true, out ? k.fExited(name) : stg && stg.tripOnly ? TT('✓ تم تسجيل الرجوع: ', '✓ Return recorded: ') + name : k.fBoarded(name)); fBuf = []; fSkip[id] = Date.now() + 12000;
   if (auto) { fUndo = { id: id, name: name, photo: photo, out: out, back: !!(stg && stg.tripOnly && !out), n: 5 }; clearInterval(fUndoT); fUndoT = setInterval(() => { if (!faceOn || !fUndo) { clearInterval(fUndoT); return; } fUndo.n--; if (fUndo.n <= 0) { fUndo = null; clearInterval(fUndoT); } faceUi(); }, 1000); }
   faceUi(); faceHeadUi(); faceRemUi();
 }
