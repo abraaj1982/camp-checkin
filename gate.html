@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="face.js"></script>
 <script src="ui.js" defer></script>
 <script src="calls.js" defer></script>
 <style>
@@ -99,6 +100,7 @@ async function identify(text) {
   render();
 }
 window.__onScanText = identify;
+MKFace.use({ api: b => api(b.action, b), onHit: async f => { const r = await api('gateCheck', { q: f.id }), x = r.success && r.results.find(y => y.id === f.id); if (!x) return r.success ? (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.') : errText(r); st.tab = 'check'; st.q = f.id; st.results = [x]; st.msg = null; render(); } });
 async function confirmExit(wid) {
   if (!confirm(L().confirmAsk) || st.busy) return; st.busy = true; say('ok', '⏳ جاري التأكيد…'); render();
   try { const r = await api('gateConfirm', { id: wid }); st.busy = false; if (r.success) { say('ok', L().done); st.results = []; st.q = ''; const i = st.waiting.findIndex(w => w.wid === wid); if (i !== -1) st.exited.unshift(st.waiting.splice(i, 1)[0]); render(); load(); return; } say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
@@ -118,14 +120,14 @@ function stuCard(s, extra) {
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${s.team ? `<span class="pill">${esc(s.team)}</span>` : ''}${s.cls ? `<span class="pill">${l.cls} ${esc(s.cls)}</span>` : ''}${s.bus ? `<span class="pill">${l.bus(esc(s.bus))}</span>` : ''}</div>${extra || ''}</div></div>`;
 }
 function resultCard(s) {
-  const l = L();
+  const l = L(), fb = MKFace.box(s.id);
   if (s.exit === 'approved') return `<div class="verdict go"><div>✅</div><div class="big">${l.goTitle}</div></div>
-    <section class="card">${stuCard(s, `<div style="margin-top:8px">${l.goHow} <b>${esc(s.guardian)}</b></div>`)}
+    <section class="card">${stuCard(s, `<div style="margin-top:8px">${l.goHow} <b>${esc(s.guardian)}</b></div>`)}${fb}
     <button class="btn go full" style="margin-top:14px" data-confirm="${esc(s.wid)}">${l.confirm}</button>
     <button class="btn alt full" style="margin-top:8px;min-height:46px" data-problem="${esc(s.id)}">${l.problem}</button></section>`;
-  if (s.exit === 'exited') return `<div class="verdict done"><div>↪️</div><div class="big">${l.doneTitle} ${l.at} ${esc(hhmm(s.exitedAt))}</div></div><section class="card">${stuCard(s)}</section>`;
+  if (s.exit === 'exited') return `<div class="verdict done"><div>↪️</div><div class="big">${l.doneTitle} ${l.at} ${esc(hhmm(s.exitedAt))}</div></div><section class="card">${stuCard(s)}${fb}</section>`;
   return `<div class="verdict stop"><div>⛔</div><div class="big">${l.stopTitle}</div><div style="font-weight:500;margin-top:6px">${l.stopHow}</div></div>
-    <section class="card">${stuCard(s)}<button class="btn alt full" style="margin-top:12px;min-height:46px" data-problem="${esc(s.id)}">${l.problem}</button></section>`;
+    <section class="card">${stuCard(s)}${fb}<button class="btn alt full" style="margin-top:12px;min-height:46px" data-problem="${esc(s.id)}">${l.problem}</button></section>`;
 }
 function resultsHtml() {
   const l = L(); if (!st.q.trim()) return '';
@@ -160,7 +162,7 @@ function render() {
   const ae = document.activeElement, keep = ae && ae.id === 'q' ? ae.selectionStart : null;
   const tabs = [['waiting', l.tWaiting + ' (' + st.waiting.length + ')' + (newCount ? ' 🔔' : '')], ['done', l.tDone + ' (' + st.exited.length + ')'], ['check', l.tCheck]];
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}
-    <div class="tabs">${tabs.map(t => `<button class="${st.tab === t[0] ? 'on' : ''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
+    ${MKFace.button()}<div class="tabs">${tabs.map(t => `<button class="${st.tab === t[0] ? 'on' : ''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
     ${st.tab === 'check' ? checkView() : st.tab === 'waiting' ? waitingView() : doneView()}
     <div class="muted" style="text-align:center;font-size:12.5px"><button class="chip" data-refresh="1">${l.refresh}</button> ${st.at ? l.updated + ' ' + esc(st.at) : ''}</div>`;
   if (keep !== null && $('q')) { const q = $('q'); q.focus(); try { q.setSelectionRange(keep, keep); } catch (e) {} }

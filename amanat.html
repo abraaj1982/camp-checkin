@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="fast.js"></script>
+<script src="face.js"></script>
 <script src="ui.js" defer></script>
 <style>
 .add{min-height:84px;font-size:19px}
@@ -108,6 +109,7 @@ async function loadPeople() {
   try { const r = await api({ action: 'directory' }); if (r.success) st.people = r.students; else st.pErr = true; } catch (e) { st.pErr = true; }
   render();
 }
+MKFace.use({ api: api, onHit: async f => { if (!person(f.id)) await loadPeople(); if (!person(f.id)) return st.pErr ? L().error : (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.'); st.cur = f.id; st.draft = blank(); st.msg = null; render(); } });
 const blank = () => ({ id: uid(), type: '', note: '', img: '', thumb: '' });
 const ready = d => d && st.cur && d.type && d.img && (['نقود', 'أخرى'].indexOf(d.type) === -1 || d.note.trim().length > 0);
 async function saveDraft() {
@@ -146,7 +148,7 @@ const card = (x, s, named) => { const l = L(), p = parse(x); return `<div class=
 // One student: his kept items, and the form to add one more.
 function studentHtml() {
   const l = L(), d = st.draft, s = person(st.cur), mine = st.items.filter(x => parse(x).sid === st.cur), must = d.type === 'نقود' ? [l.money, l.moneyPh] : d.type === 'أخرى' ? [l.other, l.otherPh] : [l.noteOpt, l.notePh];
-  return `<section class="card"><div class="who"><div><b>${esc(s.name)}</b><div class="muted">${line(s)}</div></div><button class="chip" data-back="1">${l.other1}</button></div>
+  return `${MKFace.button()}<section class="card"><div class="who"><div><b>${esc(s.name)}</b><div class="muted">${line(s)}</div></div><button class="chip" data-back="1">${l.other1}</button></div>${MKFace.box(s.id)}
     <div class="lbl" style="margin-top:14px">${l.his} (${mine.length})</div>${mine.length ? mine.map(x => card(x, s, false)).join('') : `<div class="muted">${l.hisNone}</div>`}</section>
     <section class="card" style="margin-top:12px"><h2 class="h2" style="margin:0 0 10px">${l.newIt}</h2><div class="lbl">${l.type}</div><div class="types">${TYPES.map(t => `<button class="chip${d.type === t[0] ? ' on' : ''}" aria-pressed="${d.type === t[0]}" data-type="${t[0]}">${typeName(t[0])}</button>`).join('')}</div>
     ${d.type ? `<label class="lbl" for="dsc" style="margin-top:12px">${must[0]}</label><input id="dsc" type="text" maxlength="60" placeholder="${must[1]}" value="${esc(d.note)}">` : ''}
@@ -167,7 +169,7 @@ function render() {
   $('hT').textContent = l.title; $('hS').textContent = l.sub; $('homeBtn').textContent = l.home; $('langBtn').textContent = l.lang; $('themeBtn').textContent = st.theme === 'light' ? l.dark : l.light;
   const ae = document.activeElement, id = ae && ['who', 'dsc'].indexOf(ae.id) !== -1 ? ae.id : '', at = id ? ae.selectionStart : 0;
   const msg = st.msg && st.msg.t ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '';
-  const main = st.cur && person(st.cur) ? studentHtml() : (can('directory') ? `<section class="card"><label class="lbl" for="who">${l.who}</label><input id="who" type="search" autocomplete="off" placeholder="${l.whoPh}" value="${esc(st.q)}"><div id="res">${resHtml()}</div></section>` : `<div class="banner warn">${l.needDir}</div>`)
+  const main = st.cur && person(st.cur) ? studentHtml() : (can('directory') ? `<section class="card">${MKFace.button()}<label class="lbl" for="who">${l.who}</label><input id="who" type="search" autocomplete="off" placeholder="${l.whoPh}" value="${esc(st.q)}"><div id="res">${resHtml()}</div></section>` : `<div class="banner warn">${l.needDir}</div>`)
     + `<div class="lbl" style="margin:16px 2px 6px">${l.held} (${st.items.length})</div>${listHtml()}${st.total >= 80 ? `<div class="banner warn" style="margin-top:8px">${l.cap}</div>` : ''}`;
   $('app').innerHTML = msg + main + (st.view ? `<div class="ov" data-close="1"><div>${st.view.img ? `<img src="${st.view.img}" alt="">` : `<div class="card">${l.loading}</div>`}<button class="btn full" data-close="1">${l.close}</button></div></div>` : '');
   if (id && $(id)) { $(id).focus(); try { $(id).setSelectionRange(at, at); } catch (e) {} }

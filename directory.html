@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="face.js"></script>
 <script src="ui.js" defer></script>
 <style>
 [hidden]{display:none!important}
@@ -83,10 +84,15 @@ const val = (s, k) => k === 'bus' ? busKey(s) : k === 'ret' ? retKey(s) : (s[k] 
 const label = (k, v) => k === 'bus' || k === 'ret' ? (v === 'g' ? 'مع ولي الأمر' : v === '-' ? 'بلا باص' : /^[0-9٠-٩]+$/.test(v) ? 'باص ' + v : v) : v === '-' ? 'غير محدد' : v;
 const cap = t => (window.capOf && capOf(t)) || null;
 const dot = t => { const c = cap(t); return c ? `<span class="dot" style="background:${c.color}"></span>` : ''; };
+// Found by his face: one card with everything this screen knows about him, above the lists.
+const ask = async body => { const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, body)) })).json(); if (r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); } return r; };
+MKFace.use({ api: ask, onHit: async f => { const s = all.find(x => x.id === f.id); if (!s) return all.length ? 'لم يُعثر على الطالب.' : 'انتظر تحميل القائمة ثم أعد المحاولة.';
+  if (full) $('fc').innerHTML = `<section class="card"><div class="muted">رقمه ${esc(s.id)}</div><div style="font-size:21px;font-weight:800">${esc(s.name)}</div>${MKFace.box(s.id)}<div style="line-height:2"><b>الصف:</b> ${esc(s.cls || '-')}<br><b>الفريق:</b> ${dot(s.team)}${esc(s.team || '-')}<br><b>باص الذهاب:</b> ${esc(label('bus', busKey(s)))}<br><b>باص الرجوع:</b> ${esc(label('ret', retKey(s)))}</div>${(s.moves || []).map(m => `<div class="muted" style="font-size:13px">🔁 ${esc(m.note)}</div>`).join('')}</section>`;
+  else { q = s.id; $('q').value = s.id; found(); } } });
 // teams in the order of the register; buses and classes by number
 function options(k) { const list = [...new Set(all.map(s => val(s, k)))]; return k === 'team' ? list : list.sort((a, b) => latin(a).localeCompare(latin(b), 'ar', { numeric: true })); }
 function skeleton() {
-  $('app').innerHTML = `<section class="card"><input id="q" type="search" placeholder="🔍 الاسم أو الرقم" autocomplete="off" style="width:100%">
+  $('app').innerHTML = `${MKFace.button()}<div id="fc"></div><section class="card"><input id="q" type="search" placeholder="🔍 الاسم أو الرقم" autocomplete="off" style="width:100%">
     <div class="flts">${F.map(([k, n]) => `<details class="ms" data-ms="${k}"><summary id="s-${k}"></summary><div class="pn">
       <label><input type="checkbox" data-all="${k}" checked> <b>الكل</b></label>${options(k).map(v => `<label><input type="checkbox" data-k="${k}" value="${esc(v)}"> ${k === 'team' ? dot(v) : ''}${esc(label(k, v))}</label>`).join('')}</div></details>`).join('')}</div></section>
     <div class="bar2"><b id="n"></b><button class="btn" id="clear" hidden>مسح الاختيار</button></div>
@@ -133,7 +139,7 @@ document.addEventListener('click', e => {
 // ---- The organisers' view (everybody but the administrator): a student asks «which bus? which team?». A name, and the answer in big letters. Read only.
 const nm2 = t => norm(t).replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/(^|\s)عبد\s+(?=\S)/g, '$1عبد');
 function guide() {
-  $('app').innerHTML = `<section class="card"><input id="q" type="search" placeholder="🔍 اسم الطالب أو رقمه" autocomplete="off" style="width:100%;font-size:19px;min-height:58px"></section><div id="gl"></div>`; found();
+  $('app').innerHTML = `<section class="card">${MKFace.button()}<input id="q" type="search" placeholder="🔍 اسم الطالب أو رقمه" autocomplete="off" style="width:100%;font-size:19px;min-height:58px"></section><div id="gl"></div>`; found();
 }
 function found() {
   const n = nm2(q), w = n.split(' ').filter(Boolean), box = $('gl');
@@ -141,7 +147,7 @@ function found() {
   const rank = s => { const x = ' ' + nm2(s.name); return s.id.toLowerCase() === n || (s.tid && (s.tid.toLowerCase() === n || s.tid.toLowerCase().replace(/^s0*/, '') === n.replace(/^s?0*/, '') && /^s?\d+$/.test(n))) ? 0 : x.indexOf(' ' + n) === 0 ? 1 : w.every(k => x.indexOf(' ' + k) !== -1) ? (x.indexOf(' ' + w[0]) === 0 ? 2 : 3) : w.every(k => x.indexOf(k) !== -1) ? 4 : 9; };
   const l = all.map(s => [rank(s), s]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, 'ar')).map(x => x[1]), max = 10;
   box.innerHTML = l.length ? (l.length > 1 ? `<div class="gmany">${l.length > max ? 'النتائج: ' + l.length + '. اكتب بقية الاسم' : 'النتائج: ' + l.length + '. تأكد من الاسم الكامل والصف'}</div>` : '') + l.slice(0, max).map(s => { const c = cap(s.team), b = busKey(s);
-    return `<section class="gc"><div class="gn">${esc(s.name)}</div>${s.tid ? `<div class="gi">رقم التدريس <b dir="ltr">${esc(s.tid)}</b></div>` : ''}<div class="gb"><div><small>الباص</small><b>${b === 'g' ? 'مع ولي الأمر' : b === '-' ? 'بلا باص' : esc(b)}</b></div><div><small>الصف</small><b>${esc(s.cls || '-')}</b></div></div>
+    return `<section class="gc"><div class="gn">${esc(s.name)}</div>${l.length === 1 ? MKFace.box(s.id) : ''}${s.tid ? `<div class="gi">رقم التدريس <b dir="ltr">${esc(s.tid)}</b></div>` : ''}<div class="gb"><div><small>الباص</small><b>${b === 'g' ? 'مع ولي الأمر' : b === '-' ? 'بلا باص' : esc(b)}</b></div><div><small>الصف</small><b>${esc(s.cls || '-')}</b></div></div>
       <div class="gt" style="${c ? `background:${c.color};color:${c.ink}` : ''}"><small>الفريق</small><b>${esc(s.team || 'غير محدد')}</b>${c ? `<span>لون القبعة: ${esc(c.name)}</span>` : ''}</div></section>`; }).join('') : '<div class="card muted" style="text-align:center">لا يوجد طالب بهذا الاسم. جرّب اسمه الأول واسم العائلة.</div>';
 }
 async function load() {

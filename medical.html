@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="fast.js"></script>
+<script src="face.js"></script>
 <script src="ui.js" defer></script>
 <script src="outbox.js"></script>
 <style>
@@ -151,6 +152,7 @@ function onQ(v) {
   qTimer = setTimeout(async () => { try { const r = await api({ action: 'medFind', q: v.trim() }); if (r.success && st.q === v) { st.results = r.results; renderResults(); } } catch (e) {} }, 300);
 }
 function pick(id) { st.caseOpen = false; st.cur = st.results.find(x => x.id === id) || null; hideNotes(true); st.f = { c: '', t: '', m: '' }; st.severity = 'normal'; st.msg = null; st.results = []; render(); if (st.cur) showNotes(); }
+MKFace.use({ api: api, onHit: async f => { let x = st.roster && localFind(f.id).find(y => y.id === f.id); if (!x) { const r = await api({ action: 'medFind', q: f.id }); x = r.success && r.results.find(y => y.id === f.id); if (!x) return r.success ? (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.') : errText(r); } st.q = ''; st.results = [x]; pick(f.id); } });
 async function showNotes() {
   try { const r = await api({ action: 'medInfo', studentId: st.cur.id }); if (r.success) { st.notes = r; clearTimeout(hideTimer); hideTimer = setTimeout(() => hideNotes(), 180000); } else say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
   render();
@@ -179,7 +181,7 @@ function patientCard() {
         <div class="two" style="margin-top:10px"><button class="btn" data-opencase="1" ${st.f.c.trim().length < 3 ? 'disabled style="opacity:.5"' : ''}>${l.saveCase}</button><button class="btn alt" data-casecancel="1">${l.cancel}</button></div></div>`;
   return `<section class="card"><div style="display:flex;justify-content:space-between;gap:8px"><div><div class="muted" style="font-size:13px">${esc(c.id)}</div><div class="big2">${esc(c.name)}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${c.cls ? `<span class="pill">${l.cls} ${esc(c.cls)}</span>` : ''}${age ? `<span class="pill">${l.age}: ${esc(age)}</span>` : ''}${n && n.dob ? `<span class="pill">${l.dob}: ${esc(n.dob)}</span>` : ''}</div></div><button class="tool" data-clear="1" aria-label="x">✕</button></div>
-    <div class="item" style="margin-top:12px">${info}</div>
+    ${MKFace.box(c.id)}<div class="item" style="margin-top:12px">${info}</div>
     <div class="item" style="margin-top:12px"><b>${l.prevVisits} (${prev.length})</b>${hist}</div>
     ${form}</section>`;
 }
@@ -245,7 +247,7 @@ function clinicView() {
   const l = L(), cs = st.cases, open = cs.filter(c => c.status === 'open').sort((a, b) => ((b.severity === 'urgent') - (a.severity === 'urgent')) || (a.openedAt < b.openedAt ? 1 : -1));
   const urg = open.filter(c => c.severity === 'urgent').length, k = (v, lab, cls) => `<div><div class="sv ${cls || ''}">${v}</div><div class="sl">${lab}</div></div>`;
   return `<div class="kp">${k(cs.filter(c => sameDay(c.openedAt)).length, l.kToday)}${k(open.length, l.kOpen)}${k(urg, l.kUrgent, urg ? 'bad' : '')}</div>
-    <section class="card"><label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off"><div id="qres" style="margin-top:6px">${resultsHtml()}</div></section>${patientCard()}
+    <section class="card">${MKFace.button()}<label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off"><div id="qres" style="margin-top:6px">${resultsHtml()}</div></section>${patientCard()}
     <h2 class="h2" style="margin:14px 4px 6px">${l.openNow} (${open.length})</h2>${open.length ? open.map(openCaseCard).join('') : `<div class="card muted">${l.noOpen}</div>`}`;
 }
 function logView() {

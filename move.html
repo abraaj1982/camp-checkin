@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="face.js"></script>
 <script src="ui.js" defer></script>
 <style>
 .seg{display:flex;gap:8px;margin-bottom:10px}.seg button{flex:1;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:10px 6px;font:inherit;font-weight:800;cursor:pointer}
@@ -86,6 +87,7 @@ function pick(id) {
   if (s.manual) st.one = null;
   render(); window.scrollTo(0, 0);
 }
+MKFace.use({ api: b => api(b.action, b), onHit: async f => { if (st.busy) return 'انتظر انتهاء الحفظ.'; if (!st.d) await load(); if (!st.d || !st.d.students.some(s => s.id === f.id)) return 'لم يُعثر على الطالب.'; pick(f.id); } });
 // The three things of one student: what he has now and where he can go.
 function rows(s) {
   const d = st.d, seats = (b, leg) => d.students.filter(x => (leg === 'back' ? x.back : x.go) === b && (x.band === '4-6') === (s.band === '4-6')).length;
@@ -98,7 +100,7 @@ function rows(s) {
 function card() {
   const o = st.one, s = o && st.d.students.find(x => x.id === o.id); if (!s) return '';
   const list = rows(s), changed = list.filter(r => o[r.key]).length;
-  return `<section class="card" id="one"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><h2 class="h2" style="margin:0">${esc(s.name)}</h2><div class="muted">صف ${esc(s.cls)} · رقمه ${esc(s.id)}</div></div><button class="mini" data-close="1">✕ إغلاق</button></div>
+  return `<section class="card" id="one"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><h2 class="h2" style="margin:0">${esc(s.name)}</h2><div class="muted">صف ${esc(s.cls)} · رقمه ${esc(s.id)}</div></div><button class="mini" data-close="1">✕ إغلاق</button></div>${MKFace.box(s.id)}
     ${list.map(r => `<div class="mr"><b>${r.label}</b><div class="ft"><div class="now"><small>من</small>${esc(r.nowText)}</div><div><small>إلى</small>${r.can ? `<select data-to="${r.key}"><option value="">بلا تغيير</option>${r.opts.map(x => `<option value="${esc(x.v)}" ${o[r.key] === x.v ? 'selected' : ''} ${x.off ? 'disabled' : ''}>${esc(x.t)}</option>`).join('')}</select>` : '<span class="muted" style="font-size:12.5px">يُغيَّر من «نقل باص / انسحاب»</span>'}</div></div></div>`).join('')}
     <input id="owhy" type="text" maxlength="80" placeholder="سبب النقل (اختياري)، مثل: طلب إداري" value="${esc(o.why)}" style="width:100%;margin-top:10px">
     <button class="go" data-save="1" style="margin-top:10px" ${changed && !st.busy ? '' : 'disabled'}>${st.busy ? 'جارٍ الحفظ…' : changed ? '✅ احفظ النقل' : 'اختر من «إلى» ما تريد تغييره'}</button></section>`;
@@ -153,7 +155,7 @@ function render() {
   const opts = (sel, skip) => (skip ? goals : groups()).filter(g => g !== skip).map(g => `<option value="${esc(g)}" ${g === sel ? 'selected' : ''}>${esc(title(g))}</option>`).join('');
   const keep = document.querySelectorAll('.ls'), top = [...keep].map(x => x.scrollTop);
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg[0]}" role="alert">${esc(st.msg[1])}</div>` : ''}
-    <input id="q" type="search" autocomplete="off" placeholder="🔍 اكتب اسم الطالب ثم اضغط عليه" value="${esc(st.q)}" style="width:100%;margin-bottom:6px">
+    ${MKFace.button()}<input id="q" type="search" autocomplete="off" placeholder="🔍 اكتب اسم الطالب ثم اضغط عليه" value="${esc(st.q)}" style="width:100%;margin-bottom:6px">
     <div id="found" class="found">${found()}</div>
     ${card()}
     ${st.one ? '' : `<section class="card"><h2 class="h2" style="margin-bottom:8px">📋 سجل النقل (من ← إلى)</h2>${movedCards()}</section>`}

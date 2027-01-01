@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="fast.js"></script>
+<script src="face.js"></script>
 <script src="ui.js" defer></script>
 <style>
 .stu2{display:flex;gap:12px;align-items:center}.stu2 .av{width:54px;height:54px;border-radius:16px;background:var(--soft);display:grid;place-items:center;font-size:26px;flex:none}
@@ -72,6 +73,7 @@ async function load() {
   render();
 }
 function pickStu(id) { const all = st.d.results.concat(st.d.withGuardian, st.d.movedList || []); st.cur = all.find(x => x.id === id) || null; st.leg = st.cur && (st.cur.manual || !st.d.hasBack) ? 'both' : ''; st.to = ''; st.why = ''; st.ask = ''; st.day = (st.cur && st.cur.day) || ''; st.msg = null; st.opId = uid(); render(); window.scrollTo({ top: 0 }); }
+MKFace.use({ api: b => api(b.action, b), onHit: async f => { if (st.busy) return st.lang === 'en' ? 'Wait: saving.' : 'انتظر انتهاء الحفظ.'; const r = await api('busMoveFind', { q: f.id }); if (!r.success) return r.error || L().error; if (!r.results.some(x => x.id === f.id)) return (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.'); st.q = ''; st.d = Object.assign({}, r); pickStu(f.id); } });
 // One button saves what was changed: the arrival day, the bus, or both.
 const dayChanged = () => !!st.cur && st.cur.day !== undefined && !st.cur.manual && st.day !== (st.cur.day || '');
 const canSave = () => st.to ? !!st.leg : dayChanged();
@@ -102,8 +104,8 @@ const row = s => `<button class="res" data-stu="${esc(s.id)}"><span><b>${esc(s.i
 function view() {
   const l = L(), d = st.d, c = st.cur, msg = st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '';
   if (!d) return msg || '<div class="card muted">…</div>';
-  if (c) return `${msg}<section class="card" style="border-color:var(--brand)"><div class="big2">${esc(c.name)}</div><div class="muted">${esc(c.id)}${c.tid ? ' · ' + l.tid + ' <bdi>' + esc(c.tid) + '</bdi>' : ''} · ${l.cls} ${esc(c.cls)} · ${esc(c.team)}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="pill">${l.go}: ${esc(say(c.go))}</span><span class="pill">${l.back}: ${esc(say(c.back))}</span></div>${c.moved ? `<div class="banner warn">🔁 ${esc(c.moved)}</div>` : ''}
+  if (c) return `${msg}${MKFace.button()}<section class="card" style="border-color:var(--brand)"><div class="big2">${esc(c.name)}</div><div class="muted">${esc(c.id)}${c.tid ? ' · ' + l.tid + ' <bdi>' + esc(c.tid) + '</bdi>' : ''} · ${l.cls} ${esc(c.cls)} · ${esc(c.team)}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="pill">${l.go}: ${esc(say(c.go))}</span><span class="pill">${l.back}: ${esc(say(c.back))}</span></div>${MKFace.box(c.id)}${c.moved ? `<div class="banner warn">🔁 ${esc(c.moved)}</div>` : ''}
     ${c.manual || c.day === undefined ? '' : `<div class="lbl">${l.day}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['', l.dayC], ['wed', l.wed], ['fri', l.fri]].map(x => chip('day', x[0], x[1])).join('')}</div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0">`}
     ${d.hasBack ? `<div class="lbl">${l.leg}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${(c.manual ? ['both'] : ['go', 'back', 'both']).map(k => chip('leg', k, l[k])).join('')}</div>` : `<div class="banner warn">${l.noBack}</div>`}
     <div class="lbl" style="margin-top:12px">${l.to}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${d.buses.map(b => chip('to', b, l.bus(b))).join('')}${chip('to', 'guardian', '🚗 ' + l.g)}</div>
@@ -112,7 +114,7 @@ function view() {
     <section class="card"><h2 class="h2">${l.outT}</h2>${c.state ? `<div class="muted">${l.arrived}</div>` : `${c.counter ? `<div class="banner warn">${l.outCounter(esc(c.counter))}</div>` : ''}<div class="muted" style="margin-bottom:10px">${l.outAsk}</div>
     ${st.ask === c.id ? `<button class="btn full" style="background:#8A1C2B;color:#fff" data-out="1" ${st.busy ? 'disabled' : ''}>${st.busy ? '…' : l.outYes + ' · ' + esc(c.name)}</button>` : `<button class="btn alt full" data-ask="${esc(c.id)}">${l.outB}</button>`}`}</section>`;
   const cnt = (leg, g) => d.buses.map(b => [b, d.count[leg + '|' + g + '|' + b] || 0]).filter(x => x[1]).map(x => `<span class="pill">${esc(l.bus(x[0]))} <b>(${x[1]})</b></span>`).join(' ');
-  return `${msg}<section class="card"><label class="lbl" for="q">${l.find}</label><input id="q" type="text" value="${esc(st.q)}" autocomplete="off">${st.q.trim() ? (d.results.map(row).join('') || `<div class="muted" style="margin-top:8px">${l.none}</div>`) : ''}</section>
+  return `${msg}<section class="card">${MKFace.button()}<label class="lbl" for="q">${l.find}</label><input id="q" type="text" value="${esc(st.q)}" autocomplete="off">${st.q.trim() ? (d.results.map(row).join('') || `<div class="muted" style="margin-top:8px">${l.none}</div>`) : ''}</section>
   ${d.movedList ? `<section class="card"><h2 class="h2">🔁 ${l.moved} (${d.movedList.length})</h2>${d.movedList.map(s => row(s).replace('</span></button>', `<br><span style="font-size:13px;font-weight:700">🔁 ${esc(s.moved)}</span></span></button>`)).join('') || `<div class="muted">${l.empty}</div>`}</section>` : ''}
   <section class="card"><h2 class="h2">⛔ ${l.gone} (${(d.gone || []).length})</h2>${(d.gone || []).map(s => `<div class="arow"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="g">${esc(l.cls + ' ' + s.cls)} · ${esc(s.withdrew)}</span></span><button class="chip ${st.ask === s.id ? 'on' : ''}" data-${st.ask === s.id ? 'back' : 'ask'}="${esc(s.id)}" ${st.busy ? 'disabled' : ''}>${st.ask === s.id ? l.backAsk : l.backB}</button></div>`).join('') || `<div class="muted">${l.goneNo}</div>`}${d.total ? `<div class="muted" style="margin-top:8px">${l.total(d.total)}</div>` : ''}</section>
   <section class="card"><h2 class="h2">${l.list} (${d.withGuardian.length})</h2>${d.withGuardian.map(row).join('') || `<div class="muted">${l.empty}</div>`}</section>

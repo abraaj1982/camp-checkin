@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="fast.js"></script>
+<script src="face.js"></script>
 <script src="ui.js" defer></script>
 <style>
 .sz{display:inline-grid;place-items:center;min-width:92px;height:92px;border-radius:22px;background:var(--soft);border:2px solid var(--line);font-size:38px;font-weight:700}
@@ -97,6 +98,7 @@ async function identify(text) {
   render();
 }
 window.__onScanText = identify;
+MKFace.use({ api: b => api(b.action, b), onHit: async f => { if (st.cam) stopCam(); const r = await api('shirtFind', { q: f.id }), x = r.success && r.results.find(y => y.kind === 'student' && y.id === f.id); if (!x) return r.success ? (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.') : errText(r); st.q = f.id; st.results = [x]; st.cur = x; st.pickSize = false; st.msg = null; render(); } });
 async function refreshCur() { if (!st.cur) return; try { const r = await api('shirtFind', { q: st.cur.id }); const x = r.success && r.results.find(y => y.id === st.cur.id && y.kind === st.cur.kind); if (x) st.cur = x; } catch (e) {} }
 async function give(size) {
   const c = st.cur; if (!c) return;
@@ -155,7 +157,7 @@ function personCard() {
   else act = `${c.size && !st.pickSize ? `<button class="btn go full" style="margin-top:12px" data-give="${esc(c.size)}">${l.give(esc(c.size))}</button><button class="btn alt full" style="margin-top:8px;min-height:46px" data-other="1">${l.giveOther}</button>`
     : `<div class="lbl" style="margin-top:12px">${l.chooseSize}</div><div class="sel">${sizes.map(z => `<button class="chip" data-give="${esc(z)}">${esc(z)}</button>`).join('')}</div>`}`;
   return `<section class="card"><div style="display:flex;gap:14px;align-items:center"><div class="sz ${c.size ? '' : 'none'}">${c.size ? esc(c.size) : l.noSize}</div><div style="flex:1;min-width:0"><div class="big2">${esc(c.name)}</div><div class="muted" style="font-size:13px">${c.kind === 'staff' ? '' : esc(c.id)}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="pill">${c.kind === 'staff' ? l.staff : l.student}</span>${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.bus ? `<span class="pill">${l.bus(esc(c.bus))}</span>` : ''}${!c.given && c.size && left !== undefined ? `<span class="pill ${left <= 0 ? 'bad' : ''}">${l.remain} ${left}</span>` : ''}</div></div></div>${act}</section>`;
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="pill">${c.kind === 'staff' ? l.staff : l.student}</span>${c.team ? `<span class="pill">${esc(c.team)}</span>` : ''}${c.bus ? `<span class="pill">${l.bus(esc(c.bus))}</span>` : ''}${!c.given && c.size && left !== undefined ? `<span class="pill ${left <= 0 ? 'bad' : ''}">${l.remain} ${left}</span>` : ''}</div></div></div>${c.kind === 'student' ? MKFace.box(c.id) : ''}${act}</section>`;
 }
 function resultsHtml() {
   const l = L(); if (!st.q.trim()) return '';
@@ -184,7 +186,7 @@ function giveView() {
   const l = L(), s = st.sum;
   const strip = s ? `<section class="card"><div class="strip"><div><div class="kv2">${s.studentsGiven}<span class="muted" style="font-size:14px"> / ${s.students}</span></div><div class="kl2">${l.kStudents}</div></div><div><div class="kv2">${s.staffGiven}<span class="muted" style="font-size:14px"> / ${s.staff}</span></div><div class="kl2">${l.kStaff}</div></div><div><div class="kv2">${s.noSize}</div><div class="kl2">${l.kLeft}</div></div></div></section>` : '';
   const scan = `${st.cam ? '<div class="scan"><div id="reader" style="width:100%"></div></div>' : ''}<button class="btn alt full" style="margin-top:8px" data-cam="1">${st.cam ? l.stopScan : l.scan}</button>`;
-  return `${strip}${staffGroups()}<section class="card"><label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off">${scan}<div id="qres" style="margin-top:6px">${resultsHtml()}</div></section>${personCard()}${studentsCard()}`;
+  return `${strip}<section class="card" style="padding-bottom:4px" ${MKFace.can() ? '' : 'hidden'}>${MKFace.button()}</section>${staffGroups()}<section class="card"><label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off">${scan}<div id="qres" style="margin-top:6px">${resultsHtml()}</div></section>${personCard()}${studentsCard()}`;
 }
 function stockView() {
   const l = L(), lab = { ok: l.ok, low: l.low, out: l.out, nostock: l.nostock };
