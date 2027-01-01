@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حركة الطالب — MUKHAYYAM</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#372A25">
+<link rel="apple-touch-icon" href="brand/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مخيم ١٣">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="face.js"></script>
+<script src="ui.js" defer></script>
+<style>
+.now{border-radius:18px;padding:14px;text-align:center;font-weight:800;font-size:21px;line-height:1.5;margin:12px 0 4px}.now small{display:block;font-weight:600;font-size:14px}
+.day{font-weight:800;font-size:15px;margin:16px 0 4px;color:var(--muted)}
+.ev{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}.ev:last-child{border:0}.ev time{flex:none;width:52px;font-weight:800;font-size:16px}.ev i{flex:none;font-style:normal;font-size:20px;line-height:1.3}.ev b{display:block;font-size:16px}.ev small{color:var(--muted);font-size:12.5px}
+.n{display:block;width:100%;text-align:start;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 4px;cursor:pointer}.n small{display:block;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="brand"><div class="logo">م</div><div style="min-width:0"><div class="t" id="campT"></div><div class="s" id="campS"></div></div></div>
+    <div class="tools"><a class="tool" href="hub.html">الرئيسية</a><button class="tool" id="themeBtn"></button></div>
+  </header>
+  <section class="hero compact"><div class="ic" aria-hidden="true">🧭</div><div><h1>حركة الطالب</h1><p>وجّه الكاميرا إلى وجهه، وتظهر حركته كلها في المخيم</p></div></section>
+  <main id="app"><section class="card"><div id="fb"></div><label class="lbl" for="q">أو ابحث بالاسم أو الرقم</label><input id="q" type="search" autocomplete="off"><div id="res"></div></section><div id="one"></div></main>
+</div>
+<script>
+// Read only: who he is (face.js or a name), where he is now (lookup) and everything recorded about him (history). Nothing is saved, here or on the server's records.
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
+const token = sessionStorage.getItem('mukhayyam_token');
+let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+const can = p => perms.indexOf('*') !== -1 || perms.indexOf(p) !== -1;
+if (!token) location.href = 'login.html'; else if (!((can('dashboard') || can('manage')) && (can('checkin') || can('counter')))) location.href = 'hub.html';
+const $ = id => document.getElementById(id);
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AUTH_ERR = /EXPIRED|IDLE_TIMEOUT|REVOKED|BAD_SIGNATURE|MALFORMED|USER_NOT_FOUND|ACCOUNT_DISABLED|BAD_PAYLOAD/;
+(function themeInit() {
+  let th = 'light'; try { th = localStorage.getItem('mk_pref_theme') || 'light'; } catch (e) {}
+  const btn = $('themeBtn'), paint = () => { document.documentElement.dataset.theme = th; btn.textContent = th === 'light' ? '🌙 داكن' : '☀ فاتح'; };
+  btn.addEventListener('click', () => { th = th === 'light' ? 'dark' : 'light'; try { localStorage.setItem('mk_pref_theme', th); } catch (e) {} paint(); });
+  paint();
+})();
+const api = async body => {
+  const r = await (await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: token }, body)) })).json();
+  if (r && r.code && AUTH_ERR.test(r.code)) { sessionStorage.clear(); location.href = 'login.html'; throw new Error('auth'); }
+  return r;
+};
+const CAMP = '2026-12-30'; // before this day: rehearsals and preparation, shown apart
+const fmt = (t, o) => new Date(t).toLocaleString('ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat' }, o));
+const dayKey = t => new Date(new Date(t).getTime() + 4 * 3600e3).toISOString().slice(0, 10), sat = t => new Date(new Date(t).getTime() + 4 * 3600e3).getUTCDay() === 6;
+const hm = t => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' });
+// One line for each record. The only «board» of Saturday is the return from the trip, and its only «exit» is the way home.
+function say(e, trip) {
+  const bus = e.bus ? ' ' + e.bus : '';
+  return { counter: ['🛂', 'مرّ على نقطة الاستلام', e.method === 'nophone' ? 'بلا هاتف' : e.method === 'phone' ? 'سلّم هاتفه' : ''], counter_undo: ['↩', 'أُلغي تسجيله في نقطة الاستلام'],
+    board: e.method === 'guardian' ? ['🚗', 'وصل إلى المخيم مع ولي الأمر'] : trip || sat(e.time) ? ['⛺', 'رجع من الرحلة الخارجية'] : ['🚌', 'ركب باص الوصول' + bus],
+    exit: sat(e.time) ? ['🏠', 'غادر المخيم إلى البيت', e.bus ? 'باص' + bus : ''] : ['🏔️', 'خرج إلى الرحلة الخارجية'], undo: ['↩', 'أُلغي آخر تسجيل'],
+    withdraw: ['🚪', 'خرج من المخيم باستئذان'], readmit: ['⛺', 'رجع إلى المخيم بعد الاستئذان'], tempout: ['⏸', 'نزل من الباص مؤقتًا'], tempback: ['▶', 'رجع إلى الباص'],
+    excused: ['⏸', 'استأذن قبل ركوب الباص'], excused_back: ['▶', 'رجع من استئذانه قبل الباص'], busmove: ['🔁', 'تغيّر باصه'], teammove: ['🔁', 'تغيّر فريقه'],
+    bags_load: ['🧳', 'حُمّلت حقائبه', e.count ? 'العدد ' + e.count : ''], bags_unload: ['🧳', 'أُنزلت حقائبه', e.count ? 'العدد ' + e.count : ''] }[e.kind] || ['•', 'تسجيل آخر'];
+}
+function lines(l) {
+  let day = '', trip = false;
+  return l.map(e => { const x = say(e, trip), k = dayKey(e.time); if (e.kind === 'exit') trip = !sat(e.time); else if (e.kind === 'board' || e.kind === 'undo') trip = false;
+    const h = k === day ? '' : `<div class="day">${esc(fmt(e.time, { weekday: 'long', day: 'numeric', month: 'long' }))}</div>`; day = k;
+    return `${h}<div class="ev" data-kind="${esc(e.kind)}"><time>${hm(e.time)}</time><i>${x[0]}</i><div><b>${esc(x[1])}</b><small>${esc([x[2], e.by ? 'سجّله: ' + e.by : ''].filter(Boolean).join(' · '))}</small></div></div>`; }).join('');
+}
+function nowBox(s) {
+  const t = { withdrawn: ['🚪 خارج المخيم باستئذان', '#F6D9D6', '#8C1D18'], on_trip: ['🏔️ في الرحلة الخارجية', '#FCE3BF', '#8A4B00'], departed: ['🏠 غادر المخيم', '#EFE6D2', '#5B4B40'], boarded: ['✓ موجود في المخيم', '#E3F1DE', '#1F6B2E'] }[s.state] || [s.counter ? '⚠ مرّ على الاستلام ولم يُسجَّل وصوله' : '✕ لم يُسجَّل وصوله', '#F6D9D6', '#8C1D18'];
+  return `<div class="now" id="now" style="background:${t[1]};color:${t[2]}">${t[0]}</div>`;
+}
+// Did he ask to leave? An approved exit that the gate has not confirmed yet is not a movement, so it is read from the gate's own answer.
+function leave(s, l, g) {
+  const out = l.filter(e => e.kind === 'withdraw').pop(), back = l.filter(e => e.kind === 'readmit').pop(), w = e => fmt(e.time, { weekday: 'long' }) + ' ' + hm(e.time);
+  const t = g && g.exit === 'approved' ? 'معه إذن خروج، ولم يخرج بعد' : !out ? (g ? 'لم يستأذن' : 'لم يخرج باستئذان') : 'استأذن وخرج ' + w(out) + (s.state === 'withdrawn' || !back ? '، ولم يرجع' : '، ورجع ' + w(back));
+  return `<div id="leave" style="text-align:center;font-weight:700;padding:6px 0">الاستئذان: ${esc(t)}</div>`;
+}
+let seq = 0;
+async function show(id) { // returns a text when it fails
+  const my = ++seq; const [h, k, g] = await Promise.all([api({ action: 'history', studentId: id }), api({ action: 'lookup', q: id }), can('gate') || can('custody') || can('manage') ? api({ action: 'gateCheck', q: id }).catch(() => null) : null]);
+  if (my !== seq) return;
+  const s = k.success && k.results.find(x => x.id === id);
+  if (!h.success || !s) return h.code === 'NOT_FOUND' || (h.success && k.success) ? 'لم يُعثر على الطالب.' : 'تعذّر تحميل حركته.';
+  h.events.sort((a, b) => new Date(a.time) - new Date(b.time));
+  const inCamp = h.events.filter(e => dayKey(e.time) >= CAMP), old = h.events.filter(e => dayKey(e.time) < CAMP);
+  $('q').value = ''; $('res').innerHTML = '';
+  $('one').innerHTML = `<section class="card"><div class="muted">${esc(s.id)}</div><div style="font-size:21px;font-weight:800">${esc(s.name)}</div><div class="muted">${esc([s.cls ? 'صف ' + s.cls : '', s.team, s.guardian ? 'مع ولي الأمر' : s.bus ? 'باص ' + s.bus : 'بلا باص'].filter(Boolean).join(' · '))}</div>${nowBox(s)}${leave(s, inCamp, g && g.success && (g.results || []).find(x => x.id === id))}${MKFace.box(s.id)}
+    <div id="evs">${inCamp.length ? lines(inCamp) : '<div class="muted" style="padding:10px 0">لا توجد له أي حركة مسجَّلة في المخيم.</div>'}</div>
+    ${old.length ? `<details style="margin-top:12px"><summary class="muted">قبل المخيم (${old.length})</summary>${lines(old)}</details>` : ''}</section>`;
+}
+async function open1(id) { $('one').innerHTML = '<section class="card muted">⏳ جارٍ تحميل حركته…</section>'; let t; try { t = await show(id); } catch (e) { if (e.message === 'auth') return; t = 'تعذّر الاتصال.'; }
+  if (t) $('one').innerHTML = `<section class="card"><div class="banner bad">${esc(t)}</div><button class="btn full" data-id="${esc(id)}" style="margin-top:10px">أعد المحاولة</button></section>`; }
+MKFace.use({ api: api, onHit: f => show(f.id) });
+$('fb').innerHTML = MKFace.button();
+let qt = null;
+$('q').addEventListener('input', () => { clearTimeout(qt); const v = $('q').value.trim(); if (v.length < 2) { $('res').innerHTML = ''; return; }
+  qt = setTimeout(async () => { let r = null; try { r = await api({ action: 'lookup', q: v }); } catch (e) {} if ($('q').value.trim() !== v) return;
+    $('res').innerHTML = !r || !r.success ? '<div class="muted" style="padding:8px">تعذّر الاتصال. اكتب الاسم من جديد.</div>' : r.results.length ? r.results.map(s => `<button class="n" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc([s.id, 'صف ' + s.cls, s.team].join(' · '))}</small></button>`).join('') : '<div class="muted" style="padding:8px">لا توجد نتيجة</div>'; }, 350); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) open1(b.dataset.id); });
+</script>
+</body></html>

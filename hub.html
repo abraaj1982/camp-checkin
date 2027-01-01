@@ -417,7 +417,7 @@ function renderHeader() {
 // Many screens (the secretariat): related ones are gathered in a coloured box, follow-up first, then students. A few screens stay as a plain list.
 const TILE_GROUPS = [ // [colour, Arabic title, English title, the screens in this order]
   ['190,108,62', 'المتابعة والإدارة', 'Follow-up and management', ['leader.html', 'reports.html', '#readiness', '#activity', '#users']],
-  ['74,122,160', 'الطلبة', 'Students', ['directory.html', 'busmove.html', 'newstudent.html']],
+  ['74,122,160', 'الطلبة', 'Students', ['track.html', 'directory.html', 'busmove.html', 'newstudent.html']],
   ['218,156,40', 'الوصول والباصات', 'Arrival and buses', ['supervisor.html', 'supervisor.html#trip', 'supervisor.html#counter', 'reception.html', 'stages.html']],
   ['184,74,66', 'الصحة والخروج', 'Health and leaving', ['medical.html', 'custody.html', 'gate.html', 'nutrition.html']],
   ['116,140,62', 'الأنشطة والإعلام', 'Activities and media', ['activities.html', 'tents.html', 'market.html', 'media.html', 'display.html']],
@@ -464,6 +464,11 @@ function renderTiles() {
     const a = document.createElement('a');
     a.className = 'tile'; a.href = 'display.html'; a.target = '_blank'; a.rel = 'noopener';
     a.innerHTML = '<div class="i">📺</div><div class="t"></div>'; a.querySelector('.t').textContent = H().tv; a.title = H().tvS;
+    box.appendChild(a);
+  }
+  if ((can('dashboard') || can('manage')) && (can('checkin') || can('counter'))) { // everything recorded about one student, found by his face
+    const a = document.createElement('a'); a.className = 'tile'; a.href = 'track.html';
+    a.innerHTML = '<div class="i">🧭</div><div class="t"></div>'; a.querySelector('.t').textContent = hlang === 'en' ? 'Student movements' : 'حركة الطالب';
     box.appendChild(a);
   }
   if (can('*') || sessionStorage.getItem('mukhayyam_role') === 'admin') { // the administrator only
