@@ -370,18 +370,23 @@ async function toggleTorch() { try { const tf = scanner.getRunningTrackCameraCap
 const STAGE_GRACE_MS = 15 * 60 * 1000;
 // The stages open by the clock = the suggestion.
 function stagesNow() { const R = st.roster; if (!R || !R.stages) return null; const t = Date.now(), all = R.allStages || []; return { all: all, open: all.filter(x => x.startMs && t >= x.startMs && t <= x.endMs + STAGE_GRACE_MS) }; }
+// The last day, grades 7-11 went home earlier than the schedule: from this minute the page opens on their stage by itself.
+const EARLY_HOME = { id: 'S6', from: Date.UTC(2027, 0, 2, 11, 45), to: Date.UTC(2027, 0, 2, 20, 0) };
+const EARLY = () => Date.now() >= EARLY_HOME.from && Date.now() < EARLY_HOME.to;
 // The stage in use: his own choice (kept on the phone); first time, the one the clock suggests.
 function chosenStage() {
   const sn = stagesNow(); if (!sn || !sn.all.length) return null;
   const pick = id => sn.all.find(x => x.id === id) || null;
   if (st.tripOn) { const t = tripStages(sn.all), hand = st.stageDay === muscatDay() ? pick(st.stageId) : null; if (t.length) return (hand && hand.tripOnly ? hand : null) || t.find(x => x.startMs && muscatDay(x.startMs) === muscatDay()) || t[0]; }
+  const early = EARLY(), at = st.stageAt || 0;
+  if (early && !(st.stageDay === muscatDay() && at >= EARLY_HOME.from) && pick(EARLY_HOME.id)) return pick(EARLY_HOME.id); // a choice made after that minute still wins
   return pick(st.stageDay === muscatDay() ? st.stageId : '') || sn.open[0] || dayStage(sn.all) || sn.all[0];
 }
 // The stage follows the DAY: a choice made by hand holds for that day only (Wednesday's choice must not stay on Friday). No stage open yet:
 // the next one of today, else the last one that started (a student who is late by a day).
 const muscatDay = ms => new Date((ms || Date.now()) + 4 * 3600000).toISOString().slice(0, 10); // Muscat is always UTC+4
 function dayStage(all) { const now = Date.now(), l = all.filter(x => x.startMs).sort((a, b) => a.startMs - b.startMs); return l.find(x => x.startMs > now && muscatDay(x.startMs) === muscatDay()) || l.filter(x => x.startMs <= now).pop() || null; }
-function pickStage(id) { st.stageId = id; st.stageDay = muscatDay(); store.set('stageOfDay', { id: id, day: st.stageDay }); st.cur = null; st.banner = null; st.q = ''; st.remote = []; render(); }
+function pickStage(id) { st.stageId = id; st.stageDay = muscatDay(); st.stageAt = Date.now(); store.set('stageOfDay', { id: id, day: st.stageDay, at: st.stageAt }); st.cur = null; st.banner = null; st.q = ''; st.remote = []; render(); }
 /* ---------- the external trip screen (accounts with «all buses» and no bus of their own): two buttons, going (Friday) and coming back (Saturday),
    the face first and the name search under it. The students go in private cars, so there is no bus to choose. Each button records on its own day only. ---------- */
 const TT = (ar, en) => L().dir === 'rtl' ? ar : en;
@@ -526,7 +531,7 @@ function stageCard() {
     <select id="stageSel" onchange="const v=this.value;this.blur();pickStage(v)" onblur="render()" style="margin-top:8px;font-weight:700;font-size:16.5px">${sn.all.map(x => `<option value="${esc(x.id)}" ${x.id === cur.id ? 'selected' : ''}>${esc(x.order + ') ' + x.name + ' — ' + x.day)}</option>`).join('')}</select>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="pill ${cur.dir === 'out' ? 'bad' : 'ok'}">${cur.dir === 'out' ? l.stOut : l.stIn}</span><span class="muted" style="font-size:13.5px">${esc(cur.time)} · ${esc(cur.who)}</span></div>
     ${m && !canPick && !cur.tripOnly ? `<div style="margin-top:6px;font-size:13.5px">${esc(l.stShare(m.done, m.total))}</div>` : ''}${cur.anyBus ? `<div class="muted" style="font-size:12.5px;margin-top:4px">${l.stAnyBus}</div>` : ''}
-    ${sug.length && !sug.some(x => x.id === cur.id) ? `<div class="banner warn" style="margin-top:8px">${esc(l.stDiff(sug.map(x => x.name).join('، ')))} <button class="chip" style="margin-top:6px" onclick="pickStage('${esc(sug[0].id)}')">${l.stUse}</button></div>` : ''}</section>`;
+    ${sug.length && !(EARLY() && cur.id === EARLY_HOME.id) && !sug.some(x => x.id === cur.id) ? `<div class="banner warn" style="margin-top:8px">${esc(l.stDiff(sug.map(x => x.name).join('، ')))} <button class="chip" style="margin-top:6px" onclick="pickStage('${esc(sug[0].id)}')">${l.stUse}</button></div>` : ''}</section>`;
 }
 // «Undo» beside the name: the administrator for anyone, a supervisor for the last student HE recorded, for 2 minutes (the server checks the same).
 // Kept on this phone, so the button stays after «next student» and after the page is opened again.
@@ -558,7 +563,7 @@ window.__onScanText = identify; // used by tests
 // A QR scan IS the check-in: the student is recorded at once (if the stage accepts him) and the camera stays on for the next one.
 // The same code is ignored while it stays in front of the camera (re-read only after it has left the view for 3 s); a refusal shows its reason and a low beep.
 let lastQr = { id: '', seen: 0 }, qrBusy = false;
-{ const x = store.get('stageOfDay', null); st.stageId = x ? x.id : ''; st.stageDay = x ? x.day : ''; } // the stage he chose today (kept on this phone)
+{ const x = store.get('stageOfDay', null); st.stageId = x ? x.id : ''; st.stageDay = x ? x.day : ''; st.stageAt = x && x.at || 0; } // the stage he chose today (kept on this phone)
 async function onQr(text) {
   const id = parseQr(text), now = Date.now();
   const continuous = id === lastQr.id && now - lastQr.seen < 3000; // the same code still in front of the camera (it is read many times a second)
@@ -1022,6 +1027,37 @@ function tripCard() {
   return `<section class="card" style="border:3px solid #EBBA4E"><div style="font-weight:800;font-size:17px;text-align:center;line-height:1.5">${TT('فور تحرّك الباص، الرجاء الضغط على زر التحرّك', 'As soon as the bus moves, please press the button')}</div><button class="btn full" id="goBtn" style="margin-top:10px;min-height:62px;font-size:20px;background:#EBBA4E;color:#2B1D14" onclick="tripAskOpen()">🚌 ${l.tripGo}</button></section>`;
 }
 
+/* ---------- «press when the bus moves»: a fixed bar + an alarm, on the way home only (without the press the leaders cannot follow the bus) ---------- */
+let goBase = null, goFar = 0, goSnooze = 0, goLastB = -1, goLastAt = Date.now(), goRing = 0, goWhy = '';
+const goOnRoad = () => ['departed', 'onway'].indexOf((st.trip || {}).status) !== -1;
+const goNeeded = () => MODE === 'bus' && !canPick && !st.tripOn && !!st.roster && homeward() && !goOnRoad() && !atFamilies() && counts().b > 0;
+function goMoved(c) { // two good positions in a row, 250 m away from where the students boarded
+  if (!goNeeded()) { goBase = null; goFar = 0; return; }
+  if (c.accuracy > 80) return;
+  const p = { lat: c.latitude, lng: c.longitude }; if (!goBase) { goBase = p; return; }
+  goFar = MKWay.dist(goBase, p) > 250 ? goFar + 1 : 0;
+  if (goFar >= 2 && Date.now() > goSnooze) { goWhy = 'move'; goTick(); }
+}
+function goLater() { goSnooze = Date.now() + 4 * 60000; goWhy = ''; goBase = null; goFar = 0; goLastAt = Date.now(); goTick(); }
+async function goYes() { goWhy = ''; goSnooze = Date.now() + 60000; goTick(); window.scrollTo(0, 0); if (notOnBus().length) return tripAskOpen(); await tripGo(); goTick(); }
+function goBarPress() { window.scrollTo(0, 0); tripAskOpen(); }
+function goLocPress() { retryLoc(); const b = $('trackBox'); if (b && st.locDenied) b.scrollIntoView(); }
+function goPut(id, html, css) { let e = $(id); if (!html) { if (e) e.remove(); return; } if (!e) { e = document.createElement('div'); e.id = id; e.dir = L().dir; e.style.cssText = css; document.body.appendChild(e); } if (e.dataset.h !== html) { e.dataset.h = html; e.innerHTML = html; } }
+function goTick() {
+  const need = goNeeded(), c = need ? counts() : { b: 0, t: 0 }, now = Date.now();
+  if (!need) { goWhy = ''; goLastB = -1; }
+  else { if (!goBase && lastPos && !(lastPos.accuracy > 80)) goBase = { lat: lastPos.latitude, lng: lastPos.longitude };
+    if (c.b !== goLastB) { goLastB = c.b; goLastAt = now; }
+    if (!goWhy && now > goSnooze && !st.tripAsking && !faceOn && ((c.b >= c.t && now - goLastAt > 60000) || (c.b * 2 >= c.t && now - goLastAt > 6 * 60000))) goWhy = 'full'; } // everybody is on, or nobody has boarded for 6 minutes
+  if (goWhy && now - goRing > 15000) { goRing = now; beep(660, 250, 0, 0.5); beep(880, 250, 0.3, 0.5); beep(660, 250, 0.6, 0.5); try { navigator.vibrate && navigator.vibrate([500, 200, 500, 200, 500]); } catch (e) {} }
+  goPut('goAlarm', goWhy ? `<div style="background:#FFFBEF;color:#2B1D14;border:4px solid #EBBA4E;border-radius:22px;padding:22px 18px;max-width:420px;width:100%;text-align:center"><div style="font-size:54px;line-height:1">🚌</div><div style="font-weight:800;font-size:24px;margin-top:8px">${goWhy === 'move' ? TT('الباص يتحرّك الآن!', 'The bus is moving!') : TT('هل تحرّك الباص؟', 'Has the bus left?')}</div><div style="font-size:16px;margin-top:8px;line-height:1.6">${TT('اضغط الزر ليعرف القادة أين وصل الباص.', 'Press the button so the leaders can follow the students.')}</div><button class="btn full" style="margin-top:16px;min-height:66px;font-size:21px;background:#EBBA4E;color:#2B1D14" onclick="goYes()">${TT('نعم، تحرّك الباص', 'Yes, the bus is moving')}</button><button class="btn alt full" style="margin-top:10px;min-height:48px" onclick="goLater()">${TT('لم يتحرّك بعد', 'Not yet')}</button></div>` : '', 'position:fixed;inset:0;z-index:9999;background:rgba(43,29,20,.78);display:flex;align-items:center;justify-content:center;padding:18px');
+  const noLoc = MODE === 'bus' && !canPick && homeward() && goOnRoad() && !st.loc, bar = !faceOn && !st.tripAsking && (need || noLoc);
+  goPut('goBar', !bar ? '' : noLoc ? `<span style="flex:1;font-weight:800;font-size:15px">⚠️ ${TT('الموقع متوقف: لا أحد يرى أين الباص', 'Location is off: nobody can see the bus')}</span><button class="btn" style="width:auto;min-height:50px;padding:0 14px" onclick="goLocPress()">${TT('شغّل الموقع', 'Switch on')}</button>`
+    : `<span style="flex:1;font-weight:800;font-size:15px;line-height:1.4">${TT('لا تنسَ: عند تحرّك الباص اضغط', 'When the bus moves, press')}</span><button class="btn" style="width:auto;min-height:50px;padding:0 16px;font-size:17px;background:#EBBA4E;color:#2B1D14" onclick="goBarPress()">🚌 ${TT('تحرّك الباص', 'Bus is moving')}</button>`, 'position:fixed;left:0;right:0;bottom:0;z-index:60;background:#372A25;color:#FFFBEF;display:flex;gap:10px;align-items:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom))');
+  document.body.style.paddingBottom = bar ? '96px' : '';
+}
+setInterval(() => { try { goTick(); } catch (e) {} }, 2000);
+
 function stopLoc() {
   if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
   st.loc = false; if (wake) { try { wake.release(); } catch (e) {} wake = null; }
@@ -1031,7 +1067,7 @@ function startLoc() {
   if (!navigator.geolocation || watchId !== null) return;
   st.locDenied = false;
   watchId = navigator.geolocation.watchPosition(
-    p => { st.loc = true; st.locDenied = false; lastPos = p.coords; const now = Date.now(); if (now - lastPost >= LOC_INTERVAL_MS) { lastPost = now; postStatus('', true).then(() => { nearHome(p.coords); render(); }); } else render(); },
+    p => { st.loc = true; st.locDenied = false; lastPos = p.coords; goMoved(p.coords); const now = Date.now(); if (now - lastPost >= LOC_INTERVAL_MS) { lastPost = now; postStatus('', true).then(() => { nearHome(p.coords); render(); }); } else render(); },
     err => { if (err && err.code === 1) { st.locDenied = true; stopLoc(); render(); } },
     { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   st.loc = true; holdScreen(); render();
