@@ -30,6 +30,19 @@
 .pin.tr{background:#C2455A}.pin.to{background:#E08A1E}.pin.tg{background:#2E7D4F}.pin.td{background:#7B8580}.pin.stale{opacity:.5}
 .busPin{position:relative;width:46px;height:34px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}.busPin.stale{opacity:.55}.busPin svg{display:block}
 .busTag{position:absolute;top:50%;transform:translateY(-50%);background:#fff;color:#2B1D14;border-radius:9px;padding:3px 8px;font:700 12px/1.35 inherit;font-family:inherit;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);text-align:center}.busTag small{display:block;font-weight:500;font-size:11px}.busTag.r{left:50%;top:-40px;transform:translateX(-50%)}.busTag.b{left:50%;top:38px;transform:translateX(-50%)}.busTag.l{left:50%;top:80px;transform:translateX(-50%)}
+@keyframes bdIn{from{transform:translateY(-26px) scale(.7);opacity:0}}
+.bdBus{margin:16px 0 26px;background:#EBBA4E;border:3px solid #2B1D14;border-radius:26px 26px 16px 16px;position:relative;color:#2B1D14}
+.bdRoof{width:38%;height:8px;background:#2B1D14;border-radius:8px 8px 0 0;position:absolute;top:-11px;left:31%}
+.bdHead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 6px;font-size:20px}.bdNum{font-size:16px;font-weight:700}.bdNum b{font-size:30px}
+.bdBar{height:8px;margin:0 16px 10px;border-radius:8px;background:rgba(43,29,20,.2);overflow:hidden}.bdBar i{display:block;height:100%;background:#1F7A45;transition:width .6s}
+.bdIn{background:#FFFBEF;border-top:3px solid #2B1D14;border-bottom:3px solid #2B1D14;padding:12px 10px}
+.bdGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}
+.bdOne{text-align:center;min-width:0;color:#2B1D14}.bdOne img,.bdNo{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:2px solid #2B1D14;display:block;box-sizing:border-box}.bdNo{display:flex;align-items:center;justify-content:center;background:#F3E6C0;font-size:30px}
+.bdOne b{display:block;font-size:12.5px;line-height:1.3;margin-top:4px}.bdOne span{display:block;font-size:11px;line-height:1.3;opacity:.75}
+.bdNew{animation:bdIn .7s ease-out}.bdNew img,.bdNew .bdNo{border:4px solid #1F7A45}
+.bdFoot{padding:10px 16px 16px;font-weight:800;font-size:15px}
+.bdWheels i{position:absolute;bottom:-17px;width:30px;height:30px;border-radius:50%;background:#2B1D14;border:6px solid #8b7a6b;box-sizing:border-box}.bdWheels i:first-child{left:16%}.bdWheels i:last-child{right:16%}
+@media(prefers-reduced-motion:reduce){.bdNew{animation:none}}
 @keyframes pulse{50%{opacity:.55}}.sk{animation:pulse 1.2s infinite;background:var(--soft)}
 .kpi .kv{font-size:38px}@media(max-width:600px){.kpis .kpi.hero{flex:1 1 100%}}.kpi.hero{background:var(--brand);color:var(--btnink);border:0}.kpi.hero .kl{color:var(--btnink);opacity:.85}
 .ring{--p:0;width:74px;height:74px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*1%),rgba(255,255,255,.25) 0);display:flex;align-items:center;justify-content:center;flex:none}
@@ -486,6 +499,40 @@ function tripCard(n) {
   const body = (trp.err ? `<div class="banner warn" style="margin:0 0 8px">${en ? 'Could not load everything.' : 'لم يكتمل التحميل.'} <button class="mini" id="tripAgain">${en ? 'Try again' : 'حاول مرة ثانية'}</button></div>` : '') + (l ? `<div id="tripGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px 10px">${l.map(cell).join('')}</div>` : trp.err ? '' : `<div class="muted">${esc(L_().loading)}</div>`);
   return `<section class="card" id="tripCard" style="padding-top:4px">${fold('trip', `🚗 ${en ? 'Out on the trip now' : 'خرجوا في الرحلة الآن'} (${l && folds.trip ? l.length : n})`, body)}</section>`;
 }
+/* ---------- the last day, live: three buses; every student who boards appears with his face, the newest first (photos stay in the memory of this page) ---------- */
+const bd = { list: null, n: -1, at: 0, busy: false, err: false, seen: {}, open: {} };
+const BD_FROM = Date.UTC(2027, 0, 2, 11, 45), BD_TO = Date.UTC(2027, 0, 2, 20, 0);
+const bdOn = () => can('counter') && Date.now() >= BD_FROM && Date.now() < BD_TO;
+async function bdLoad() {
+  if (bd.busy) return; bd.busy = true;
+  try {
+    const r = await api('roster', { mode: 'counter' }); if (!r || !r.success || !r.students) throw new Error('roster');
+    const first = !bd.list, now = Date.now();
+    bd.list = r.students.filter(s => parseInt(s.cls, 10) >= 7); bd.at = now; bd.err = false;
+    bd.list.forEach(s => { if (s.state !== 'departed') delete bd.seen[s.id]; else if (!bd.seen[s.id]) bd.seen[s.id] = first ? 1 : now; }); render();
+    const need = bdSort(bd.list.filter(s => s.state === 'departed' && s.hasPhoto && !trp.ph[s.id])).map(s => s.id);
+    for (let i = 0; i < need.length; i += 15) { const g = await api('photoGet', { ids: need.slice(i, i + 15) }); if (!g || !g.success) throw new Error('photos'); Object.assign(trp.ph, g.photos || {}); render(); }
+  } catch (e) { bd.err = true; }
+  bd.busy = false; render();
+}
+const bdSort = l => l.slice().sort((a, b) => (b.at || '').localeCompare(a.at || '') || (bd.seen[b.id] || 0) - (bd.seen[a.id] || 0) || a.name.localeCompare(b.name, 'ar'));
+function boardCard() {
+  if (!bdOn()) return '';
+  const en = st.lang === 'en', l = bd.list, head = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 class="h2">🔴 ${en ? 'Boarding live: 7-11' : 'الصعود مباشرة: 7-11'}</h2>${bd.at ? `<span class="muted" style="font-size:13px">🕒 ${new Date(bd.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>` : ''}</div>${bd.err ? `<div class="muted" style="margin-top:6px;font-weight:700">${en ? 'The last refresh was not complete. It tries again by itself.' : 'لم يكتمل آخر تحديث، وسيعيد المحاولة وحده.'}</div>` : ''}`;
+  if (!l) return `<section class="card" id="boardLive">${head}<div class="muted" style="margin-top:8px">${esc(L_().loading)}</div></section>`;
+  const busOf = s => String(s.back || s.bus), ids = [...new Set(l.map(busOf))].filter(Boolean).sort((a, b) => a - b), now = Date.now();
+  const face = s => { const nw = now - (bd.seen[s.id] || 0) < 40000, w = String(s.name).split(' '); return `<div class="bdOne${nw ? ' bdNew' : ''}" title="${esc(s.name)}">${trp.ph[s.id] ? `<img src="${esc(trp.ph[s.id])}" alt="">` : `<div class="bdNo">${s.hasPhoto ? '…' : '👤'}</div>`}<b>${esc(w[0] + ' ' + (w[1] || ''))}</b><span>${esc([w.slice(2).join(' '), s.at].filter(Boolean).join(' · '))}</span></div>`; };
+  const bus = b => { const all = l.filter(s => busOf(s) === b && ['departed', 'boarded', 'on_trip'].indexOf(s.state) !== -1), on = bdSort(all.filter(s => s.state === 'departed')), pc = all.length ? Math.round(on.length / all.length * 100) : 0;
+    if (!all.length) return '';
+    const lv = (st.live || []).find(x => String(x.bus) === b) || {}, gone = ['departed', 'onway', 'arrived'].indexOf(lv.status) !== -1 && new Date(lv.departedAt || 0).getTime() >= BD_FROM, more = bd.open[b] ? on : on.slice(0, 8);
+    return `<div class="bdBus" data-bus="${esc(b)}"><div class="bdRoof"></div><div class="bdHead"><b>🚌 ${en ? 'Bus ' : 'باص '}${esc(b)}</b><span class="bdNum"><b>${on.length}</b> ${en ? 'of' : 'من'} ${all.length}</span></div><div class="bdBar"><i style="width:${pc}%"></i></div>
+      <div class="bdIn">${on.length ? `<div class="bdGrid">${more.map(face).join('')}</div>${on.length > 8 ? `<button type="button" class="mini" data-bd="${esc(b)}" style="width:100%;margin-top:10px;min-height:42px">${bd.open[b] ? (en ? 'Show the last 8' : 'آخر 8 فقط') : (en ? 'Show all ' : 'عرض الكل ') + '(' + on.length + ')'}</button>` : ''}` : `<div style="text-align:center;padding:16px 0;font-weight:700">${en ? 'Nobody has boarded yet' : 'لم يصعد أحد بعد'}</div>`}</div>
+      <div class="bdFoot">${gone ? `🟢 ${en ? 'Left ' : 'تحرّك '}${hmM(lv.departedAt)}` : on.length === all.length ? (en ? '✅ All on board' : '✅ اكتمل الصعود') : (en ? 'Left to board: ' : 'الباقي: ') + (all.length - on.length)}</div><div class="bdWheels"><i></i><i></i></div></div>`; };
+  return `<section class="card" id="boardLive">${head}${ids.map(bus).join('')}${(z => z.length ? `<div style="font-size:14px;font-weight:700">🚗 ${en ? 'No bus on the way home' : 'بلا باص في العودة'} (${z.length})</div><div class="muted" style="font-size:13px;line-height:1.7">${z.map(s => esc(s.name) + (s.state === 'departed' ? ' ✓' : '')).join('، ')}</div>` : '')(l.filter(s => !busOf(s) && ['departed', 'boarded', 'on_trip'].indexOf(s.state) !== -1))}</section>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bd]'); if (b) { bd.open[b.dataset.bd] = !bd.open[b.dataset.bd]; render(); } });
+// A new list only when the number in the camp changed (or once in two minutes), and never more than once in 15 seconds.
+function boardWatch(n) { if (!bdOn() || bd.busy || document.hidden) return; const d = Date.now() - bd.at; if (!bd.list ? !bd.err || d > 15000 : d > 14000 && (n !== bd.n || bd.err || d > 120000)) { bd.n = n; if (!bd.list) bd.at = 0; setTimeout(bdLoad, 0); } }
 // Opened, or the number changed while it is open: bring the list again.
 function tripWatch(n) { if (folds.trip && can('counter') && !trp.busy && !trp.err && (n !== trp.n || !trp.list || Date.now() - trp.at > 120000)) { trp.n = n; setTimeout(tripLoad, 0); } }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#tripAgain')) tripLoad(); });
@@ -659,7 +706,7 @@ function render() {
   const alertsCard = `<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="h2" style="margin:0">${alHidden && nAlerts ? `<span style="color:var(--${nBad ? 'bad' : 'warn'})">●</span> ${x.alCount(nAlerts)}` : x.alerts}</h2>${nAlerts ? `<button class="mini" id="alBtn">${alHidden ? x.alShow : x.alHide}</button>` : ''}</div>${alHidden && nAlerts ? '' : `<div style="margin-top:8px">${alertsHtml}</div>`}</section>`;
   $('app').innerHTML = `${healthBar()}${arrivedBanner()}${st.stale ? `<div class="muted" style="font-size:12.5px;text-align:center;margin:0 0 8px">${esc(l.stale(st.savedAt ? new Date(st.savedAt).toLocaleString(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', hour12: false }, Date.now() - st.savedAt > 43200000 ? { day: 'numeric', month: 'long' } : {})) : ''))}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
   <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button>${ex.gone && ex.added ? `<button class="mini" id="rosterBtn" ${rosWait() ? 'disabled' : ''}>${rosWait() ? l.wait : l.printRoster}</button>` : ''}</div>
-  ${donutHtml(s, g.dir !== 'out' && !noShow && g.done ? l.atCampRoad : '')}${tripCard(outNow(ex).trip)}
+  ${donutHtml(s, g.dir !== 'out' && !noShow && g.done ? l.atCampRoad : '')}${boardCard()}${tripCard(outNow(ex).trip)}
   ${grp('190,108,62', 'المتابعة', 'Follow-up', [alertsCard, `<div class="kpis">${stageTile}${kpi(l.wdWait, st.extra ? waiting : '…', l.wdWaitNote, waiting ? 'warn' : '')}${kpi(l.arrivedBuses, arrived + ' / ' + buses.length, '', arrived === buses.length && buses.length ? 'ok' : '')}</div>`, groupsHtml(ex), `<section class="card"><h2 class="h2" style="margin-bottom:8px">${x.cases}</h2>${casesHtml}</section>`])}
   ${grp('74,122,160', 'الطلبة', 'Students', [specialCard(), goneCard, guardCard, byTeam ? `<section class="card" id="teamCard" style="padding-top:4px">${fold('team', `${l.byTeam}`, byTeam)}</section>` : ''])}
   ${grp('218,156,40', 'الوصول والباصات', 'Arrival and buses', [st.extra ? stagesHtml(ex) : '', `<div class="cols"><section class="card c2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 class="h2">${l.map}</h2><span style="display:flex;gap:6px;align-items:center">${st.canSetCamp ? `<button class="mini" id="campBtn">${st.picking ? l.setCampHint : l.setCamp}</button>` : ''}${buses.some(b => moving(b) && b.lat !== null && b.lat !== undefined) ? `<span class="pill ok">● ${l.live}</span>` : `<span class="pill" id="noLive">${arrived && arrived === buses.length ? l.allArr : l.waitBus}</span>`}</span></div><div id="map"></div>${waysHtml()}<div class="muted" style="font-size:12.5px;margin-top:8px">${st.camp ? l.note : l.campNone}</div></section>
@@ -667,7 +714,7 @@ function render() {
   ${grp('184,74,66', 'الصحة والخروج', 'Health and leaving', [comm, st.extra ? clinicHtml(ex) : '', wds])}
   ${grp('116,140,62', 'البرنامج والطقس', 'Programme and weather', [ev, programHtml(), weatherHtml()])}`;
   if (keepMap) { const ph = $('map'); if (ph) ph.replaceWith(keepMap); }
-  drawMap(); tripWatch(outNow(ex).trip);
+  drawMap(); tripWatch(outNow(ex).trip); boardWatch(s.boarded);
 }
 document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('button,[data-open]'); if (!t) return;
