@@ -57,6 +57,7 @@ const T = {
   confirm: '✔ تأكيد خروج الطالب', confirmAsk: 'تأكيد أن الطالب خرج من البوابة؟', problem: '⚠ مشكلة (لا يطابق / تردّد)', problemAsk: 'اكتب المشكلة باختصار (تصل للإدارة)', problemSent: 'أُرسلت المشكلة للإدارة',
   noWaiting: 'لا أحد بانتظار الخروج الآن.', noDone: 'لم يخرج أحد اليوم.', receiver: 'المستلِم', approved: 'اعتُمد', exited: 'خرج', by: 'بواسطة', refresh: '↻ تحديث', updated: 'آخر تحديث',
   done: 'تم تسجيل الخروج ✓', error: 'تعذّر الاتصال. حاول مرة أخرى.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.',
+  find: '🔎 بيانات طالب: أين هو؟', where: 'أين هو الآن؟', inCamp: '⛺ داخل المخيم', onTrip: '🚌 في الرحلة الخارجية', byBus: '🏠 غادر المخيم في الباص', withG: '🚗 خرج مع ولي الأمر', tempOut: '↪️ خرج مؤقتًا', never: '❔ لا يوجد له تسجيل وصول', onlyRec: '❔ سُجّل استقباله فقط', asking: '⏳ جارٍ معرفة مكانه…', failed: '⚠ تعذّرت معرفة مكانه الآن. حدّث وحاول مرة أخرى', noPerm: 'مكانه الآن وصورته يحتاجان صلاحية «نقطة الاستلام» لهذا الحساب.', back: 'الرجوع', backG: 'مع ولي الأمر', permit: 'إذن الخروج', pYes: 'مأذون له ولم يخرج بعد', pNo: 'لا يوجد', pDone: 'خرج', num: 'رقم الطالب', sup: 'مشرف الباص',
   codes: { NOT_OPEN: 'لا يوجد إذن خروج مفتوح لهذا الطالب.' } },
  en: { dir: 'ltr', title: 'Gate', sub: 'Exit of students approved by the secretariat', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
   tCheck: 'Check', newExit: n => '🔔 New exit approval: ' + n, tWaiting: 'Waiting to leave', tDone: 'Left today', search: 'Student name or number', medTag: '🩺 medical recommendation', cWaiting: 'Waiting to leave', cDone: 'Left today', how: 'Check the receiver’s identity, then press “Confirm the student left”.', none: 'No results', bus: n => 'Bus ' + n, team: 'Team', cls: 'Class',
@@ -64,6 +65,7 @@ const T = {
   confirm: '✔ Confirm the student left', confirmAsk: 'Confirm the student has left through the gate?', problem: '⚠ Problem (does not match / doubt)', problemAsk: 'Describe the problem briefly (goes to the administration)', problemSent: 'Problem sent to the administration',
   noWaiting: 'Nobody is waiting to leave.', noDone: 'Nobody has left today.', receiver: 'Receiver', approved: 'Approved', exited: 'Left', by: 'by', refresh: '↻ Refresh', updated: 'Updated',
   done: 'Exit recorded ✓', error: 'Connection problem. Try again.', sessionEnd: 'Session expired. Please log in again.',
+  find: '🔎 Student details: where is he?', where: 'Where is he now?', inCamp: '⛺ In the camp', onTrip: '🚌 On the external trip', byBus: '🏠 Left the camp on the bus', withG: '🚗 Left with his guardian', tempOut: '↪️ Out for a while', never: '❔ No arrival recorded', onlyRec: '❔ Received only', asking: '⏳ Finding where he is…', failed: '⚠ Could not find where he is now. Refresh and try again', noPerm: 'Where he is now and his photo need the «Reception point» permission on this account.', back: 'Going home', backG: 'With his guardian', permit: 'Exit approval', pYes: 'Approved, not out yet', pNo: 'None', pDone: 'Left', num: 'Student number', sup: 'Bus supervisor',
   codes: { NOT_OPEN: 'There is no open exit approval for this student.' } }
 };
 const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), tab: 'waiting', q: '', results: [], waiting: [], exited: [], msg: null, at: '' };
@@ -100,7 +102,34 @@ async function identify(text) {
   render();
 }
 window.__onScanText = identify;
-MKFace.use({ api: b => api(b.action, b), onHit: async f => { const r = await api('gateCheck', { q: f.id }), x = r.success && r.results.find(y => y.id === f.id); if (!x) return r.success ? (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.') : errText(r); st.tab = 'check'; st.q = f.id; st.results = [x]; st.msg = null; render(); } });
+// Where the student is now: the card's own question to the server (face.js asks once a minute) is kept here too, so nothing is asked twice.
+const LIVE = {};
+async function cardApi(b) {
+  const mine = b.action === 'lookup', id = String(b.q || ''), t = Date.now(); let r = null;
+  try { r = await api(b.action, b); return r; } finally { if (mine) { const s = r && r.success && r.results.find(x => x.id === id); LIVE[id] = s ? { s: s, t: t } : Object.assign({}, LIVE[id], { fail: true }); setTimeout(renderResults, 0); } }
+}
+// This exit is newer than the last answer about his place (1 minute for clocks that differ).
+const leftAfter = (s, v) => s.exit === 'exited' && (!v || !v.s || v.s.state === 'withdrawn' || Date.parse(s.exitedAt) > v.t - 60000);
+function place(s) {
+  const l = L(), v = LIVE[s.id], x = v && v.s, tm = t => t ? ' · ' + esc(t) : '';
+  if (leftAfter(s, v)) return ['warn', l.withG + tm(hhmm(s.exitedAt))];
+  if (!MKFace.can()) return ['', l.noPerm];
+  if (!x) return v && v.fail ? ['bad', l.failed] : ['', l.asking];
+  if (x.state === 'withdrawn') return ['warn', l.withG + tm(x.at)];
+  if (x.state === 'departed') return ['warn', l.byBus + tm(x.at)];
+  if (x.state === 'on_trip') return ['warn', l.onTrip];
+  if (x.out) return ['warn', l.tempOut + tm(x.out)];
+  if (x.state === 'boarded') return ['ok', l.inCamp];
+  return ['bad', x.counter ? l.onlyRec : l.never];
+}
+function details(s) {
+  const l = L(), v = LIVE[s.id], x = (v && v.s) || null, p = place(s), row = (n, t) => t ? `<div class="row"><span class="muted">${n}</span><b>${esc(t)}</b></div>` : '', bus = x ? x.back || x.bus : s.bus;
+  const C = { ok: 'background:var(--okbg);color:var(--ok)', bad: 'background:var(--badbg);color:var(--bad)', warn: 'background:#FCE3BF;color:#8A4B00', '': 'background:var(--soft);color:var(--ink)' }[p[0]];
+  return `<div id="place" style="${C};border-radius:16px;padding:14px;text-align:center;margin-top:12px"><div style="font-size:13px">${l.where}</div><div style="font-size:${p[0] ? 22 : 16}px;font-weight:800;margin-top:2px">${p[1]}</div></div>
+    <div id="det" style="margin-top:8px">${row(l.num, s.id)}${row(l.cls, s.cls)}${row(l.team, s.team)}${row(l.back, x && x.guardian ? l.backG : bus ? l.bus(bus) : '')}${row(l.sup, x && !x.guardian && !x.back ? x.supervisor : '')}${row(l.permit, s.exit === 'approved' ? l.pYes + ' · ' + s.guardian : leftAfter(s, v) ? l.pDone + ' ' + hhmm(s.exitedAt) + (s.guardian ? ' · ' + s.guardian : '') : l.pNo)}</div>`;
+}
+function openFind() { st.tab = 'check'; st.q = ''; st.results = []; st.msg = null; render(); const q = $('q'); if (q) { q.focus(); q.scrollIntoView({ block: 'center' }); } }
+MKFace.use({ api: cardApi, onHit: async f => { const r = await api('gateCheck', { q: f.id }), x = r.success && r.results.find(y => y.id === f.id); if (!x) return r.success ? (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.') : errText(r); st.tab = 'check'; st.q = f.id; st.results = [x]; st.msg = null; render(); } });
 async function confirmExit(wid) {
   if (!confirm(L().confirmAsk) || st.busy) return; st.busy = true; say('ok', '⏳ جاري التأكيد…'); render();
   try { const r = await api('gateConfirm', { id: wid }); st.busy = false; if (r.success) { say('ok', L().done); st.results = []; st.q = ''; const i = st.waiting.findIndex(w => w.wid === wid); if (i !== -1) st.exited.unshift(st.waiting.splice(i, 1)[0]); render(); load(); return; } say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
@@ -120,12 +149,12 @@ function stuCard(s, extra) {
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${s.team ? `<span class="pill">${esc(s.team)}</span>` : ''}${s.cls ? `<span class="pill">${l.cls} ${esc(s.cls)}</span>` : ''}${s.bus ? `<span class="pill">${l.bus(esc(s.bus))}</span>` : ''}</div>${extra || ''}</div></div>`;
 }
 function resultCard(s) {
-  const l = L(), fb = MKFace.box(s.id);
+  const l = L(), fb = details(s) + MKFace.box(s.id);
   if (s.exit === 'approved') return `<div class="verdict go"><div>✅</div><div class="big">${l.goTitle}</div></div>
     <section class="card">${stuCard(s, `<div style="margin-top:8px">${l.goHow} <b>${esc(s.guardian)}</b></div>`)}${fb}
     <button class="btn go full" style="margin-top:14px" data-confirm="${esc(s.wid)}">${l.confirm}</button>
     <button class="btn alt full" style="margin-top:8px;min-height:46px" data-problem="${esc(s.id)}">${l.problem}</button></section>`;
-  if (s.exit === 'exited') return `<div class="verdict done"><div>↪️</div><div class="big">${l.doneTitle} ${l.at} ${esc(hhmm(s.exitedAt))}</div></div><section class="card">${stuCard(s)}${fb}</section>`;
+  if (leftAfter(s, LIVE[s.id])) return `<div class="verdict done"><div>↪️</div><div class="big">${l.doneTitle} ${l.at} ${esc(hhmm(s.exitedAt))}</div></div><section class="card">${stuCard(s)}${fb}</section>`;
   return `<div class="verdict stop"><div>⛔</div><div class="big">${l.stopTitle}</div><div style="font-weight:500;margin-top:6px">${l.stopHow}</div></div>
     <section class="card">${stuCard(s)}${fb}<button class="btn alt full" style="margin-top:12px;min-height:46px" data-problem="${esc(s.id)}">${l.problem}</button></section>`;
 }
@@ -133,7 +162,7 @@ function resultsHtml() {
   const l = L(); if (!st.q.trim()) return '';
   if (!st.results.length) return `<div class="muted" style="padding:8px">${l.none}</div>`;
   if (st.results.length === 1) return st.results[0] ? resultCard(st.results[0]) : '';
-  return st.results.map(s => `<button class="res" data-pick="${esc(s.id)}"><span><b>${esc(s.name)}</b> <span class="muted">· ${esc(s.id)} · ${l.bus(esc(s.bus))}</span></span><span class="pill ${s.exit === 'approved' ? 'ok' : s.exit === 'exited' ? '' : 'bad'}">${s.exit === 'approved' ? '✅' : s.exit === 'exited' ? '↪️' : '⛔'}</span></button>`).join('');
+  return st.results.map(s => `<button class="res" data-pick="${esc(s.id)}"><span><b>${esc(s.name)}</b> <span class="muted">· ${esc(s.id)}${s.cls ? ' · ' + l.cls + ' ' + esc(s.cls) : ''}${s.team ? ' · ' + esc(s.team) : ''}${s.bus ? ' · ' + l.bus(esc(s.bus)) : ''}</span></span><span class="pill ${s.exit === 'approved' ? 'ok' : s.exit === 'exited' ? '' : 'bad'}">${s.exit === 'approved' ? '✅' : s.exit === 'exited' ? '↪️' : '⛔'}</span></button>`).join('');
 }
 function renderResults() { const e = $('qres'); if (e) e.innerHTML = resultsHtml(); }
 function checkView() {
@@ -162,7 +191,7 @@ function render() {
   const ae = document.activeElement, keep = ae && ae.id === 'q' ? ae.selectionStart : null;
   const tabs = [['waiting', l.tWaiting + ' (' + st.waiting.length + ')' + (newCount ? ' 🔔' : '')], ['done', l.tDone + ' (' + st.exited.length + ')'], ['check', l.tCheck]];
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}
-    ${MKFace.button()}<div class="tabs">${tabs.map(t => `<button class="${st.tab === t[0] ? 'on' : ''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
+    ${MKFace.button()}<button class="btn full" data-find="1" style="min-height:60px;font-size:19px;font-weight:800;background:#1F63B5;color:#fff;margin-bottom:12px">${l.find}</button><div class="tabs">${tabs.map(t => `<button class="${st.tab === t[0] ? 'on' : ''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
     ${st.tab === 'check' ? checkView() : st.tab === 'waiting' ? waitingView() : doneView()}
     <div class="muted" style="text-align:center;font-size:12.5px"><button class="chip" data-refresh="1">${l.refresh}</button> ${st.at ? l.updated + ' ' + esc(st.at) : ''}</div>`;
   if (keep !== null && $('q')) { const q = $('q'); q.focus(); try { q.setSelectionRange(keep, keep); } catch (e) {} }
@@ -173,13 +202,14 @@ document.addEventListener('click', e => {
   if (d.tab) { st.tab = d.tab; st.msg = null; if (d.tab === 'waiting') newCount = 0; render(); }
   else if (d.confirm) confirmExit(d.confirm);
   else if (d.problem) problem(d.problem);
+  else if (d.find) openFind();
   else if (d.refresh) load();
   else if (d.pick) { st.results = st.results.filter(x => x.id === d.pick); render(); }
 });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-setInterval(() => { if (!document.hidden && navigator.onLine) load(); }, 10000);
+setInterval(() => { if (!document.hidden && navigator.onLine) load(); }, 20000);
 render(); load();
 </script>
 </body></html>
