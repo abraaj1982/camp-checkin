@@ -12,6 +12,27 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="pdf.js" defer></script>
+<style>
+#printArea{display:none}
+@page{size:A4;margin:10mm}
+@font-face{font-family:PlexArabic;src:url(brand/fonts/PlexArabic-arabic-400.woff2) format('woff2');font-weight:100 500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:PlexArabic;src:url(brand/fonts/PlexArabic-arabic-700.woff2) format('woff2');font-weight:600 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:PlexArabic;src:url(brand/fonts/PlexArabic-latin-400.woff2) format('woff2');font-weight:100 500;font-display:swap;unicode-range:U+0000-00FF,U+2010-2026,U+2212}
+@font-face{font-family:PlexArabic;src:url(brand/fonts/PlexArabic-latin-700.woff2) format('woff2');font-weight:600 900;font-display:swap;unicode-range:U+0000-00FF,U+2010-2026,U+2212}
+@media print{body>*:not(#printArea){display:none!important}
+ #printArea{display:block;position:static;padding:0;color:#372A25;background:#fff;font-family:PlexArabic,Tajawal,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .pr-hd{display:flex;align-items:center;gap:4mm;padding-bottom:2mm;border-bottom:.8mm solid #EBBA4E}.pr-hd img{height:15mm}
+ .pr-hd .n{font-weight:800;font-size:11pt}.pr-hd h1{font-weight:800;font-size:17pt;margin:0;line-height:1.25}.pr-hd .w{margin-inline-start:auto;font-size:10pt;text-align:end}
+ .pr-k{display:flex;gap:3mm;margin:3mm 0 2mm}.pr-k div{flex:1;border:.3mm solid #D8C79C;border-radius:3mm;padding:1.5mm 3mm;background:#FBF3D7}.pr-k b{display:block;font-weight:800;font-size:17pt;line-height:1.15}.pr-k span{font-size:9.5pt}
+ #printArea h2{font-size:12.5pt;font-weight:800;margin:4mm 0 1.5mm;padding-inline-start:2.5mm;border-inline-start:1.2mm solid #EBBA4E;break-after:avoid}
+ #printArea table{width:100%;border-collapse:collapse;font-size:10.5pt;line-height:1.35}#printArea td,#printArea th{border:.3mm solid #D8C79C;padding:1.1mm 2mm;text-align:start}
+ #printArea th{background:#372A25;color:#FBF3D7;font-weight:700}#printArea tr:nth-child(even) td{background:#FBF3D7}#printArea tr{break-inside:avoid}
+ #printArea .ck{text-align:center;width:17mm}#printArea .ck i{display:inline-block;width:4.5mm;height:4.5mm;border:.4mm solid #372A25;background:#fff;vertical-align:middle}
+ #printArea .wr{margin:3mm 0;border:.6mm solid #B3261E;border-radius:2mm;padding:2mm 3mm;color:#8A1F11;font-weight:700;font-size:11pt}
+ #printArea .sg{display:flex;gap:6mm;margin-top:9mm;font-size:11pt;break-inside:avoid}#printArea .sg div{flex:1;border-bottom:.3mm solid #372A25;padding-bottom:1mm}
+ .pr-ft{margin-top:6mm;height:9mm;background:url(brand/strip.png) repeat-x center/auto 100%}}
+</style>
 <script src="way.js"></script>
 <script src="ui.js" defer></script>
 <script src="calls.js" defer></script>
@@ -28,6 +49,7 @@
   <div id="mkCalls" data-role="sup"></div>
   <div id="cfm" aria-live="polite"></div>
 </div>
+<div id="printArea"></div>
 <script>
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4lEBGPNxghwq9UmK0iljI5QdS-8iCvC-K09dDtbZCXGvGZyA4repTE3rFVVRp5zS4yw/exec';
 const LOC_INTERVAL_MS = 45000; // C4: was 20 s. Every position update takes the shared write lock; 45 s keeps the leader map "fresh" (< 90 s, see ageClass in leader.html)
@@ -592,7 +614,7 @@ async function fetchPhotos(ids, force) {
     const part = ids.slice(i, i + 15); part.forEach(id => { phTried[id] = now; });
     try { const r = await api({ action: 'photoGet', ids: part }); if (!r || !r.success) break; phEpoch(r.epoch); Object.keys(r.photos || {}).forEach(id => { if (PH.map[id] !== r.photos[id]) delete FD[id]; PH.map[id] = r.photos[id]; (PH.at = PH.at || {})[id] = Date.now(); got = true; }); } catch (e) { break; }
   }
-  if (got) { phSave(); softRender(); }
+  if (got) { phSave(); autoRender(softRender); }
 }
 let prefetching = false;
 async function prefetchPhotos() { // his bus only; those not on the bus yet first
@@ -984,7 +1006,7 @@ function setTrip(t) {
   if (before && before !== 'arrived' && t.status === 'arrived' && (!homeward() || atFamilies())) { st.banner = { cls: 'ok', msg: homeward() ? TT('✅ وصل الباص', '✅ The bus has arrived') : L().dir === 'rtl' ? '✅ وصل الباص إلى المخيم' : '✅ The bus has arrived at the camp' }; feedback('ok'); }
 }
 // While on the road the phone asks every minute, so an arrival marked by the admin shows without location sharing.
-setInterval(() => { if (MODE === 'bus' && !canPick && navigator.onLine && st.trip && (st.trip.status === 'departed' || st.trip.status === 'onway')) postStatus('', false).then(render); }, 60000);
+setInterval(() => { if (MODE === 'bus' && !canPick && navigator.onLine && st.trip && (st.trip.status === 'departed' || st.trip.status === 'onway')) postStatus('', false).then(() => autoRender()); }, 60000);
 function tripCard() {
   const l = L(), t = st.trip || {}, left = counts().t - counts().b, tm = hhmm(t.departedAt);
   const dot = c => `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};margin-inline-end:7px;vertical-align:middle"></span>`;
@@ -1067,7 +1089,17 @@ function failBox() {
   const names = bad.slice(0, 5).map(op => { const s = op.body.studentId ? rosterFind(op.body.studentId) : null; return s ? s.name : (op.body.studentId || op.kind); });
   return `<div class="banner warn" id="failbox" role="status">${esc(L().retrying(names.join('، ') + (bad.length > 5 ? ' …(+' + (bad.length - 5) + ')' : '')))}</div>`;
 }
+// A list with its own scroll goes back to its first name when the screen is drawn again (every minute, every photo that arrives, every record).
+// Its place is kept as long as it is the same list, and an automatic re-draw waits until the finger has stopped moving.
+let scrollAt = 0, autoT = null;
+['scroll', 'touchstart', 'touchmove', 'touchend'].forEach(t => document.addEventListener(t, () => { scrollAt = Date.now(); }, { capture: true, passive: true }));
+function autoRender(draw) { clearTimeout(autoT); if (Date.now() - scrollAt < 900) { autoT = setTimeout(() => autoRender(draw), 400); return; } (draw || render)(); }
 function render() {
+  const at = {}; document.querySelectorAll('#app [data-keep]').forEach(e => { at[e.dataset.keep] = e.scrollTop; });
+  paint();
+  document.querySelectorAll('#app [data-keep]').forEach(e => { if (at[e.dataset.keep]) e.scrollTop = at[e.dataset.keep]; });
+}
+function paint() {
   const open = document.activeElement; if (open && open.id === 'stageSel') return; // a re-draw would close the open list; it is drawn again when he leaves it
   if (st.round) { head(); bar(); $('app').innerHTML = failBox() + roundView(); return; }
   const keepReader = st.cam ? document.getElementById('reader') : null; if (keepReader) keepReader.remove(); // the live video must survive re-renders
@@ -1092,6 +1124,7 @@ function render() {
   ${IS_ADMIN && homeward() ? `<a class="btn full" id="guardBtn" href="busmove.html#guardian" style="display:flex;justify-content:center;align-items:center;text-decoration:none;min-height:60px;font-size:18px;background:#1F7A45;color:#fff;margin-bottom:14px">🚗 ${TT('رجوع مع أولياء الأمور', 'Going home with guardians')}</a>` : ''}
   ${otherDayCard()}${extraCard()}
   ${countCard(c, left, l)}
+  ${exitPdfBtn()}
   ${card}
   
   <section class="card">${MODE === 'bus' ? `<button class="btn full" id="busFace" style="min-height:72px;font-size:21px;background:#1F7A45;color:#fff;margin-bottom:14px" onclick="faceStart()">☺ ${TT('قراءة الوجه', 'Read the face')}</button>` : ''}<div class="kl" style="margin-bottom:8px">${l.how}</div><div class="methods" style="grid-template-columns:repeat(${methods.length},1fr)">${methods.map(m => `<button class="m ${st.method === m[0] ? 'on' : ''}" ${m[0] === 'face' ? '' : ''} onclick="setMethod('${m[0]}')"><span aria-hidden="true" style="font-size:16px">${m[2]}</span>${m[1]}</button>`).join('')}</div><div style="margin-top:12px">${body}</div><button class="tick ${soundOn() ? 'on' : ''}" style="margin-top:12px" onclick="toggleSound()"><span class="sq">✓</span><span style="flex:1">${l.snd}</span></button></section>
@@ -1105,6 +1138,45 @@ function render() {
   ${myReportsCard()}
   <section class="card"><button class="btn alt full" onclick="reportCase()">${l.report}</button></section>`;
   if (keepReader) { const ph = document.getElementById('reader'); if (ph) ph.replaceWith(keepReader); }
+}
+/* ---------- the bus list on paper (way home) ---------- */
+// Who is recorded out on THIS bus, for the supervisor to check twice before the families take them. The list is fetched again at the press,
+// and a list that may be incomplete says so on the paper itself.
+let exitBusy = false;
+function exitPdfBtn() {
+  if (!homeward() || !st.roster) return '';
+  return `<button class="btn alt full" id="exitPdf" style="min-height:56px;font-size:17px;margin-bottom:14px" ${exitBusy ? 'disabled' : ''} onclick="exitPdf()">${exitBusy ? TT('جارٍ تجهيز الكشف…', 'Preparing the list…') : TT('🖨️ طباعة كشف ركاب الباص PDF', '🖨️ Bus passengers list PDF') + ' (' + counts().b + ')'}</button>`;
+}
+function exitLists() { // one place for the three groups, so nobody is in two of them or in none
+  const all = mates(), teams = []; all.forEach(s => { if (teams.indexOf(s.team) === -1) teams.push(s.team); });
+  const sort = l => l.slice().sort((a, b) => teams.indexOf(a.team) - teams.indexOf(b.team) || a.name.localeCompare(b.name, 'ar'));
+  return { on: sort(all.filter(aboard)), gone: sort(all.filter(s => s.state === 'withdrawn')), left: sort(all.filter(s => !aboard(s) && s.state !== 'withdrawn')) };
+}
+const leftWhy = s => s.state === 'boarded' ? TT('في المخيم', 'In the camp') : s.state === 'on_trip' ? TT('في الرحلة الخارجية', 'On the trip') : s.counter ? TT('سُجّل استقباله فقط', 'Received only') : TT('لا يوجد تسجيل وصول', 'No arrival recorded');
+function exitHtml(fresh) {
+  const x = chosenStage(), g = exitLists(), bus = st.roster.bus, wait = queue.filter(o => o.kind === 'scan').length;
+  const when = new Intl.DateTimeFormat(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', { timeZone: 'Asia/Muscat', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+  const warn = (fresh ? [] : [TT('لم يتم تحديث القائمة من النظام. أعد الطباعة عند توفر الشبكة.', 'The list was not refreshed. Print again when there is a connection.')]).concat(wait ? [TT('على هذا الجوال ' + wait + ' تسجيل لم يُرسل بعد.', wait + ' records on this phone are not sent yet.')] : []);
+  const head = `<th>${TT('م', '#')}</th><th>${TT('الطالب', 'Student')}</th><th>${TT('الرقم', 'No.')}</th><th>${TT('الفريق', 'Team')}</th><th>${TT('الصف', 'Grade')}</th>`;
+  const cells = (s, i) => `<td>${i + 1}</td><td>${esc(s.name)}</td><td>${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.cls)}</td>`;
+  return `<div class="pr-hd"><img src="brand/logo-season.svg" alt=""><div><div class="n">${esc(($('campT') && $('campT').textContent) || '')}</div><h1>${TT('كشف ركاب الباص ', 'Passengers of bus ')}${esc(bus)}</h1></div><div class="w"><div>${esc(x.name)}</div><div>${esc(when)}</div></div></div>
+  ${warn.map(w => `<div class="wr">${esc(w)}</div>`).join('')}
+  <div class="pr-k"><div><b>${g.on.length}</b><span>${TT('سُجّل خروجهم في الباص', 'Recorded on the bus')}</span></div><div><b>${g.left.length}</b><span>${TT('لم يُسجَّل خروجهم', 'Not recorded out')}</span></div><div><b>${g.gone.length}</b><span>${TT('خرجوا مع ولي الأمر', 'Left with a guardian')}</span></div></div>
+  <h2>${TT('ركاب الباص', 'On the bus')} (${g.on.length})</h2>
+  ${g.on.length ? `<table id="exOn"><tr>${head}<th>${TT('وقت الخروج', 'Out at')}</th><th class="ck">${TT('في الباص', 'On bus')}</th><th class="ck">${TT('استلمه أهله', 'Handed over')}</th></tr>${g.on.map((s, i) => `<tr>${cells(s, i)}<td>${esc(s.at || '')}${s.pending ? ' *' : ''}</td><td class="ck"><i></i></td><td class="ck"><i></i></td></tr>`).join('')}</table>` : `<div>${TT('لم يُسجَّل خروج أحد بعد', 'Nobody recorded out yet')}</div>`}
+  ${g.left.length ? `<h2>${TT('لم يُسجَّل خروجهم: تأكد منهم قبل التحرك', 'Not recorded out: check before leaving')} (${g.left.length})</h2><table id="exLeft"><tr>${head}<th>${TT('آخر حالة في النظام', 'Last state')}</th></tr>${g.left.map((s, i) => `<tr>${cells(s, i)}<td>${esc(leftWhy(s))}</td></tr>`).join('')}</table>` : ''}
+  ${g.gone.length ? `<h2>${TT('خرجوا مع ولي الأمر: ليسوا في الباص', 'Left with a guardian: not on the bus')} (${g.gone.length})</h2><table id="exGone"><tr>${head}</tr>${g.gone.map((s, i) => `<tr>${cells(s, i)}</tr>`).join('')}</table>` : ''}
+  <div class="sg"><div>${TT('المشرف:', 'Supervisor:')}</div><div>${TT('العدد الفعلي في الباص:', 'Counted on the bus:')}</div><div>${TT('التوقيع:', 'Signature:')}</div></div><div class="pr-ft"></div>`;
+}
+async function exitPdf() {
+  if (exitBusy) return; exitBusy = true; render();
+  const bus = st.roster.bus, t0 = lastRosterAt;
+  try {
+    await flush(); if (lastRosterAt === t0 || queue.length) await refreshRoster(true);
+    if (!st.roster || st.roster.bus !== bus || !homeward()) return; // he moved to another bus or movement meanwhile
+    $('printArea').innerHTML = exitHtml(lastRosterAt !== t0);
+    await mkPdf.share($('printArea'), TT('كشف ركاب الباص ', 'Passengers of bus ') + bus + ' ' + chosenStage().name, st.lang);
+  } finally { exitBusy = false; render(); }
 }
 /* ---------- verification round ---------- */
 function roundCard() {
@@ -1290,7 +1362,7 @@ function listCard(R, l) {
     const rows = (tab === 'all' ? pool : tab === 'missing' ? miss : done).slice().sort((a, b) => tab === 'done' ? (b.counter.ts || 0) - (a.counter.ts || 0) : a.name.localeCompare(b.name, 'ar'));
     const chips = (R.buses || []).length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px"><button class="chip ${bf ? '' : 'on'}" onclick="setBusFilter('')">${st.lang === 'en' ? 'All buses' : 'كل الباصات'}</button>${R.buses.map(b => `<button class="chip ${String(b.bus) === bf ? 'on' : ''}" onclick="setBusFilter('${esc(b.bus)}')">${esc(l.bus(b.bus))}</button>`).join('')}</div>` : '';
     return `<section class="card" id="lists"><div class="tabs" role="tablist">${[['all', k.allTab, pool.length], ['missing', k.notTab, miss.length], ['done', k.doneTab, done.length]].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>${chips}
-    <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span>${movedTag(s)}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : (s.counter.excused ? `<span class="pill" style="background:${WAIT_TONE.ex[0]};color:#fff">${L().dir === 'rtl' ? 'استأذن: ' : 'Excused: '}${excText(s.counter.excused.reason)}</span>` : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`)}</span>` : s.state === 'boarded' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${resState(s)}<span class="pill bad">${L().dir === 'rtl' ? 'لم يمر بالنقطة 1' : 'Skipped point 1'}</span></span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
+    <div data-keep="${esc([MODE, st.listTab, st.busFilter || '', R.bus || '', (chosenStage() || {}).id || ''].join('|'))}" style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)} · ${esc(s.bus ? l.bus(s.bus) : '🚗')}</span>${movedTag(s)}</span></span>${s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}</span>` : s.counter ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ok">${esc(k.arrivedPill(s.counter.at))}${s.counter.pending ? ' ⏳' : ''}</span>${s.state === 'boarded' ? resState(s) : (s.counter.excused ? `<span class="pill" style="background:${WAIT_TONE.ex[0]};color:#fff">${L().dir === 'rtl' ? 'استأذن: ' : 'Excused: '}${excText(s.counter.excused.reason)}</span>` : `<span class="pill warn">${L().dir === 'rtl' ? '⏳ لم يصل النقطة 2' : '⏳ Not on bus'}</span>`)}</span>` : s.state === 'boarded' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${resState(s)}<span class="pill bad">${L().dir === 'rtl' ? 'لم يمر بالنقطة 1' : 'Skipped point 1'}</span></span>` : `<span class="pill warn">${k.notPill}</span>`}</div>`).join('') : `<div class="muted">${tab === 'done' ? k.noneDone : k.allArrived}</div>`}</div></section>`;
   }
   const home = homeward(), isMiss = s => home ? !aboard(s) && s.state !== 'withdrawn' : ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1;
   const miss = mates().filter(isMiss);
@@ -1305,7 +1377,7 @@ function listCard(R, l) {
     : s.state === 'withdrawn' ? `<span class="pill bad">${l.withdrawnShort}${s.at ? ' · ' + esc(s.at) : ''}</span>` : `<span class="pill warn">${l.notYet}</span>`;
   const rows = mates().filter(pick).slice().sort((a, b) => tab === 'done' ? String(b.at).localeCompare(String(a.at)) : a.name.localeCompare(b.name, 'ar'));
   return `<section class="card" id="lists"><div class="tabs" role="tablist">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-ltab="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
-  <div style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span>${movedTag(s)}</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${pillOf(s)}</span></div>`).join('') : `<div class="muted">${tab === 'done' ? l.noneBoarded : l.allIn}</div>`}</div></section>`;
+  <div data-keep="${esc([MODE, st.listTab, st.busFilter || '', R.bus || '', (chosenStage() || {}).id || ''].join('|'))}" style="max-height:340px;overflow:auto;margin-top:8px">${rows.length ? rows.map(s => `<div class="row"><span style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(s.id)}<span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}</span>${movedTag(s)}</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${pillOf(s)}</span></div>`).join('') : `<div class="muted">${tab === 'done' ? l.noneBoarded : l.allIn}</div>`}</div></section>`;
 }
 const movedTag = s => MODE === 'bus' && otherDay(s) ? ` <span class="pill" style="background:#C8372D;color:#fff">⭐ ${st.lang === 'en' ? 'Special case' : 'حالة خاصة'}</span>` : s.moved ? ` <span class="pill warn">🔁 ${L().dir === 'rtl' ? 'منقول' : 'Moved'}</span>` : '';
 const thumb = id => { const u = photoOf(id); return u ? `<img src="${esc(u)}" alt="" style="width:34px;height:42px;object-fit:cover;border-radius:8px;flex:none">` : ''; };
@@ -1323,7 +1395,7 @@ function waitGrid() {
       : `<button class="chip" data-excask="${esc(s.id)}">${ar ? 'استأذن' : 'Excused'}</button>`}</div>`; };
   const group = (title, list, color) => (list.length ? `<div style="font-weight:800;margin:8px 0 6px;color:${color}">${title} (${list.length})</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;align-items:start">${list.map(card).join('')}</div>` : '');
   return `<section class="card"><div class="kl">${esc(k.waitTitle(w.length))}</div><div class="muted" style="font-size:12.5px;margin:2px 0 4px">${k.waitHint}</div><label class="muted" style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:4px">${ar ? 'اعتبره متأخراً بعد' : 'Late after'}<select id="lateSel" style="width:auto" onchange="this.blur(); setLateMin(this.value)">${[15, 20, 30, 45, 60].map(n => `<option value="${n}"${n === lateMin() ? ' selected' : ''}>${n} ${ar ? 'دقيقة' : 'min'}</option>`).join('')}</select></label>
-    <div style="max-height:900px;overflow:auto">${group(ar ? 'تأخر: ابحثوا عنه' : 'Late: send someone', w.filter(isLate), WAIT_TONE.late[0])}${group(ar ? 'تجاوز نقطة الاستلام (النقطة 1) ولم يصل الباص' : 'Passed reception (point 1), not on the bus', w.filter(s => !s.counter.excused && !isLate(s)), WAIT_TONE.way[0])}${group(ar ? 'تجاوز النقطة 1 واستأذن' : 'Excused', w.filter(s => s.counter.excused && !isLate(s)), WAIT_TONE.ex[0])}</div></section>`;
+    <div data-keep="wait" style="max-height:900px;overflow:auto">${group(ar ? 'تأخر: ابحثوا عنه' : 'Late: send someone', w.filter(isLate), WAIT_TONE.late[0])}${group(ar ? 'تجاوز نقطة الاستلام (النقطة 1) ولم يصل الباص' : 'Passed reception (point 1), not on the bus', w.filter(s => !s.counter.excused && !isLate(s)), WAIT_TONE.way[0])}${group(ar ? 'تجاوز النقطة 1 واستأذن' : 'Excused', w.filter(s => s.counter.excused && !isLate(s)), WAIT_TONE.ex[0])}</div></section>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pid]'); if (!b) return; identify(b.dataset.pid).then(() => { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (x) {} }); });
 // The admin holds both permissions: a small link switches between the two modes (the page reloads in the other one).
@@ -1369,7 +1441,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.outback) tempBack(b.dataset.outback);
   else { const [r, id] = b.dataset.outgo.split('|'); const why = askReason(r); if (why === null) return; if (fHit) faceTemp(id, why); else tempOut(id, why); }
 });
-setInterval(() => { const a = document.activeElement; if (st.roster && !st.cur && !st.tripAsking && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) render(); }, 60000); // keeps the minutes on screen true
+setInterval(() => autoRender(() => { const a = document.activeElement; if (st.roster && !st.cur && !st.tripAsking && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) render(); }), 60000); // keeps the minutes on screen true
 const WAIT_TONE = { late: ['#C0272D', '#FBE3E4'], way: ['#B86E00', '#FDF0DA'], ex: ['#1F63B5', '#E0EDFB'] }; // strong band + light fill: readable in sunlight
 function notOnBus() { return mates().filter(s => s.counter && ['boarded', 'withdrawn', 'on_trip', 'departed'].indexOf(s.state) === -1); }
 function waitMins(s) { const c = s.counter, t = c.excused ? c.excused.ts : c.ts; return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
@@ -1460,7 +1532,7 @@ $('logoutBtn').onclick = () => { if (queue.length && !confirm(L().pending(queue.
 window.addEventListener('online', () => { st.online = true; flush(); render(); });
 window.addEventListener('offline', () => { st.online = false; render(); });
 setInterval(() => { if (queue.length) flush(); }, 15000);
-setInterval(() => { if (navigator.onLine) refreshRoster(true).then(render); }, 120000); // every 2 min (each refresh costs the server several Sheets calls)
+setInterval(() => { if (navigator.onLine) refreshRoster(true).then(() => autoRender()); }, 120000); // every 2 min (each refresh costs the server several Sheets calls)
 if ((store.get('myrep', []) || []).length) loadMyReports(); setInterval(() => { if ((st.myRep || store.get('myrep', []) || []).length) loadMyReports(); }, 300000); // only for a supervisor who has sent a report; also right after he sends one
 // «#trip» opens the external trip screen (its own tile on the home page); an account made only for the trip (attendance + all buses) always opens it, from the first paint.
 if (canPick && MODE === 'bus' && (location.hash === '#trip' || (perms.length === 2 && perms.indexOf('checkin') !== -1 && perms.indexOf('allbuses') !== -1))) { st.tripOn = true; st.method = 'name'; }
