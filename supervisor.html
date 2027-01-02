@@ -248,7 +248,7 @@ function mates() {
 // The way home: «boarded» only means he came to the camp on another day. He is on the bus when his exit is recorded in this stage.
 const homeward = () => { const x = MODE === 'bus' ? chosenStage() : null; return !!(x && x.dir === 'out' && !x.tripOnly); };
 const aboard = s => s.state === (homeward() ? 'departed' : 'boarded');
-const counts = () => { const s = mates(); const b = s.filter(aboard).length; return { b: b, t: s.length }; };
+const counts = () => { const s = homeward() ? mates().filter(x => x.state !== 'withdrawn') : mates(); const b = s.filter(aboard).length; return { b: b, t: s.length }; };
 
 /* ---------- scan handling ---------- */
 function parseQr(text) { let t = String(text || '').trim(); const m = t.match(/^MKH:(.+)$/i); if (m) t = m[1]; return t; }
@@ -875,8 +875,8 @@ function faceUi() {
       <button class="btn full" style="margin-top:12px;min-height:66px;font-size:21px;font-weight:800;background:#1F7A45;color:#fff" id="fok" onclick="faceBoard('${esc(x.id)}',true)">${recWord()}</button><button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fNotHim}</button></div>`;
   } else if (fHit.kind === 'other') { const x = fHit.list[0].s, hit = fHit;
     res.innerHTML = `<div id="fother" style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #B3261E"><div style="display:flex;gap:12px;align-items:center">${OP[x.id] ? `<img src="${esc(OP[x.id])}" alt="" style="width:104px;height:130px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0"><span class="pill ok">${k.fKnown}</span><div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:6px">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div>${phoneTag(x.id)}</div></div>
-      <div class="banner bad" style="margin-top:10px;font-weight:800;font-size:17px">${esc(otherText(x))}</div><div class="muted" style="font-size:13px;margin-top:6px">${k.fNoRec}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt" style="flex:1;min-height:44px" onclick="otherCard('${esc(x.id)}')">${k.fOpen}</button><button class="btn alt" style="flex:1;min-height:44px" onclick="faceReject()">${k.fClose}</button></div></div>`;
-    if (!hit.timer) hit.timer = setTimeout(() => { if (fHit === hit) faceReject(); }, 8000);
+      <div class="banner bad" style="margin-top:10px;font-weight:800;font-size:17px">${esc(otherText(x))}</div>${rideBtn(ofNow[x.id] && Object.assign({ mine: false }, ofNow[x.id])) || `<div class="muted" style="font-size:13px;margin-top:6px">${k.fNoRec}</div>`}<div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt" style="flex:1;min-height:44px" onclick="otherCard('${esc(x.id)}')">${k.fOpen}</button><button class="btn alt" style="flex:1;min-height:44px" onclick="faceReject()">${k.fClose}</button></div></div>`;
+    if (!hit.timer) hit.timer = setTimeout(() => { if (fHit === hit && !rideBusy) faceReject(); }, IS_ADMIN ? 20000 : 8000);
   } else if (fHit.kind === 'sure' && faceIn(rosterFind(fHit.list[0].s.id) || fHit.list[0].s)) { const x = rosterFind(fHit.list[0].s.id) || fHit.list[0].s, hit = fHit;
     res.innerHTML = `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #EBBA4E"><div style="display:flex;gap:12px;align-items:center">${pic(x.id, 104)}<div style="min-width:0"><div style="font-size:22px;font-weight:800;line-height:1.3">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div>${phoneTag(x.id)}<div style="margin-top:6px;font-weight:700">${esc(x.out ? k.outSince(x.name, x.out) : k.fOnBus(x.at))}</div></div></div>
       ${x.out ? `<button class="btn full" style="margin-top:12px;min-height:58px;font-size:19px;background:#1F7A45;color:#fff" onclick="faceTemp('${esc(x.id)}')">${esc(k.tempBack(x.name))}</button>` : outBtns(x.id)}<button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fClose}</button></div>`;
@@ -1125,6 +1125,7 @@ function paint() {
   ${otherDayCard()}${extraCard()}
   ${countCard(c, left, l)}
   ${exitPdfBtn()}
+  ${allBusCard()}
   ${card}
   
   <section class="card">${MODE === 'bus' ? `<button class="btn full" id="busFace" style="min-height:72px;font-size:21px;background:#1F7A45;color:#fff;margin-bottom:14px" onclick="faceStart()">☺ ${TT('قراءة الوجه', 'Read the face')}</button>` : ''}<div class="kl" style="margin-bottom:8px">${l.how}</div><div class="methods" style="grid-template-columns:repeat(${methods.length},1fr)">${methods.map(m => `<button class="m ${st.method === m[0] ? 'on' : ''}" ${m[0] === 'face' ? '' : ''} onclick="setMethod('${m[0]}')"><span aria-hidden="true" style="font-size:16px">${m[2]}</span>${m[1]}</button>`).join('')}</div><div style="margin-top:12px">${body}</div><button class="tick ${soundOn() ? 'on' : ''}" style="margin-top:12px" onclick="toggleSound()"><span class="sq">✓</span><span style="flex:1">${l.snd}</span></button></section>
@@ -1151,6 +1152,40 @@ function exitLists() { // one place for the three groups, so nobody is in two of
   const all = mates(), teams = []; all.forEach(s => { if (teams.indexOf(s.team) === -1) teams.push(s.team); });
   const sort = l => l.slice().sort((a, b) => teams.indexOf(a.team) - teams.indexOf(b.team) || a.name.localeCompare(b.name, 'ar'));
   return { on: sort(all.filter(aboard)), gone: sort(all.filter(s => s.state === 'withdrawn')), left: sort(all.filter(s => !aboard(s) && s.state !== 'withdrawn')) };
+}
+// Every bus of this movement on one card: who is on it and who is not yet (an account that may see several buses).
+let AB = {}, abAt = 0, abBusy = false, abTime = '', abOpen = '';
+const abBuses = () => picks && homeward() && st.roster ? (st.buses || []).map(b => String(b.bus)) : [];
+const abList = b => { const x = chosenStage(), l = b === String(st.roster.bus) ? st.roster.students : AB[b]; return l && l.filter(s => s.state !== 'withdrawn' && (!s.stagesOk || s.stagesOk.indexOf(x.id) !== -1)); };
+async function abLoad() { // one bus after the other, at most every 2 minutes, only while the screen is looked at
+  if (abBusy || document.hidden || !navigator.onLine || !abBuses().length || Date.now() - abAt < 110000) return; abBusy = true; abAt = Date.now();
+  try { for (const b of abBuses()) { if (b === String(st.roster && st.roster.bus)) continue; const r = await api({ action: 'roster', bus: b }); if (r.success && r.students) AB[b] = r.students; } abTime = new Date().toTimeString().slice(0, 5); } catch (e) {} finally { abBusy = false; }
+  autoRender(softRender);
+}
+function abRefresh() { abAt = 0; abTime = ''; refreshRoster(true).then(() => { render(); abLoad(); }); render(); }
+function abToggle(b) { abOpen = abOpen === b ? '' : b; render(); }
+function allBusCard() {
+  const bs = abBuses(); if (bs.length < 2) return ''; setTimeout(abLoad, 0);
+  const row = (s, on) => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}${s.cls ? ' · ' + esc(L().cls) + ' ' + esc(s.cls) : ''}</span></span><span class="pill ${on ? 'ok' : 'warn'}">${on ? '✓ ' + esc(s.at || '') : esc(leftWhy(s))}</span></div>`;
+  return `<section class="card" id="allBus"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">🚌 ${TT('كل الباصات', 'All buses')}</b><button class="chip" onclick="abRefresh()">${abTime ? TT('تحديث · ', 'Refresh · ') + abTime : TT('جارٍ التحديث…', 'Refreshing…')}</button></div>${bs.map(b => {
+    const l = abList(b); if (!l) return `<div class="row"><b>${esc(L().bus(b))}</b><span class="muted">${L().loading}</span></div>`;
+    if (!l.length) return ''; // no student of this movement
+    const on = l.filter(aboard), no = l.filter(s => !aboard(s)), open = abOpen === b, az = (x, y) => x.name.localeCompare(y.name, 'ar');
+    return `<button data-ab="${esc(b)}" onclick="abToggle('${esc(b)}')" style="display:flex;width:100%;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:12px;min-height:56px;border:2px solid ${no.length ? 'var(--gold)' : '#1F7A45'};border-radius:14px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer"><b style="flex:1;text-align:start;font-size:17px">${open ? '▾' : '◂'} ${esc(L().bus(b))}</b><span class="pill ok">${TT('صعدوا ', 'On ')}${on.length}</span><span class="pill ${no.length ? 'warn' : 'ok'}">${TT('لم يصعدوا ', 'Not yet ')}${no.length}</span></button>${open ? `<div data-keep="ab${esc(b)}" style="max-height:420px;overflow:auto;padding:4px 6px">${no.length ? `<div style="font-weight:800;margin:8px 0 2px;color:var(--bad)">${TT('لم يصعدوا', 'Not on the bus')} (${no.length})</div>${no.sort(az).map(s => row(s, false)).join('')}` : ''}<div style="font-weight:800;margin:10px 0 2px;color:#1F7A45">${TT('صعدوا', 'On the bus')} (${on.length})</div>${on.sort(az).map(s => row(s, true)).join('')}</div>` : ''}`; }).join('')}</section>`;
+}
+// He took another bus: the administrator moves his name to the bus he is really on (the return bus in the register), then records him like the others.
+const canRide = c => IS_ADMIN && homeward() && !!st.roster && !!c && !c.mine && c.state !== 'withdrawn' && (c.stagesOk || []).indexOf(chosenStage().id) !== -1;
+const rideBtn = c => canRide(c) ? `<button class="btn full" id="rideHere" style="margin-top:12px;min-height:60px;font-size:18px;background:#1F63B5;color:#fff" onclick="rideHere('${esc(c.id)}')">🚌 ${TT('راكب هنا؟ انقله إلى باص ', 'Riding here? Move him to bus ')}${esc(st.roster.bus)}</button>` : '';
+let rideBusy = false;
+async function rideHere(id) {
+  const c = st.cur && st.cur.id === id ? st.cur : ofNow[id], bus = String(st.roster.bus), face = faceOn; if (rideBusy || !canRide(c)) return;
+  const from = c.bus ? L().bus(c.bus) : TT('مع ولي الأمر', 'with his guardian');
+  if (!confirm(TT(c.name + '\nمسجّل: ' + from + '\nهل تنقله إلى باص ' + bus + '؟', c.name + '\nRegistered: ' + from + '\nMove him to bus ' + bus + '?'))) return;
+  rideBusy = true; let r = null; try { r = await api({ action: 'busMove', studentId: id, leg: 'back', to: bus, reason: 'ركب باص ' + bus, clientId: uid() }); } catch (e) {} rideBusy = false;
+  if (!r || !(r.success || r.code === 'SAME')) { const m = TT('لم يُنقل: ', 'Not moved: ') + (r && r.error || TT('تحقق من الشبكة وحاول مرة أخرى', 'check the connection and try again')); feedback('bad'); if (face && faceOn) { alert(m); return; } st.banner = { cls: 'bad', msg: m }; render(); return; }
+  Object.keys(AB).forEach(b => { AB[b] = AB[b].filter(s => s.id !== id); }); await refreshRoster(true); const s = rosterFind(id);
+  if (face && faceOn && s) { fHit = { kind: 'sure', list: [{ s: s, d: 0 }] }; faceUi(); return; }
+  await identify(id); st.banner = { cls: 'ok', msg: TT('✓ اسمه الآن في باص ' + bus, '✓ His name is now on bus ' + bus) }; render();
 }
 const leftWhy = s => s.state === 'boarded' ? TT('في المخيم', 'In the camp') : s.state === 'on_trip' ? TT('في الرحلة الخارجية', 'On the trip') : s.counter ? TT('سُجّل استقباله فقط', 'Received only') : TT('لا يوجد تسجيل وصول', 'No arrival recorded');
 function exitHtml(fresh) {
@@ -1494,7 +1529,7 @@ function curCard() {
   const boardTxt = stg && stg.tripOnly ? tripRec(stg) : l.board; // trip students leave in private cars: nobody «boards»
   let act;
   if (st.tripOn && refusalText(c)) act = `<div class="banner bad" style="margin-top:12px;font-weight:800">${esc(refusalText(c))}</div><button class="btn alt full" style="margin-top:12px" onclick="resetCur()">${l.next}</button>`;
-  else if (!c.mine && !anyBusOk) act = `<div class="banner bad">${esc(c.guardian && !c.bus ? LK().withG : l.other(c.bus, c.supervisor))}</div><button class="btn full" style="margin-top:12px" disabled>${boardTxt}</button>`;
+  else if (!c.mine && !anyBusOk) act = `<div class="banner bad">${esc(c.guardian && !c.bus ? LK().withG : l.other(c.bus, c.supervisor))}</div>${rideBtn(c) || `<button class="btn full" style="margin-top:12px" disabled>${boardTxt}</button>`}`;
   else if (wd) act = `<div class="banner bad">${l.withdrawn}</div><button class="btn full" style="margin-top:12px" disabled>${boardTxt}</button>`;
   else if (c.mine && c.state === 'boarded' && c.out) act = `<div class="banner warn">${esc(k.outSince(c.name, c.out))}</div><button class="btn full" style="margin-top:12px;background:#A8D285;color:#2B3A1C" onclick="tempBack('${esc(c.id)}')">${esc(k.tempBack(c.name))}</button><button class="btn alt full" style="margin-top:8px" onclick="resetCur()">${k.notHim}</button>`;
   else if (dup && c.mine && c.state === 'boarded' && c.via !== 'guardian') act = `<div class="banner warn">${l.dup(c.at)}</div>${outBtns(c.id)}`;
