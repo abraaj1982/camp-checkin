@@ -118,7 +118,47 @@ const quickG = c => isG(c.back) ? `<div class="banner warn" style="font-weight:8
   : `<button class="btn full" id="gq" style="min-height:62px;font-size:18px;background:#1F7A45;color:#fff;margin:10px 0" data-gq="1">🚗 ${TT('سيرجع مع ولي الأمر', 'Goes home with his guardian')}</button>`;
 const chip = (k, v, t) => `<button class="chip ${st[k] === v ? 'on' : ''}" data-set="${k}" data-v="${esc(v)}">${esc(t)}</button>`;
 const row = s => `<button class="res" data-stu="${esc(s.id)}"><span><b>${esc(s.id)}</b> · ${esc(s.name)}<br><span class="muted" style="font-size:13px">${esc(L().cls + ' ' + s.cls)} · ${esc(L().go + ': ' + say(s.go))} · ${esc(L().back + ': ' + say(s.back))}</span>${s.day ? `<br><b style="color:#C8372D">⭐ ${esc(L().day + ': ' + L()[s.day])}</b>` : ''}</span></button>`;
+/* ---------- «Going home with guardians»: the same page with one job (busmove.html#guardian, or #guardian-<number> from a student's card) ----------
+   1) find him, press: he is marked, his bus does not wait for him, and he still counts as in the camp.
+   2) his guardian is here: «received», pressed twice: an exit permission is opened and closed in one go, and only then the camp count goes down. */
+let GM = /^#guardian/.test(location.hash);
+const gId = () => (location.hash.match(/^#guardian-(\d+)$/) || [])[1] || '';
+const roOf = id => (RO || []).find(x => x.id === id) || null, hasPh = id => { const x = roOf(id); return !!(x && x.counter && x.counter.phone); };
+const gWhere = id => { const x = roOf(id); return !x ? '' : x.state === 'withdrawn' || x.state === 'departed' ? 'left' : x.state === 'on_trip' ? 'trip' : x.state === 'none' ? 'none' : 'camp'; };
+const gPill = id => { const w = gWhere(id); return w === 'left' ? `<span class="pill ok">✅ ${TT('خرج مع ولي أمره', 'Left')}</span>` : w === 'trip' ? `<span class="pill warn">🏕 ${TT('في الرحلة', 'On the trip')}</span>` : w === 'none' ? `<span class="pill">${TT('لم يصل إلى المخيم', 'Never arrived')}</span>` : w === 'camp' ? `<span class="pill">⛺ ${TT('في المخيم', 'In the camp')}</span>` : ''; };
+function gTake(id) { // the button of the hand-over
+  const w = gWhere(id); if (!w || w === 'left' || w === 'none') return '';
+  if (w === 'trip') return `<div class="banner warn" style="margin-top:8px">${TT('سجّل رجوعه من الرحلة أولًا.', 'Record his return from the trip first.')}</div>`;
+  return st.ask === 'h' + id ? `<div style="border:3px solid #B3261E;border-radius:16px;padding:12px;margin-top:8px"><b>${hasPh(id) ? '📱 ' + TT('عنده هاتف: سلّمه هاتفه أولًا. ', 'He has a phone: give it back first. ') : ''}${TT('هل ولي أمره معه الآن؟', 'Is his guardian with him now?')}</b><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:2;min-height:54px;background:#1F7A45;color:#fff" data-take="${esc(id)}" ${st.busy ? 'disabled' : ''}>${st.busy ? '…' : TT('✅ نعم، استلمه', '✅ Yes, received')}</button><button class="btn alt" style="flex:1;min-height:54px" data-ask="">${L().cancel}</button></div></div>`
+    : `<button class="btn alt full" style="margin-top:8px;min-height:50px;font-weight:800;border-color:#1F7A45" data-ask="h${esc(id)}">🤝 ${TT('استلمه ولي أمره', 'His guardian received him')}</button>`;
+}
+async function take(id) {
+  const s = (st.d.withGuardian || []).find(x => x.id === id); if (!s || st.busy) return; st.busy = true; st.msg = null; render(); let bad = '';
+  try {
+    const a = await api('withdrawStart', { studentId: id, guardian: 'ولي الأمر', reason: 'رجوع مع ولي الأمر', clientId: 'g-' + id + '-' + st.gOp }); let wid = a.success ? a.id : '';
+    if (!wid && a.code === 'ALREADY_OPEN') { const f = await api('custodyFind', { q: id }), x = f.success && (f.results || []).find(y => y.id === id); wid = x && x.withdrawal ? x.withdrawal.id : ''; }
+    if (!wid) bad = a.error || L().error; else { const z = await api('withdrawClose', { id: wid }); if (!z.success && z.code !== 'NOT_OPEN') bad = z.error || L().error; }
+  } catch (e) { if (e.message === 'auth') { st.busy = false; return; } bad = L().error; }
+  st.busy = false; st.gOp = uid(); if (!bad) { st.ask = ''; st.cur = null; const x = roOf(id); if (x) x.state = 'withdrawn'; }
+  st.msg = bad ? { cls: 'bad', t: s.name + ': ' + bad } : { cls: 'ok', t: '✅ ' + s.name + ': ' + TT('خرج مع ولي أمره', 'left with his guardian') }; render(); window.scrollTo({ top: 0 }); loadRo();
+}
+function gView() {
+  const l = L(), d = st.d, c = st.cur, msg = st.msg ? `<div class="banner ${st.msg.cls}" role="alert" style="font-weight:800;font-size:16px">${esc(st.msg.t)}</div>` : ''; if (!d) return msg || '<div class="card muted">…</div>';
+  const back = s => isG(s.back);
+  if (c) { const w = gWhere(c.id), ph = hasPh(c.id);
+    return `${msg}<section class="card" id="gcard" style="border:3px solid #1F7A45"><div class="big2">${esc(c.name)}</div><div class="muted">${esc(c.id)} · ${l.cls} ${esc(c.cls)} · ${esc(c.team)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="pill">${l.back}: ${esc(say(c.back))}</span>${gPill(c.id)}${ph ? `<span class="pill warn">📱 ${TT('عنده هاتف', 'Has a phone')}</span>` : ''}</div>${MKFace.box(c.id)}
+    ${w === 'left' ? '' : back(c) ? `<div class="banner ok" style="font-weight:800">✓ ${TT('مسجَّل: يرجع مع ولي الأمر', 'Marked: goes home with his guardian')}</div>${gTake(c.id)}` : `<label class="lbl" for="why">${TT('ملاحظة (اختياري): مع من؟ ومتى؟', 'Note (optional): with whom, when?')}</label><input id="why" type="text" maxlength="80" value="${esc(st.why)}" autocomplete="off"><button class="btn full" id="gok" style="margin-top:12px;min-height:66px;font-size:20px;background:#1F7A45;color:#fff" data-gok="1" ${st.busy ? 'disabled' : ''}>${st.busy ? '…' : '✅ ' + TT('تأكيد: يرجع مع ولي الأمر', 'Confirm: goes home with his guardian')}</button>`}
+    <button class="btn alt full" style="margin-top:10px" data-cancel="1">${l.cancel}</button>${back(c) && w !== 'left' ? `<button class="tlink" style="margin-top:10px" data-full="1">${TT('سُجّل بالخطأ؟ غيّره إلى باص', 'Marked by mistake? Change to a bus')}</button>` : ''}</section>`; }
+  const g = d.withGuardian.filter(back), on = g.filter(s => gWhere(s.id) !== 'left' && gWhere(s.id) !== 'none'), left = g.filter(s => gWhere(s.id) === 'left'), none = g.filter(s => gWhere(s.id) === 'none');
+  const big = (v, t, col) => `<div style="flex:1;text-align:center"><div style="font-size:32px;font-weight:800;line-height:1.2;color:${col}">${RO ? v : '…'}</div><div class="muted" style="font-size:13px">${t}</div></div>`;
+  const line = s => `<div class="garow" style="border-top:1px solid var(--line);padding:12px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span><b>${esc(s.name)}</b><br><span class="muted" style="font-size:13px">${esc(s.id)} · ${l.cls} ${esc(s.cls)} · ${esc(s.team)}</span></span><span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${gPill(s.id)}${hasPh(s.id) && gWhere(s.id) !== 'left' ? `<span class="pill warn">📱 ${TT('عنده هاتف', 'Has a phone')}</span>` : ''}</span></div>${s.moved && /\(/.test(s.moved) ? `<div style="font-size:13px;font-weight:700;margin-top:4px">📝 ${esc((s.moved.match(/\(([^()]*)\)\s*$/) || ['', s.moved])[1])}</div>` : ''}${gTake(s.id)}</div>`;
+  return `${msg}<section class="card"><div style="font-weight:800;font-size:17px;margin-bottom:8px">${TT('من يرجع مع ولي أمره؟ صوّر وجهه أو اكتب اسمه', 'Who goes home with his guardian? His face or his name')}</div>${MKFace.button()}<label class="lbl" for="q">${l.find}</label><input id="q" type="text" value="${esc(st.q)}" autocomplete="off">${st.q.trim() ? (d.results.map(row).join('') || `<div class="muted" style="margin-top:8px">${l.none}</div>`) : ''}</section>
+  <section class="card" id="gnums"><div style="display:flex;gap:6px">${big(g.length - none.length, TT('مع ولي الأمر', 'With guardian'), 'inherit')}${big(on.length, TT('لم يُستلموا بعد', 'Not received yet'), '#8A4B00')}${big(left.length, TT('استلمهم أهلهم', 'Received'), '#1F7A45')}</div><div class="muted" style="font-size:13px;margin-top:8px">${TT('التسجيل لا ينقص عدد الموجودين في المخيم. ينقص العدد فقط عند الضغط على «استلمه ولي أمره».', 'Marking does not lower the camp count. Only «received» does.')}</div></section>
+  <section class="card"><h2 class="h2">🚗 ${TT('لم يُستلموا بعد', 'Not received yet')} (${on.length})</h2>${on.map(line).join('') || `<div class="muted">${l.empty}</div>`}</section>
+  ${left.length ? `<section class="card"><h2 class="h2">✅ ${TT('استلمهم أهلهم', 'Received')} (${left.length})</h2>${left.map(line).join('')}</section>` : ''}${none.length ? `<div class="muted" style="text-align:center;font-size:13px">${TT('مسجَّلون ولم يصلوا إلى المخيم: ', 'Marked but never arrived: ')}${none.length}</div>` : ''}`;
+}
 function view() {
+  if (GM) return gView();
   const l = L(), d = st.d, c = st.cur, msg = st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : '';
   if (!d) return msg || '<div class="card muted">…</div>';
   if (c) return `${msg}${MKFace.button()}<section class="card" style="border-color:var(--brand)"><div class="big2">${esc(c.name)}</div><div class="muted">${esc(c.id)}${c.tid ? ' · ' + l.tid + ' <bdi>' + esc(c.tid) + '</bdi>' : ''} · ${l.cls} ${esc(c.cls)} · ${esc(c.team)}</div>
@@ -140,7 +180,7 @@ function view() {
 }
 function render() {
   const l = L(); document.documentElement.lang = st.lang; document.documentElement.dir = l.dir; document.documentElement.dataset.theme = st.theme; document.title = l.title + ' — MUKHAYYAM';
-  $('hT').textContent = l.title; $('hS').textContent = l.sub; $('homeBtn').textContent = l.home; $('langBtn').textContent = l.lang; $('themeBtn').textContent = st.theme === 'light' ? l.dark : l.light;
+  $('hT').textContent = GM ? TT('رجوع مع أولياء الأمور', 'Going home with guardians') : l.title; $('hS').textContent = GM ? TT('يُحفظ في النظام مباشرة', 'Saved in the system') : l.sub; $('homeBtn').textContent = l.home; $('langBtn').textContent = l.lang; $('themeBtn').textContent = st.theme === 'light' ? l.dark : l.light;
   const ae = document.activeElement, keep = ae && ae.id ? { id: ae.id, pos: ae.selectionStart } : null;
   $('app').innerHTML = view();
   if (keep && $(keep.id) && $(keep.id).tagName === 'INPUT') { const e = $(keep.id); e.focus(); try { e.setSelectionRange(keep.pos, keep.pos); } catch (x) {} }
@@ -148,9 +188,9 @@ function render() {
 let tm = null;
 document.addEventListener('input', e => { if (e.target.id === 'why' || e.target.id === 'gw') { st.why = e.target.value; const o = $(e.target.id === 'why' ? 'gw' : 'why'); if (o) o.value = st.why; } else if (e.target.id === 'q') { st.q = e.target.value; clearTimeout(tm); tm = setTimeout(load, 350); } });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return;
-  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.gq) { st.leg = 'back'; st.to = 'guardian'; render(); const w = $('gw'); if (w) w.focus(); } else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.ask) { st.ask = b.dataset.ask; render(); } else if (b.dataset.out) setStatus(st.cur, 'out'); else if (b.dataset.back) setStatus(st.d.gone.find(x => x.id === b.dataset.back), 'back'); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
+  if (b.dataset.stu) pickStu(b.dataset.stu); else if (b.dataset.gq) { st.leg = 'back'; st.to = 'guardian'; render(); const w = $('gw'); if (w) w.focus(); } else if (b.dataset.set) { st[b.dataset.set] = b.dataset.v; render(); } else if (b.dataset.save) save(); else if (b.dataset.ask !== undefined) { st.ask = b.dataset.ask; render(); } else if (b.dataset.take) take(b.dataset.take); else if (b.dataset.gok) { st.leg = st.cur.manual || !st.d.hasBack ? 'both' : 'back'; st.to = 'guardian'; st.q = ''; save(); } else if (b.dataset.full) { GM = false; history.replaceState(null, '', location.pathname); render(); } else if (b.dataset.out) setStatus(st.cur, 'out'); else if (b.dataset.back) setStatus(st.d.gone.find(x => x.id === b.dataset.back), 'back'); else if (b.dataset.cancel) { st.cur = null; st.msg = null; render(); } });
 $('langBtn').onclick = () => { st.lang = st.lang === 'ar' ? 'en' : 'ar'; pref.set('lang', st.lang); render(); };
 $('themeBtn').onclick = () => { st.theme = st.theme === 'light' ? 'dark' : 'light'; pref.set('theme', st.theme); render(); };
-render(); mkFast(load, ['busMoveFind']).then(loadRo); setInterval(() => { if (!document.hidden && !st.cur) loadRo(); }, 120000);
+render(); st.gOp = uid(); mkFast(load, ['busMoveFind']).then(loadRo).then(async () => { const id = GM && gId(); if (!id) return; try { const r = await api('busMoveFind', { q: id }); if (r.success && r.results.some(x => x.id === id)) { st.d = r; pickStu(id); history.replaceState(null, '', '#guardian'); } } catch (e) {} }); setInterval(() => { if (!document.hidden && !st.cur) loadRo(); }, 120000);
 </script>
 </body></html>
