@@ -45,6 +45,8 @@ try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'
 const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
 if (!token) location.href = 'login.html'; else if (!can('gate') && !can('custody') && !can('manage')) location.href = 'hub.html';
 
+// A scout (gate + counter): «counter» is only for the photos and the place of a student; he takes no phones, so nothing about phones is shown.
+if (perms.slice().sort().join() === 'counter,gate') document.head.insertAdjacentHTML('beforeend', '<style>.mkfPh{display:none}</style>');
 const pref = { get(k, d) { try { return localStorage.getItem('mk_pref_' + k) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('mk_pref_' + k, v); } catch (e) {} } };
 const $ = id => document.getElementById(id);
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +59,7 @@ const T = {
   confirm: '✔ تأكيد خروج الطالب', confirmAsk: 'تأكيد أن الطالب خرج من البوابة؟', problem: '⚠ مشكلة (لا يطابق / تردّد)', problemAsk: 'اكتب المشكلة باختصار (تصل للإدارة)', problemSent: 'أُرسلت المشكلة للإدارة',
   noWaiting: 'لا أحد بانتظار الخروج الآن.', noDone: 'لم يخرج أحد اليوم.', receiver: 'المستلِم', approved: 'اعتُمد', exited: 'خرج', by: 'بواسطة', refresh: '↻ تحديث', updated: 'آخر تحديث',
   done: 'تم تسجيل الخروج ✓', error: 'تعذّر الاتصال. حاول مرة أخرى.', sessionEnd: 'انتهت الجلسة. سجّل الدخول من جديد.',
-  find: '🔎 بيانات طالب: أين هو؟', where: 'أين هو الآن؟', inCamp: '⛺ داخل المخيم', onTrip: '🚌 في الرحلة الخارجية', byBus: '🏠 غادر المخيم في الباص', withG: '🚗 خرج مع ولي الأمر', tempOut: '↪️ خرج مؤقتًا', never: '❔ لا يوجد له تسجيل وصول', onlyRec: '❔ سُجّل استقباله فقط', asking: '⏳ جارٍ معرفة مكانه…', failed: '⚠ تعذّرت معرفة مكانه الآن. حدّث وحاول مرة أخرى', noPerm: 'مكانه الآن وصورته يحتاجان صلاحية «نقطة الاستلام» لهذا الحساب.', back: 'الرجوع', backG: 'مع ولي الأمر', permit: 'إذن الخروج', pYes: 'مأذون له ولم يخرج بعد', pNo: 'لا يوجد', pDone: 'خرج', num: 'رقم الطالب', sup: 'مشرف الباص',
+  find: '🔎 بيانات طالب', findHow: 'اقرأ وجهه أو اكتب اسمه. للمعرفة فقط، لا يُسجَّل أي شيء.', where: 'أين هو الآن؟', inCamp: '⛺ داخل المخيم', onTrip: '🚌 في الرحلة الخارجية', byBus: '🏠 غادر المخيم في الباص', withG: '🚗 خرج مع ولي الأمر', tempOut: '↪️ خرج مؤقتًا', never: '❔ لا يوجد له تسجيل وصول', onlyRec: '❔ سُجّل استقباله فقط', asking: '⏳ جارٍ معرفة مكانه…', failed: '⚠ تعذّرت معرفة مكانه الآن. حدّث وحاول مرة أخرى', noPerm: 'مكانه الآن وصورته يحتاجان صلاحية «نقطة الاستلام» لهذا الحساب.', back: 'الرجوع', backG: 'مع ولي الأمر', permit: 'إذن الخروج', pYes: 'مأذون له ولم يخرج بعد', pNo: 'لا يوجد', pDone: 'خرج', num: 'رقم الطالب', sup: 'مشرف الباص',
   codes: { NOT_OPEN: 'لا يوجد إذن خروج مفتوح لهذا الطالب.' } },
  en: { dir: 'ltr', title: 'Gate', sub: 'Exit of students approved by the secretariat', home: 'Home', lang: 'العربية', dark: '🌙 Dark', light: '☀ Light',
   tCheck: 'Check', newExit: n => '🔔 New exit approval: ' + n, tWaiting: 'Waiting to leave', tDone: 'Left today', search: 'Student name or number', medTag: '🩺 medical recommendation', cWaiting: 'Waiting to leave', cDone: 'Left today', how: 'Check the receiver’s identity, then press “Confirm the student left”.', none: 'No results', bus: n => 'Bus ' + n, team: 'Team', cls: 'Class',
@@ -65,7 +67,7 @@ const T = {
   confirm: '✔ Confirm the student left', confirmAsk: 'Confirm the student has left through the gate?', problem: '⚠ Problem (does not match / doubt)', problemAsk: 'Describe the problem briefly (goes to the administration)', problemSent: 'Problem sent to the administration',
   noWaiting: 'Nobody is waiting to leave.', noDone: 'Nobody has left today.', receiver: 'Receiver', approved: 'Approved', exited: 'Left', by: 'by', refresh: '↻ Refresh', updated: 'Updated',
   done: 'Exit recorded ✓', error: 'Connection problem. Try again.', sessionEnd: 'Session expired. Please log in again.',
-  find: '🔎 Student details: where is he?', where: 'Where is he now?', inCamp: '⛺ In the camp', onTrip: '🚌 On the external trip', byBus: '🏠 Left the camp on the bus', withG: '🚗 Left with his guardian', tempOut: '↪️ Out for a while', never: '❔ No arrival recorded', onlyRec: '❔ Received only', asking: '⏳ Finding where he is…', failed: '⚠ Could not find where he is now. Refresh and try again', noPerm: 'Where he is now and his photo need the «Reception point» permission on this account.', back: 'Going home', backG: 'With his guardian', permit: 'Exit approval', pYes: 'Approved, not out yet', pNo: 'None', pDone: 'Left', num: 'Student number', sup: 'Bus supervisor',
+  find: '🔎 Student details', findHow: 'Read his face or type his name. For information only, nothing is recorded.', where: 'Where is he now?', inCamp: '⛺ In the camp', onTrip: '🚌 On the external trip', byBus: '🏠 Left the camp on the bus', withG: '🚗 Left with his guardian', tempOut: '↪️ Out for a while', never: '❔ No arrival recorded', onlyRec: '❔ Received only', asking: '⏳ Finding where he is…', failed: '⚠ Could not find where he is now. Refresh and try again', noPerm: 'Where he is now and his photo need the «Reception point» permission on this account.', back: 'Going home', backG: 'With his guardian', permit: 'Exit approval', pYes: 'Approved, not out yet', pNo: 'None', pDone: 'Left', num: 'Student number', sup: 'Bus supervisor',
   codes: { NOT_OPEN: 'There is no open exit approval for this student.' } }
 };
 const st = { lang: pref.get('lang', 'ar'), theme: pref.get('theme', 'light'), tab: 'waiting', q: '', results: [], waiting: [], exited: [], msg: null, at: '' };
@@ -128,8 +130,8 @@ function details(s) {
   return `<div id="place" style="${C};border-radius:16px;padding:14px;text-align:center;margin-top:12px"><div style="font-size:13px">${l.where}</div><div style="font-size:${p[0] ? 22 : 16}px;font-weight:800;margin-top:2px">${p[1]}</div></div>
     <div id="det" style="margin-top:8px">${row(l.num, s.id)}${row(l.cls, s.cls)}${row(l.team, s.team)}${row(l.back, x && x.guardian ? l.backG : bus ? l.bus(bus) : '')}${row(l.sup, x && !x.guardian && !x.back ? x.supervisor : '')}${row(l.permit, s.exit === 'approved' ? l.pYes + ' · ' + s.guardian : leftAfter(s, v) ? l.pDone + ' ' + hhmm(s.exitedAt) + (s.guardian ? ' · ' + s.guardian : '') : l.pNo)}</div>`;
 }
-function openFind() { st.tab = 'check'; st.q = ''; st.results = []; st.msg = null; render(); const q = $('q'); if (q) { q.focus(); q.scrollIntoView({ block: 'center' }); } }
-MKFace.use({ api: cardApi, onHit: async f => { const r = await api('gateCheck', { q: f.id }), x = r.success && r.results.find(y => y.id === f.id); if (!x) return r.success ? (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.') : errText(r); st.tab = 'check'; st.q = f.id; st.results = [x]; st.msg = null; render(); } });
+function openFind() { st.tab = 'info'; st.q = ''; st.results = []; st.msg = null; render(); const q = $('q'); if (q) { q.focus(); q.scrollIntoView({ block: 'center' }); } }
+MKFace.use({ api: cardApi, onHit: async f => { const r = await api('gateCheck', { q: f.id }), x = r.success && r.results.find(y => y.id === f.id); if (!x) return r.success ? (st.lang === 'en' ? 'Student not found.' : 'لم يُعثر على الطالب.') : errText(r); if (st.tab !== 'info') st.tab = 'check'; st.q = f.id; st.results = [x]; st.msg = null; render(); } });
 async function confirmExit(wid) {
   if (!confirm(L().confirmAsk) || st.busy) return; st.busy = true; say('ok', '⏳ جاري التأكيد…'); render();
   try { const r = await api('gateConfirm', { id: wid }); st.busy = false; if (r.success) { say('ok', L().done); st.results = []; st.q = ''; const i = st.waiting.findIndex(w => w.wid === wid); if (i !== -1) st.exited.unshift(st.waiting.splice(i, 1)[0]); render(); load(); return; } say('bad', errText(r)); } catch (e) { if (e.message !== 'auth') say('bad', L().error); }
@@ -150,6 +152,7 @@ function stuCard(s, extra) {
 }
 function resultCard(s) {
   const l = L(), fb = details(s) + MKFace.box(s.id);
+  if (st.tab === 'info') return `<section class="card" id="info">${stuCard(s)}${fb}</section>`; // only who he is and where he is: no step of the exit here
   if (s.exit === 'approved') return `<div class="verdict go"><div>✅</div><div class="big">${l.goTitle}</div></div>
     <section class="card">${stuCard(s, `<div style="margin-top:8px">${l.goHow} <b>${esc(s.guardian)}</b></div>`)}${fb}
     <button class="btn go full" style="margin-top:14px" data-confirm="${esc(s.wid)}">${l.confirm}</button>
@@ -167,7 +170,7 @@ function resultsHtml() {
 function renderResults() { const e = $('qres'); if (e) e.innerHTML = resultsHtml(); }
 function checkView() {
   const l = L();
-  return `<section class="card"><label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off">
+  return `<section class="card">${st.tab === 'info' ? `<div class="big2">${l.find}</div><div class="muted" style="margin:4px 0 12px">${l.findHow}</div>${MKFace.button()}` : ''}<label class="lbl" for="q">${l.search}</label><input id="q" type="search" value="${esc(st.q)}" autocomplete="off">
 </section>
     <div id="qres" style="display:flex;flex-direction:column;gap:12px">${resultsHtml()}</div>`;
 }
@@ -191,8 +194,8 @@ function render() {
   const ae = document.activeElement, keep = ae && ae.id === 'q' ? ae.selectionStart : null;
   const tabs = [['waiting', l.tWaiting + ' (' + st.waiting.length + ')' + (newCount ? ' 🔔' : '')], ['done', l.tDone + ' (' + st.exited.length + ')'], ['check', l.tCheck]];
   $('app').innerHTML = `${st.msg ? `<div class="banner ${st.msg.cls}" role="alert">${esc(st.msg.t)}</div>` : ''}
-    ${MKFace.button()}<button class="btn full" data-find="1" style="min-height:60px;font-size:19px;font-weight:800;background:#1F63B5;color:#fff;margin-bottom:12px">${l.find}</button><div class="tabs">${tabs.map(t => `<button class="${st.tab === t[0] ? 'on' : ''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
-    ${st.tab === 'check' ? checkView() : st.tab === 'waiting' ? waitingView() : doneView()}
+    ${st.tab === 'info' ? '' : MKFace.button()}<button class="btn full" data-find="1" style="min-height:60px;font-size:19px;font-weight:800;background:#1F63B5;color:#fff;margin-bottom:12px">${l.find}</button><div class="tabs">${tabs.map(t => `<button class="${st.tab === t[0] ? 'on' : ''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
+    ${st.tab === 'check' || st.tab === 'info' ? checkView() : st.tab === 'waiting' ? waitingView() : doneView()}
     <div class="muted" style="text-align:center;font-size:12.5px"><button class="chip" data-refresh="1">${l.refresh}</button> ${st.at ? l.updated + ' ' + esc(st.at) : ''}</div>`;
   if (keep !== null && $('q')) { const q = $('q'); q.focus(); try { q.setSelectionRange(keep, keep); } catch (e) {} }
 }

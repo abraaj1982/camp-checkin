@@ -461,7 +461,8 @@ function renderTiles() {
   // Fixed order: daily work first, committees next, secretariat tools, then the display screen; user management is always last.
   const ORDER = ['checkin', 'counter', 'dashboard', 'stats', 'medical', 'nutrition', 'custody', 'gate', 'reception', 'addstudent', 'stages', 'lostfound', 'shirts', 'results', 'announce', 'verify', 'print', 'directory', 'reports'];
   const rank = k => { const i = ORDER.indexOf(k); return i === -1 ? 99 : i; };
-  const keys = Object.keys(SCREEN_NAMES).filter(k => !TRACK_ONLY() && k !== 'users' && HIDDEN_PERMS.indexOf(k) === -1 && (can(k) || (k === 'actenter' && can('actpublish')))).sort((a, b) => rank(a) - rank(b));
+  const gateOnly = permissions.slice().sort().join() === 'counter,gate'; // the scout at the gate: «counter» only gives him the photos and the place of a student, not the reception screen
+  const keys = Object.keys(SCREEN_NAMES).filter(k => !TRACK_ONLY() && !(gateOnly && k === 'counter') && k !== 'users' && HIDDEN_PERMS.indexOf(k) === -1 && (can(k) || (k === 'actenter' && can('actpublish')))).sort((a, b) => rank(a) - rank(b));
   const seen = {};
   keys.forEach(k => {
     if (SCREEN_LINKS[k]) { if (seen[SCREEN_LINKS[k]]) return; seen[SCREEN_LINKS[k]] = true; }

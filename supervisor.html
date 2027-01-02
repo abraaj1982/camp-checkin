@@ -61,6 +61,7 @@ let perms = [];
 const canUndoAny = () => perms.indexOf('*') !== -1 || perms.indexOf('undo') !== -1;
 const UNDO_MS = 110 * 1000; // matches the server (2 min) with a small safety margin
 try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
+if (token && perms.slice().sort().join() === 'counter,gate') location.replace('gate.html'); // the scout at the gate has no reception screen
 if (!token || (perms.indexOf('*') === -1 && perms.indexOf('checkin') === -1 && perms.indexOf('counter') === -1)) { if (!token) { try { localStorage.setItem('mk_logout_reason', 'NO_TOKEN|' + Date.now()); } catch (e) {} } location.href = token ? 'hub.html' : 'login.html'; }
 const me = { name: sessionStorage.getItem('mukhayyam_fullName') || '', bus: sessionStorage.getItem('mukhayyam_assignedBus') || '' };
 // The offline queue belongs to the ACCOUNT (username from the token), not the display name: two people sharing a phone never share a queue.

@@ -118,7 +118,8 @@ paint();
 // An account with exactly these two permissions (the switch «حركة الطالب» alone; not a camp leader) has one screen: track.html.
 const trackOnly = (p, r) => r !== 'camp_leader' && p.length === 2 && p.indexOf('dashboard') !== -1 && p.indexOf('counter') !== -1;
 const emergencyOnly = p => p.slice().sort().join() === 'committee,counter,team'; // the same for «شاشة الطوارئ» (see realPerms in hub.html)
-function destOf(p, r) { return trackOnly(p, r) ? 'track.html' : emergencyOnly(p) ? 'emergency.html' : (p.length === 2 && p.indexOf('checkin') !== -1 && p.indexOf('allbuses') !== -1) ? 'supervisor.html#trip' : (p.length === 1 && (p[0] === 'checkin' || p[0] === 'counter')) ? 'supervisor.html' : (p.length === 1 && p[0] === 'gate') ? 'gate.html' : 'hub.html'; }
+const gateOnly = p => p.slice().sort().join() === 'counter,gate'; // a scout at the gate who also looks students up by face: «counter» only gives him the photos, he never sees the reception screen
+function destOf(p, r) { return gateOnly(p) ? 'gate.html' : trackOnly(p, r) ? 'track.html' : emergencyOnly(p) ? 'emergency.html' : (p.length === 2 && p.indexOf('checkin') !== -1 && p.indexOf('allbuses') !== -1) ? 'supervisor.html#trip' : (p.length === 1 && (p[0] === 'checkin' || p[0] === 'counter')) ? 'supervisor.html' : (p.length === 1 && p[0] === 'gate') ? 'gate.html' : 'hub.html'; }
 // Already signed in (a tab that came back with Back, or a second visit): go on to the screens instead of showing the form.
 // If the session has really ended, the screen sends him back here and clears it, so this cannot loop.
 function resume() {
