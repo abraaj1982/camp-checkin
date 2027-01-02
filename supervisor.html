@@ -669,14 +669,14 @@ async function faceCheck(cv) {
   try { await Promise.race([loadFaceNets(false), new Promise((_, j) => setTimeout(() => j(new Error('slow')), 8000))]); return (await faceapi.detectSingleFace(cv, faceOpts(320, 0.45))) ? 'ok' : 'none'; } catch (e) { return 'skip'; }
 }
 // Students of the OTHER buses: looked for only when the face is not one of this bus. The phone keeps their face numbers, not their photos.
-let OF = { epoch: '', map: {} }, OP = {}, ofBusy = false, ofAt = 0, ofNote = '', ofHits = [], ofBest = 9;
+let OF = { epoch: '', map: {} }, OP = {}, ofRun = 0, ofLeft = -1, ofBusy = false, ofAt = 0, ofNote = '', ofHits = [], ofBest = 9, ofNear = [];
 if (MODE === 'bus') { const o0 = store.get('facesOther', null); if (o0 && o0.map) OF = o0; }
 // On the trip screen the students registered for the trip are prepared FIRST: with the newest photos first, they came after the whole Friday arrival.
 const tripOn = id => { const x = chosenStage(), s = rosterFind(id) || tripNames.find(y => y.id === id); return !!(x && s && (s.stagesOk || []).indexOf(x.id) !== -1); };
 let ofIds = [];
 function tripReady() { const own = faceCands().filter(x => tripOn(x.id)), oth = ofIds.filter(id => !rosterFind(id) && tripOn(id)); return { done: own.filter(x => FD[x.id]).length + oth.filter(id => OF.map[id]).length, total: own.length + oth.length }; }
 async function otherFaces() {
-  if (ofBusy || !navigator.onLine || Date.now() - ofAt < 45000) return; ofBusy = true; ofAt = Date.now();
+  if (ofBusy || !navigator.onLine || Date.now() - ofAt < 45000) return; ofBusy = true; ofAt = Date.now(); const run = ofRun;
   try {
     const q = { action: 'photoGet', list: true }; if (picks && st.pick) q.bus = st.pick;
     const r = await api(q); if (!r || !r.success || !r.others) return; // an older server: nothing more to look in
@@ -684,20 +684,22 @@ async function otherFaces() {
     ofIds = r.others.map(o => o.id); if (st.tripOn && tripNamesP) await Promise.race([tripNamesP, new Promise(z => setTimeout(z, 20000))]);
     const live = {}; r.others.forEach(o => { live[o.id] = 1; const f = OF.map[o.id]; if (f) { f.name = o.name; f.bus = o.bus; f.team = o.team; } });
     Object.keys(OF.map).forEach(id => { if (!live[id]) delete OF.map[id]; });
-    const todo = r.others.filter(o => !OF.map[o.id] || OF.map[o.id].at !== o.at).sort((a, b) => (st.tripOn ? tripOn(b.id) - tripOn(a.id) : 0) || b.at - a.at); // the latest first (on the trip: its own students before all)
-    for (let i = 0; i < todo.length && faceOn; i += 15) {
+    r.others.forEach(o => { const f = FD[o.id]; if (!OF.map[o.id] && f && f.d) OF.map[o.id] = { at: o.at, name: o.name, bus: o.bus, team: o.team, d: f.d }; }); // he was in the bus chosen before
+    const late = homeward() && /7-11/.test(chosenStage().name || ''); // the older ones came first: their photos are the oldest
+    const todo = r.others.filter(o => !OF.map[o.id] || OF.map[o.id].at !== o.at).sort((a, b) => (st.tripOn ? tripOn(b.id) - tripOn(a.id) : 0) || (late ? a.at - b.at : b.at - a.at)); ofLeft = todo.length; // the latest first (on the trip: its own students before all)
+    for (let i = 0; i < todo.length && faceOn && run === ofRun; i += 15) {
       const part = todo.slice(i, i + 15), g = await api({ action: 'photoGet', ids: part.map(o => o.id) }); if (!g || !g.success) throw new Error('photos');
-      for (let j = 0; j < part.length && faceOn; j++) { const o = part[j], u = (g.photos || {})[o.id]; if (!u) continue; ofNote = LK().fOthers(i + j + 1, todo.length); OP[o.id] = u; OF.map[o.id] = { at: o.at, name: o.name, bus: o.bus, team: o.team, d: await descOfImg(u) }; }
+      for (let j = 0; j < part.length && faceOn && run === ofRun; j++) { const o = part[j], u = (g.photos || {})[o.id]; ofLeft = todo.length - i - j - 1; if (!u) continue; faceUi(); ofNote = LK().fOthers(i + j + 1, todo.length); OP[o.id] = u; OF.map[o.id] = { at: o.at, name: o.name, bus: o.bus, team: o.team, d: await descOfImg(u) }; }
       store.set('facesOther', OF);
     }
     store.set('facesOther', OF);
-  } catch (e) { ofAt = Date.now() - 40000; } finally { ofBusy = false; ofNote = ''; if (!faceOn) ofAt = 0; faceUi(); } // closed before the end: it goes on at the next opening
+  } catch (e) { ofAt = Date.now() - 40000; } finally { ofBusy = false; ofNote = ''; if (!faceOn || run !== ofRun) ofAt = 0; faceUi(); } // closed before the end: it goes on at the next opening
 }
 // The same person, clearly, in 3 of the last 5 looks: only then is a student of another bus named.
 function otherVote(desc, own) {
   if (OF.day !== muscatDay()) return ''; // kept from another day: the buses have changed since (the way home), so nobody is sent anywhere before the list is read again
   const l = Object.keys(OF.map).filter(id => OF.map[id].d && !rosterFind(id) && !(fSkip[id] > Date.now())).map(id => ({ id: id, d: faceapi.euclideanDistance(desc, OF.map[id].d) })).sort((a, b) => a.d - b.d);
-  const t = l[0]; ofBest = t ? t.d : 9; ofHits.push(t && t.d < 0.45 && Math.min(l[1] ? l[1].d : 9, own) - t.d > 0.05 ? t.id : ''); if (ofHits.length > 5) ofHits.shift();
+  const t = l[0]; ofBest = t ? t.d : 9; ofNear.push(t && t.d < 0.55 ? t.id : ''); if (ofNear.length > 5) ofNear.shift(); otherVote.top = l.slice(0, 3); ofHits.push(t && t.d < 0.45 && Math.min(l[1] ? l[1].d : 9, own) - t.d > 0.05 ? t.id : ''); if (ofHits.length > 5) ofHits.shift();
   return t && ofHits.filter(x => x === t.id).length >= 3 ? t.id : '';
 }
 // A student of another bus in front of the camera: his bus is asked from the server at that moment, and what else the supervisor must know
@@ -733,8 +735,8 @@ async function descOfImg(u) { const im = new Image(); im.src = u; await im.decod
 async function descOfEl(im) { const all = await faceapi.detectAllFaces(im, faceOpts(320, 0.35)).withFaceLandmarks().withFaceDescriptors(), r = all.sort((a, b) => b.detection.box.area - a.detection.box.area)[0]; return r ? Array.from(r.descriptor, x => Math.round(x * 1e4) / 1e4) : 0; }
 async function faceDescs(all) { // the prints still missing (new arrivals), one by one
   if (fdBusy) return; fdBusy = true;
-  try { const todo = faceCands().filter(x => all || !st.tripOn || tripOn(x.id)).filter(x => { const f = FD[x.id]; return !f || f.n !== photoOf(x.id).length; }); let i = 0;
-    for (const x of todo) { if (!faceOn) break; i++; if (!all) { fNote = LK().fPrep(i, todo.length); faceUi(); } const u = photoOf(x.id); FD[x.id] = { n: u.length, d: await descOfImg(u) }; }
+  try { const todo = faceCands().filter(x => all || !(st.tripOn || homeward()) || tripOn(x.id)).filter(x => { const f = FD[x.id]; return !f || f.n !== photoOf(x.id).length; }); let i = 0;
+    for (const x of todo) { if (!faceOn) break; i++; if (!all) { fNote = LK().fPrep(i, todo.length); faceUi(); } const u = photoOf(x.id), o = OF.map[x.id]; FD[x.id] = { n: u.length, d: o && o.d ? o.d : await descOfImg(u) }; }
     store.set('faces2', { epoch: PH.epoch, map: FD });
   } catch (e) {} finally { fdBusy = false; fNote = ''; faceUi(); }
 }
@@ -763,11 +765,11 @@ async function faceStart() {
   box.style.cssText = 'position:fixed;inset:0;z-index:65;background:#14100E;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 14px;overflow:auto';
   box.innerHTML = `<div style="width:100%;max-width:440px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">☺ ${k.fTitle}</b><span style="display:flex;gap:8px"><button class="btn" style="width:auto;min-height:40px;padding:0 12px;font-size:13px;background:#3A2F2A;color:#fff;border:1px solid #8B7B70" onclick="faceFlip()">${k.flip}</button><button class="btn" style="width:auto;min-height:40px;padding:0 14px;background:#EBBA4E;color:#2B1D14" onclick="faceStop()">${k.fClose}</button></span></div>
     <div id="fframe" style="position:relative;width:100%;max-width:440px;aspect-ratio:3/4;max-height:52vh;border-radius:18px;overflow:hidden;border:4px solid #EBBA4E;background:#000;transition:border-color .15s"><video id="fcv" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div id="fflash" style="position:absolute;inset:auto 0 0 0;padding:10px;text-align:center;font-weight:800;font-size:18px;display:none"></div></div>
-    <div id="fmsg" style="font-size:14px;text-align:center;max-width:440px;min-height:20px"></div><div id="fres" style="width:100%;max-width:440px"></div>`;
+    <div id="fmsg" style="flex:none;font-size:14px;text-align:center;max-width:440px;min-height:20px"></div><div id="fres" style="flex:none;width:100%;max-width:440px"></div>`;
   document.body.appendChild(box); faceExtras(box); faceUi();
   await faceCamera();
   try { await loadFaceNets(true); } catch (e) { fNote = k.fNoLib; faceUi(); return; }
-  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs().then(async () => { if (faceOn && (anyBusNow() || homeward() || OF.day !== muscatDay())) { await otherFaces(); if (faceOn && st.tripOn) faceDescs(true); } }); faceLoop();
+  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs().then(async () => { if (faceOn && (anyBusNow() || homeward() || OF.day !== muscatDay())) { for (let q = 0; q < 50 && ofBusy; q++) await new Promise(z => setTimeout(z, 200)); await otherFaces(); if (faceOn && (st.tripOn || homeward())) faceDescs(true); } }); faceLoop();
 }
 // One picture from the phone's own camera. It is ONE look, so nothing is recorded by itself: his card opens with the button to record him.
 let fHold = false; // the live reading waits while the picture is taken and read
@@ -815,13 +817,16 @@ async function faceLoop() {
         const own = faceRank(r.descriptor); let m = faceVote(own);
         const oid = otherVote(r.descriptor, own.length ? own[0].d : 9);
         if (st.tripOn && (m.kind === 'sure' || m.kind === 'maybe') && ofBest < m.list[0].d + 0.05) m = { kind: 'wait' }; // a student of another bus looks as close or closer: never decided by the bus
+        if (homeward() && navigator.onLine && ofLeft !== 0) { if (m.kind === 'maybe') m = { kind: 'wait' }; if (!ofBusy && !fdBusy) otherFaces(); } // the others are not ready: perhaps he is one of them, so no name of this bus is guessed
+        else if (homeward() && !oid && (m.kind === 'maybe' || m.kind === 'none') && otherVote.top && otherVote.top[0] && ofNear.filter(x => x === otherVote.top[0].id).length >= 3 && otherVote.top[0].d < (own.length ? own[0].d : 9)) { // not sure, and the closest is of another bus: the supervisor chooses by the picture
+          const l3 = own.slice(0, 3).concat(otherVote.top.map(o => ({ d: o.d, s: Object.assign({ id: o.id }, OF.map[o.id]) }))).filter(o => o.d < 0.6).sort((a, b) => a.d - b.d).slice(0, 3), miss = l3.map(o => o.s.id).filter(i => !photoOf(i) && !OP[i]);
+          m = { kind: 'maybe', list: l3 }; if (miss.length) api({ action: 'photoGet', ids: miss }).then(g => { if (g && g.success) { Object.assign(OP, g.photos); faceUi(); } }).catch(() => {});
+        }
         if (oid && m.kind !== 'sure') m = { kind: 'other', list: [{ s: Object.assign({ id: oid }, OF.map[oid]) }] };
         else if (m.kind === 'none') otherFaces();
-        if (m.kind === 'sure' && faceAutoOn() && !faceIn(m.list[0].s) && !faceNote(m.list[0].s)) { fMiss = 0; fBuf = []; faceBoard(m.list[0].s.id, true); } // sure enough: recorded at once (with a 5-second undo)
-        else if (m.kind === 'sure') { fHit = m; fMiss = 0; fBuf = []; feedback(faceNote(m.list[0].s) ? 'bad' : 'ok'); }
-        else if (m.kind === 'other' && anyBusNow() && faceAutoOn()) { fMiss = 0; fBuf = []; ofHits = []; faceBoard(oid, true); }
-        else if (m.kind === 'other') { fHit = m; fMiss = 0; fBuf = []; ofHits = []; feedback(anyBusNow() ? 'ok' : 'bad'); if (!anyBusNow()) otherNow(oid); if (!OP[oid]) api({ action: 'photoGet', ids: [oid] }).then(g => { if (g && g.success && g.photos[oid]) { OP[oid] = g.photos[oid]; faceUi(); } }).catch(() => {}); }
-        else if (m.kind === 'maybe') { fHit = m; fMiss = 0; fBuf = []; }
+        if (m.kind === 'sure') { fHit = m; fMiss = 0; fBuf = []; feedback(faceNote(m.list[0].s) ? 'bad' : 'ok'); }
+        else if (m.kind === 'other') { fHit = m; fMiss = 0; fBuf = []; ofHits = []; ofNear = []; feedback(anyBusNow() ? 'ok' : 'bad'); if (!anyBusNow()) otherNow(oid); if (!OP[oid]) api({ action: 'photoGet', ids: [oid] }).then(g => { if (g && g.success && g.photos[oid]) { OP[oid] = g.photos[oid]; faceUi(); } }).catch(() => {}); }
+        else if (m.kind === 'maybe') { fHit = m; fMiss = 0; fBuf = []; ofNear = []; }
         else if (m.kind === 'none') fMiss = 6;
         else if (fMiss > 0 && fMiss < 6) fMiss = 0;
       }
@@ -835,12 +840,12 @@ function faceUi() {
   if (!faceOn) return; const k = LK(), msg = $('fmsg'), res = $('fres'); if (!msg || !res) return;
   const c = faceCands(), ready = c.filter(x => FD[x.id] && FD[x.id].d).length, noPrint = c.filter(x => FD[x.id] && FD[x.id].d === 0 && FD[x.id].n === photoOf(x.id).length).map(x => String(x.name).split(' ').slice(0, 2).join(' '));
   const hint = fFar ? k.fFar : fMiss < 6 && c.length ? k.fAim : '';
-  msg.innerHTML = esc(fCamErr || fNote || (st.tripOn ? tripFaceMsg(k) : c.length ? k.fCount(ready) : k.fEmpty)) + (noPrint.length ? `<div style="color:#F2D49A;font-size:13px;margin-top:3px">${esc(k.fNames(noPrint.slice(0, 4)))}</div>` : '') + (!fHit && !fNote && fMiss >= 6 ? `<div style="color:#F2B8B5;font-weight:700;margin-top:4px">${esc(st.tripOn ? TT('لم يُعرف هذا الوجه. ابحث بالاسم.', 'Face not recognised. Search by name.') : k.fUnknown)}</div>` : '') + (!fHit && !fNote && hint ? `<div style="opacity:.8;font-size:13px;margin-top:2px;${fFar ? 'color:#F2D49A;font-weight:700' : ''}">${esc(hint)}</div>` : '') + (IS_ADMIN && fDbg && fDbg.d !== null ? `<div style="opacity:.55;font-size:12px;margin-top:4px;direction:ltr">${esc(k.fProx(fDbg.d, fDbg.v))}</div>` : '');
+  msg.innerHTML = esc(fCamErr || fNote || (st.tripOn ? tripFaceMsg(k) : c.length ? k.fCount(ready) : k.fEmpty)) + (homeward() ? `<div id="fothers" style="font-weight:700;margin-top:3px;color:${ofLeft === 0 ? '#A8D285' : '#F2D49A'}">${ofLeft === 0 ? TT('✓ جاهز لمعرفة طلاب الباصات الأخرى', '✓ Ready for students of the other buses') : ofLeft > 0 ? TT('انتظر: تجهيز طلاب الباصات الأخرى، بقي ' + ofLeft, 'Wait: preparing the other buses, ' + ofLeft + ' left') : TT('انتظر: تجهيز طلاب الباصات الأخرى…', 'Wait: preparing the other buses…')}</div>` : '') + (noPrint.length ? `<div style="color:#F2D49A;font-size:13px;margin-top:3px">${esc(k.fNames(noPrint.slice(0, 4)))}</div>` : '') + (!fHit && !fNote && fMiss >= 6 ? `<div style="color:#F2B8B5;font-weight:700;margin-top:4px">${esc(st.tripOn ? TT('لم يُعرف هذا الوجه. ابحث بالاسم.', 'Face not recognised. Search by name.') : k.fUnknown)}</div>` : '') + (!fHit && !fNote && hint ? `<div style="opacity:.8;font-size:13px;margin-top:2px;${fFar ? 'color:#F2D49A;font-weight:700' : ''}">${esc(hint)}</div>` : '') + (IS_ADMIN && fDbg && fDbg.d !== null ? `<div style="opacity:.55;font-size:12px;margin-top:4px;direction:ltr">${esc(k.fProx(fDbg.d, fDbg.v))}</div>` : '');
   if (!fHit) { res.innerHTML = fUndo ? `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:12px;border:3px solid #7FA85E;display:flex;gap:12px;align-items:center">${fUndo.photo ? `<img src="${esc(fUndo.photo)}" alt="" style="width:62px;height:78px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0;flex:1"><div style="font-weight:800;font-size:18px">${esc(fUndo.name)}</div>${phoneTag(fUndo.id)} <span class="pill ok">${esc(fUndo.out ? k.fExited('') : fUndo.back ? TT('✓ تم تسجيل الرجوع', '✓ Return recorded') : k.fBoarded('')).replace(/[:：]\s*$/, '')}</span></div><button class="btn alt" style="width:auto;min-height:48px;padding:0 14px;border-color:#B3261E;color:#B3261E" onclick="faceUndo()">${k.fUndoBtn} ${fUndo.n}</button></div>` : ''; return; }
   const pic = (id, w) => `<img src="${esc(photoOf(id) || OP[id] || '')}" alt="" style="width:${w}px;height:${Math.round(w * 1.25)}px;object-fit:cover;border-radius:12px;flex:none">`;
-  if (fHit.kind === 'other' && anyBusNow()) { const x = fHit.list[0].s, t = chosenStage(), rec = tripRec(t);
+  if (fHit.kind === 'other' && anyBusNow()) { const x = fHit.list[0].s;
     res.innerHTML = `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #7FA85E"><div style="display:flex;gap:12px;align-items:center">${OP[x.id] ? `<img src="${esc(OP[x.id])}" alt="" style="width:104px;height:130px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0"><span class="pill ok">${k.fSure}</span><div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:6px">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div>${phoneTag(x.id)}</div></div>
-      <button class="btn full" style="margin-top:12px;min-height:58px;font-size:19px;background:#1F7A45;color:#fff" onclick="faceBoard('${esc(x.id)}')">${rec}</button><button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fNotHim}</button></div>`;
+      <button class="btn full" style="margin-top:12px;min-height:66px;font-size:21px;font-weight:800;background:#1F7A45;color:#fff" id="fok" onclick="faceBoard('${esc(x.id)}',true)">${recWord()}</button><button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fNotHim}</button></div>`;
   } else if (fHit.kind === 'other') { const x = fHit.list[0].s, hit = fHit;
     res.innerHTML = `<div id="fother" style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #B3261E"><div style="display:flex;gap:12px;align-items:center">${OP[x.id] ? `<img src="${esc(OP[x.id])}" alt="" style="width:104px;height:130px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0"><span class="pill ok">${k.fKnown}</span><div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:6px">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div>${phoneTag(x.id)}</div></div>
       <div class="banner bad" style="margin-top:10px;font-weight:800;font-size:17px">${esc(otherText(x))}</div><div class="muted" style="font-size:13px;margin-top:6px">${k.fNoRec}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt" style="flex:1;min-height:44px" onclick="otherCard('${esc(x.id)}')">${k.fOpen}</button><button class="btn alt" style="flex:1;min-height:44px" onclick="faceReject()">${k.fClose}</button></div></div>`;
@@ -855,12 +860,12 @@ function faceUi() {
     if (!hit.timer) hit.timer = setTimeout(() => { if (fHit === hit) faceReject(); }, faceDue(x) ? 25000 : 8000);
   } else if (fHit.kind === 'sure') { const x = fHit.list[0].s;
     res.innerHTML = `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #7FA85E"><div style="display:flex;gap:12px;align-items:center">${pic(x.id, 104)}<div style="min-width:0"><span class="pill ok">${k.fSure}</span><div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:6px">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}${x.cls ? ' · ' + esc(L().cls) + ' ' + esc(x.cls) : ''}</div>${phoneTag(x.id)}</div></div>
-      <button class="btn full" style="margin-top:12px;min-height:58px;font-size:19px;background:#1F7A45;color:#fff" onclick="faceBoard('${esc(x.id)}')">${anyBusNow() ? tripRec(chosenStage()) : L().board}</button><button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fNotHim}</button></div>`;
+      <button class="btn full" style="margin-top:12px;min-height:66px;font-size:21px;font-weight:800;background:#1F7A45;color:#fff" id="fok" onclick="faceBoard('${esc(x.id)}',true)">${recWord()}</button><button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fNotHim}</button></div>`;
   } else {
     res.innerHTML = `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:12px;border:3px solid #EBBA4E"><b>${k.fMaybe}</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">${fHit.list.map(o => `<button onclick="facePick('${esc(o.s.id)}')" style="border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:6px;font:inherit">${pic(o.s.id, 80)}<div style="font-size:12.5px;font-weight:700;margin-top:4px">${esc(String(o.s.name).split(' ').slice(0, 2).join(' '))}</div></button>`).join('')}</div><button class="btn alt full" style="margin-top:10px;min-height:44px" onclick="faceReject()">${k.fNoneOf}</button></div>`;
   }
 }
-function facePick(id) { const x = faceCands().find(y => y.id === id); if (!x && OF.map[id]) { fHit = { kind: 'other', list: [{ s: Object.assign({ id: id }, OF.map[id]), d: 0 }] }; return faceUi(); } if (!x) return faceReject(); fHit = { kind: 'sure', list: [{ s: x, d: 0 }] }; faceUi(); }
+function facePick(id) { const x = faceCands().find(y => y.id === id); if (!x && OF.map[id]) { fHit = { kind: 'other', list: [{ s: Object.assign({ id: id }, OF.map[id]), d: 0 }] }; if (!anyBusNow()) otherNow(id); return faceUi(); } if (!x) return faceReject(); fHit = { kind: 'sure', list: [{ s: x, d: 0 }] }; faceUi(); }
 function faceReject() { (fHit && fHit.list || []).forEach(o => { fSkip[o.s.id] = Date.now() + 4000; }); fHit = null; fBuf = []; fMiss = 0; faceUi(); }
 const anyBusNow = () => { const x = MODE === 'bus' ? chosenStage() : null; return !!(x && x.anyBus); }; // a trip: students of every bus
 const faceDue = x => stageCheck(Object.assign({ mine: true }, x)).due || null;
@@ -878,8 +883,7 @@ function faceUndo() { clearInterval(fUndoT); const id = fUndo && fUndo.id; fUndo
 
 /* ---------- the face screen on exit day: stage + counter, record by itself when sure, the ones still here, and a name search ---------- */
 let fHeadT = null, fUndo = null, fUndoT = null, fRemOpen = false, fRemQ = '';
-const faceAutoOn = () => { const v = store.get('faceAuto', null), x = chosenStage(); return v === null ? !!(x && (x.dir === 'out' || x.tripOnly)) : !!v; }; // default: ON on an exit stage, OFF when boarding
-function faceAutoSet(v) { store.set('faceAuto', !!v); }
+const recWord = () => { const x = chosenStage(); return '✅ ' + (x && x.dir === 'out' ? TT('تأكيد الخروج', 'Confirm the exit') : x && x.tripOnly ? TT('تأكيد الرجوع', 'Confirm the return') : TT('تأكيد الصعود', 'Confirm boarding')); }; // the face only says who he is: a press records him (owner, 2 Jan)
 function faceCount() { // done / eligible for the chosen stage
   if (st.tripOn) return tripCount();
   const R = st.roster, stg = chosenStage(); if (!R) return { done: 0, total: 0 };
@@ -896,8 +900,7 @@ function faceExtras(box) {
 function faceHeadUi() {
   const h = $('fhead'); if (!h) return; const k = LK(), stg = chosenStage(), out = !!(stg && stg.dir === 'out'), c = faceCount(), pc = c.total ? Math.round(c.done * 100 / c.total) : 0;
   h.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="background:${out ? '#B3261E' : '#1F7A45'};color:#fff;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800">${st.tripOn && stg ? esc(stg.name) : (out ? k.fOutTag : k.fInTag) + (stg ? ' · ' + esc(stg.name) : '')}</span><b style="font-size:20px;color:#EBBA4E">${esc(out ? k.fLeft(c.done, c.total) : st.tripOn ? TT('رجعوا ' + c.done + ' من ' + c.total, c.done + ' of ' + c.total + ' back') : k.fOn(c.done, c.total))}</b></div>
-    <div style="height:8px;border-radius:5px;background:#5A473D;margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#EBBA4E"></i></div>
-    <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13.5px;opacity:.95"><input type="checkbox" ${faceAutoOn() ? 'checked' : ''} onchange="faceAutoSet(this.checked)" style="width:20px;height:20px"> ${esc(k.fAuto)}</label>`;
+    <div style="height:8px;border-radius:5px;background:#5A473D;margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#EBBA4E"></i></div>`;
 }
 function faceRemShell() {
   const r = $('frem'); if (!r) return; if (st.tripOn) { r.innerHTML = `<button class="btn" style="width:100%;min-height:52px;background:#3A2F2A;color:#fff;border:1px solid #8B7B70" onclick="faceStop();setTimeout(()=>{const q=$('q');if(q)q.focus();},50)">${TT('لم يتعرّف عليه؟ ابحث بالاسم', 'Not recognised? Search by name')}</button>`; return; }
@@ -1046,7 +1049,7 @@ function pickCard() {
   const l = L(), bs = st.buses || [];
   return `<section class="card"><div class="kl" style="margin-bottom:8px">${l.pickTitle}</div><div style="display:flex;flex-wrap:wrap;gap:8px">${bs.map(b => `<button class="chip ${String(b.bus) === String(st.pick) ? 'on' : ''}" onclick="pickBus('${esc(b.bus)}')">${esc(l.busBtn(b.bus))} <span style="opacity:.7;font-size:12px">(${b.total})</span></button>`).join('') || `<span class="muted">…</span>`}</div>${st.pick ? '' : `<div class="muted" style="margin-top:8px;font-size:13px">${l.pickHint}</div>`}</section>`;
 }
-function pickBus(b) { st.pick = String(b); if (MULTI) me.bus = st.pick; store.set('pick', st.pick); st.roster = null; st.cur = null; st.last = null; st.q = ''; st.remote = []; paintHero(); render(); refreshRoster().then(render); }
+function pickBus(b) { ofRun++; ofAt = 0; ofLeft = -1; st.pick = String(b); if (MULTI) me.bus = st.pick; store.set('pick', st.pick); st.roster = null; st.cur = null; st.last = null; st.q = ''; st.remote = []; paintHero(); render(); refreshRoster().then(render); }
 function paintHero() {
   const h = $('busTitle'); h.textContent = L().hello + ' ' + (me.name || ME_USER); h.style.direction = ''; h.style.textAlign = '';
   const desk = MODE === 'counter' ? '' : ((st.roster && st.roster.bus) || st.pick || me.bus);
