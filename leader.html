@@ -164,7 +164,7 @@ async function poll() {
     if (r && r.success) {
       if (r.summary) st.sum = r.summary; if (r.buses) st.live = r.buses; if (r.cases) st.cases = r.cases;
       st.extra = r.extra || null; st.camp = r.camp || null; st.canSetCamp = !!r.canSetCamp; st.canMarkArrived = !!r.canMarkArrived; st.health = r.health || null;
-      st.err = ''; st.stale = false; st.savedAt = Date.now(); arrivalBell();
+      st.err = ''; st.stale = false; st.savedAt = Date.now(); bdFeed(); arrivalBell();
       try { localStorage.setItem(CK, JSON.stringify({ sum: st.sum, live: st.live, cases: st.cases, extra: st.extra, camp: st.camp, at: Date.now() })); } catch (e) {}
       ding();
     } else st.err = L_().err + (r && (r.code || r.error) ? ' (' + String(r.code || r.error).slice(0, 40) + ')' : '');
@@ -500,28 +500,47 @@ function tripCard(n) {
   return `<section class="card" id="tripCard" style="padding-top:4px">${fold('trip', `🚗 ${en ? 'Out on the trip now' : 'خرجوا في الرحلة الآن'} (${l && folds.trip ? l.length : n})`, body)}</section>`;
 }
 /* ---------- the last day, live: three buses; every student who boards appears with his face, the newest first (photos stay in the memory of this page) ---------- */
-const bd = { list: null, n: -1, at: 0, busy: false, err: false, seen: {}, open: {} };
+const bd = { list: null, here: -1, at: 0, tried: 0, busy: false, err: false, seen: {}, open: {}, ph: false };
 const BD_FROM = Date.UTC(2027, 0, 2, 11, 45), BD_TO = Date.UTC(2027, 0, 2, 20, 0);
+const BDK = 'mk_sup_leaderboard'; // names only, like the saved copy of the screen; never photos. «mk_sup_» = removed at sign-out
+const bdKeep = () => { try { localStorage.setItem(BDK, JSON.stringify({ at: bd.at, here: bd.here, list: bd.list })); } catch (e) {} };
+try { const c = JSON.parse(localStorage.getItem(BDK) || 'null'); if (c && c.list && c.at >= BD_FROM) { bd.list = c.list; bd.here = c.here; bd.at = c.at; c.list.forEach(s => { if (s.state === 'departed') bd.seen[s.id] = 1; }); } } catch (e) {}
 const bdOn = () => can('counter') && Date.now() >= BD_FROM && Date.now() < BD_TO;
 async function bdLoad() {
-  if (bd.busy) return; bd.busy = true;
+  if (bd.busy) return; bd.busy = true; bd.tried = Date.now();
   try {
     const r = await api('roster', { mode: 'counter' }); if (!r || !r.success || !r.students) throw new Error('roster');
     const first = !bd.list, now = Date.now();
-    bd.list = r.students.filter(s => parseInt(s.cls, 10) >= 7); bd.at = now; bd.err = false;
-    bd.list.forEach(s => { if (s.state !== 'departed') delete bd.seen[s.id]; else if (!bd.seen[s.id]) bd.seen[s.id] = first ? 1 : now; }); render();
-    const need = bdSort(bd.list.filter(s => s.state === 'departed' && s.hasPhoto && !trp.ph[s.id])).map(s => s.id);
-    for (let i = 0; i < need.length; i += 15) { const g = await api('photoGet', { ids: need.slice(i, i + 15) }); if (!g || !g.success) throw new Error('photos'); Object.assign(trp.ph, g.photos || {}); render(); }
+    bd.list = r.students.filter(s => parseInt(s.cls, 10) >= 7).map(s => ({ id: s.id, name: s.name, cls: s.cls, bus: s.back || s.bus, state: s.state, at: s.at, hasPhoto: s.hasPhoto }));
+    bd.here = r.students.filter(s => s.state === 'boarded').length; bd.at = now; bd.err = false;
+    bd.list.forEach(s => { if (s.state !== 'departed') delete bd.seen[s.id]; else if (!bd.seen[s.id]) bd.seen[s.id] = first ? 1 : now; }); bdKeep();
   } catch (e) { bd.err = true; }
   bd.busy = false; render();
+}
+// The screen's own request (every 15 s, small) already brings the last 12 events: a new boarding is shown from it at once, without asking for the whole list.
+function bdFeed() {
+  if (!bdOn() || !bd.list || !st.extra) return; const last = {}; let ch = false;
+  (st.extra.feed || []).forEach(f => { const t = new Date(f.time).getTime(); if (!last[f.name] && t >= BD_FROM && t > bd.at - 60000 && ['exit', 'undo', 'withdraw'].indexOf(f.action) !== -1) last[f.name] = { to: f.action === 'exit' ? 'departed' : f.action === 'undo' ? 'boarded' : 'withdrawn', t: t }; });
+  Object.keys(last).forEach(n => { const m = bd.list.filter(s => s.name === n), x = last[n]; if (m.length !== 1 || m[0].state === x.to) return; const s = m[0];
+    if (s.state === 'boarded') bd.here--; else if (x.to === 'boarded') bd.here++; s.state = x.to; ch = true;
+    if (x.to === 'departed') { s.at = new Date(x.t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' }); bd.seen[s.id] = Date.now(); } else delete bd.seen[s.id]; });
+  if (ch) bdKeep();
+}
+// Photos: only of the faces on the screen, the newest first, a few at a time (a weak signal shows the names at once and the faces after them).
+async function bdPhotos() {
+  if (bd.ph || !bd.list || Date.now() - (bd.phBad || 0) < 8000) return; const by = {}, need = [];
+  bdSort(bd.list.filter(s => s.state === 'departed')).forEach(s => { const k = by[s.bus] = (by[s.bus] || 0) + 1; if (s.hasPhoto && !(s.id in trp.ph) && (k <= 8 || bd.open[s.bus])) need.push(s.id); });
+  if (!need.length) return; bd.ph = true;
+  try { const ids = need.slice(0, 6), g = await api('photoGet', { ids: ids }); if (!g || !g.success) throw new Error('photos'); ids.forEach(id => { trp.ph[id] = (g.photos || {})[id] || ''; }); } catch (e) { bd.phBad = Date.now(); }
+  bd.ph = false; render();
 }
 const bdSort = l => l.slice().sort((a, b) => (b.at || '').localeCompare(a.at || '') || (bd.seen[b.id] || 0) - (bd.seen[a.id] || 0) || a.name.localeCompare(b.name, 'ar'));
 function boardCard() {
   if (!bdOn()) return '';
-  const en = st.lang === 'en', l = bd.list, head = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 class="h2">🔴 ${en ? 'Boarding live: 7-11' : 'الصعود مباشرة: 7-11'}</h2>${bd.at ? `<span class="muted" style="font-size:13px">🕒 ${new Date(bd.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>` : ''}</div>${bd.err ? `<div class="muted" style="margin-top:6px;font-weight:700">${en ? 'The last refresh was not complete. It tries again by itself.' : 'لم يكتمل آخر تحديث، وسيعيد المحاولة وحده.'}</div>` : ''}`;
-  if (!l) return `<section class="card" id="boardLive">${head}<div class="muted" style="margin-top:8px">${esc(L_().loading)}</div></section>`;
-  const busOf = s => String(s.back || s.bus), ids = [...new Set(l.map(busOf))].filter(Boolean).sort((a, b) => a - b), now = Date.now();
-  const face = s => { const nw = now - (bd.seen[s.id] || 0) < 40000, w = String(s.name).split(' '); return `<div class="bdOne${nw ? ' bdNew' : ''}" title="${esc(s.name)}">${trp.ph[s.id] ? `<img src="${esc(trp.ph[s.id])}" alt="">` : `<div class="bdNo">${s.hasPhoto ? '…' : '👤'}</div>`}<b>${esc(w[0] + ' ' + (w[1] || ''))}</b><span>${esc([w.slice(2).join(' '), s.at].filter(Boolean).join(' · '))}</span></div>`; };
+  const en = st.lang === 'en', l = bd.list, head = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 class="h2">🔴 ${en ? 'Boarding live: 7-11' : 'الصعود مباشرة: 7-11'}</h2>${bd.at ? `<span class="muted" style="font-size:13px">🕒 ${new Date(Math.max(bd.at, st.savedAt || 0)).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>` : ''}</div>${bd.err ? `<div class="muted" style="margin-top:6px;font-weight:700">${en ? 'The last refresh was not complete. It tries again by itself.' : 'لم يكتمل آخر تحديث، وسيعيد المحاولة وحده.'}</div>` : ''}`;
+  if (!l) return `<section class="card" id="boardLive">${head}${['1', '2', '3'].map(b => `<div class="bdBus" data-bus="${b}"><div class="bdRoof"></div><div class="bdHead"><b>🚌 ${en ? 'Bus ' : 'باص '}${b}</b><span class="bdNum">…</span></div><div class="bdIn"><div style="text-align:center;padding:16px 0;font-weight:700">${esc(L_().loading)}</div></div><div class="bdFoot">&nbsp;</div><div class="bdWheels"><i></i><i></i></div></div>`).join('')}</section>`;
+  const busOf = s => String(s.bus || ''), ids = [...new Set(l.map(busOf))].filter(Boolean).sort((a, b) => a - b), now = Date.now();
+  const face = s => { const nw = now - (bd.seen[s.id] || 0) < 40000, w = String(s.name).split(' '); return `<div class="bdOne${nw ? ' bdNew' : ''}" title="${esc(s.name)}">${trp.ph[s.id] ? `<img src="${esc(trp.ph[s.id])}" alt="">` : `<div class="bdNo">${s.hasPhoto && !(s.id in trp.ph) ? '…' : '👤'}</div>`}<b>${esc(w[0] + ' ' + (w[1] || ''))}</b><span>${esc([w.slice(2).join(' '), s.at].filter(Boolean).join(' · '))}</span></div>`; };
   const bus = b => { const all = l.filter(s => busOf(s) === b && ['departed', 'boarded', 'on_trip'].indexOf(s.state) !== -1), on = bdSort(all.filter(s => s.state === 'departed')), pc = all.length ? Math.round(on.length / all.length * 100) : 0;
     if (!all.length) return '';
     const lv = (st.live || []).find(x => String(x.bus) === b) || {}, gone = ['departed', 'onway', 'arrived'].indexOf(lv.status) !== -1 && new Date(lv.departedAt || 0).getTime() >= BD_FROM, more = bd.open[b] ? on : on.slice(0, 8);
@@ -531,8 +550,9 @@ function boardCard() {
   return `<section class="card" id="boardLive">${head}${ids.map(bus).join('')}${(z => z.length ? `<div style="font-size:14px;font-weight:700">🚗 ${en ? 'No bus on the way home' : 'بلا باص في العودة'} (${z.length})</div><div class="muted" style="font-size:13px;line-height:1.7">${z.map(s => esc(s.name) + (s.state === 'departed' ? ' ✓' : '')).join('، ')}</div>` : '')(l.filter(s => !busOf(s) && ['departed', 'boarded', 'on_trip'].indexOf(s.state) !== -1))}</section>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bd]'); if (b) { bd.open[b.dataset.bd] = !bd.open[b.dataset.bd]; render(); } });
-// A new list only when the number in the camp changed (or once in two minutes), and never more than once in 15 seconds.
-function boardWatch(n) { if (!bdOn() || bd.busy || document.hidden) return; const d = Date.now() - bd.at; if (!bd.list ? !bd.err || d > 15000 : d > 14000 && (n !== bd.n || bd.err || d > 120000)) { bd.n = n; if (!bd.list) bd.at = 0; setTimeout(bdLoad, 0); } }
+// The whole list (large) only at the start, when the numbers do not agree with the events, or once in three minutes.
+function boardWatch(n) { if (!bdOn() || document.hidden) return; setTimeout(bdPhotos, 0); if (bd.busy || Date.now() - bd.tried < 5000) { if (!bd.busy && !bd.list) setTimeout(render, 5200); return; }
+  const d = Date.now() - bd.at; if (!bd.list || (!st.stale && d > 14000 && (n !== bd.here || d > 180000))) setTimeout(bdLoad, 0); }
 // Opened, or the number changed while it is open: bring the list again.
 function tripWatch(n) { if (folds.trip && can('counter') && !trp.busy && !trp.err && (n !== trp.n || !trp.list || Date.now() - trp.at > 120000)) { trp.n = n; setTimeout(tripLoad, 0); } }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#tripAgain')) tripLoad(); });
@@ -562,6 +582,7 @@ const rosKey = () => 'mk_f_ros' + String(token || '').slice(-16);
 function rosKept(sig) { try { const k = JSON.parse(sessionStorage.getItem(rosKey()) || 'null'); if (!k || k.sig !== sig || Date.now() - k.at > 600000) return; ros.cls = k.cls; ros.moves = k.moves; if (k.moves) k.moves.full = k.full; ros.tid = k.tid; ros.special = k.special || []; } catch (e) {} }
 async function rosLoad() {
   if (!st.extra || !rosNeeds() || ros.busy) return;
+  if (bdOn() && !bd.list) { setTimeout(rosLoad, 4000); return; } // the live buses first: the other large lists wait
   if (st.stale || st.err) { if (!ros.cls && ros.fail < 2) { ros.fail++; ros.why = 'NO_CONNECTION'; if (ros.fail < 2) setTimeout(poll, 2000); render(); } return; } // no connection twice: print what the screen has
   const sig = rosSig(); if (sig === ros.sig && Date.now() - ros.at < 180000) return;
   if (sig !== ros.sig) { ros.cls = null; ros.fail = 0; rosKept(sig); } // old numbers must not be printed
@@ -742,7 +763,7 @@ setInterval(() => { if (!document.hidden && navigator.onLine) loadWeather(); }, 
 setInterval(() => { if (!document.hidden && navigator.onLine) loadProgram(); }, 600000); // the card follows the clock; the programme itself rarely changes // the weather changes slowly: every 30 minutes
 setInterval(() => { const e = $('cd'); if (e && st.extra && st.extra.nextEvent) e.textContent = countdown(st.extra.nextEvent.startsAt); }, 30000);
 window.mkFastQuiet = true; // the screen shows its own «last update» line
-if (rosNeeds() && navigator.onLine) rosEarly = rosFetch();
+if (rosNeeds() && navigator.onLine && !(bdOn() && !bd.list)) rosEarly = rosFetch();
 render(); poll(); mkFast(loadWeather, ['weather']); mkFast(loadProgram, ['dayProgram']);
 </script>
 <div id="printArea"></div>
