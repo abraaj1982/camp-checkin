@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="way.js"></script>
 <script src="ui.js" defer></script>
 <script src="calls.js" defer></script>
 </head>
@@ -496,7 +497,7 @@ function stageCard() {
   return `<section class="card" style="border-color:var(--brand)"><div class="kl">${l.stTitle}</div>
     <select id="stageSel" onchange="const v=this.value;this.blur();pickStage(v)" onblur="render()" style="margin-top:8px;font-weight:700;font-size:16.5px">${sn.all.map(x => `<option value="${esc(x.id)}" ${x.id === cur.id ? 'selected' : ''}>${esc(x.order + ') ' + x.name + ' — ' + x.day)}</option>`).join('')}</select>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="pill ${cur.dir === 'out' ? 'bad' : 'ok'}">${cur.dir === 'out' ? l.stOut : l.stIn}</span><span class="muted" style="font-size:13.5px">${esc(cur.time)} · ${esc(cur.who)}</span></div>
-    ${m && !canPick ? `<div style="margin-top:6px;font-size:13.5px">${esc(l.stShare(m.done, m.total))}</div>` : ''}${cur.anyBus ? `<div class="muted" style="font-size:12.5px;margin-top:4px">${l.stAnyBus}</div>` : ''}
+    ${m && !canPick && !cur.tripOnly ? `<div style="margin-top:6px;font-size:13.5px">${esc(l.stShare(m.done, m.total))}</div>` : ''}${cur.anyBus ? `<div class="muted" style="font-size:12.5px;margin-top:4px">${l.stAnyBus}</div>` : ''}
     ${sug.length && !sug.some(x => x.id === cur.id) ? `<div class="banner warn" style="margin-top:8px">${esc(l.stDiff(sug.map(x => x.name).join('، ')))} <button class="chip" style="margin-top:6px" onclick="pickStage('${esc(sug[0].id)}')">${l.stUse}</button></div>` : ''}</section>`;
 }
 // «Undo» beside the name: the administrator for anyone, a supervisor for the last student HE recorded, for 2 minutes (the server checks the same).
@@ -679,7 +680,7 @@ async function otherFaces() {
   try {
     const q = { action: 'photoGet', list: true }; if (picks && st.pick) q.bus = st.pick;
     const r = await api(q); if (!r || !r.success || !r.others) return; // an older server: nothing more to look in
-    if (OF.epoch !== String(r.epoch || '')) OF = { epoch: String(r.epoch || ''), map: {} };
+    if (OF.epoch !== String(r.epoch || '')) OF = { epoch: String(r.epoch || ''), map: {} }; OF.day = muscatDay(); // from now his bus is the one of today
     ofIds = r.others.map(o => o.id); if (st.tripOn && tripNamesP) await Promise.race([tripNamesP, new Promise(z => setTimeout(z, 20000))]);
     const live = {}; r.others.forEach(o => { live[o.id] = 1; const f = OF.map[o.id]; if (f) { f.name = o.name; f.bus = o.bus; f.team = o.team; } });
     Object.keys(OF.map).forEach(id => { if (!live[id]) delete OF.map[id]; });
@@ -694,9 +695,21 @@ async function otherFaces() {
 }
 // The same person, clearly, in 3 of the last 5 looks: only then is a student of another bus named.
 function otherVote(desc, own) {
+  if (OF.day !== muscatDay()) return ''; // kept from another day: the buses have changed since (the way home), so nobody is sent anywhere before the list is read again
   const l = Object.keys(OF.map).filter(id => OF.map[id].d && !rosterFind(id) && !(fSkip[id] > Date.now())).map(id => ({ id: id, d: faceapi.euclideanDistance(desc, OF.map[id].d) })).sort((a, b) => a.d - b.d);
   const t = l[0]; ofBest = t ? t.d : 9; ofHits.push(t && t.d < 0.45 && Math.min(l[1] ? l[1].d : 9, own) - t.d > 0.05 ? t.id : ''); if (ofHits.length > 5) ofHits.shift();
   return t && ofHits.filter(x => x === t.id).length >= 3 ? t.id : '';
+}
+// A student of another bus in front of the camera: his bus is asked from the server at that moment, and what else the supervisor must know
+// (he leaves in another stage, with his guardian, or has already left).
+let ofNow = {};
+async function otherNow(id) { try { const r = await api({ action: 'lookup', q: id }), s = r.success && r.results.find(x => x.id === id); if (s) { ofNow[id] = s; if (OF.map[id]) OF.map[id].bus = s.bus; faceUi(); } } catch (e) {} }
+function otherText(x) {
+  const k = LK(), n = ofNow[x.id], cur = chosenStage(), bus = n ? n.bus : x.bus; if (!n) return bus ? k.fOtherBus(bus) : k.withG;
+  if (n.state === 'withdrawn') return L().withdrawn; if (homeward() && n.state === 'departed') return TT('سُجّلت مغادرته من قبل.', 'His departure is already recorded.');
+  if (!bus) return k.withG;
+  const mine = cur && n.stagesOk && n.stagesOk.indexOf(cur.id) === -1 ? (st.roster.allStages || []).find(y => y.dir === cur.dir && !y.tripOnly && n.stagesOk.indexOf(y.id) !== -1) : null;
+  return mine ? TT('لا يذهب الآن. باصه ' + bus + ' في «' + mine.name + '» الساعة ' + mine.from, 'Not now. His bus is ' + bus + ' in «' + mine.name + '» at ' + mine.from) : k.fOtherBus(bus);
 }
 async function otherCard(id) { // his full card (on a trip any bus may take him; otherwise it says which bus is his)
   faceStop(); try { const r = await api({ action: 'lookup', q: id }), s = r.success && r.results.find(x => x.id === id); if (s) pickRemote(s); } catch (e) {}
@@ -754,7 +767,7 @@ async function faceStart() {
   document.body.appendChild(box); faceExtras(box); faceUi();
   await faceCamera();
   try { await loadFaceNets(true); } catch (e) { fNote = k.fNoLib; faceUi(); return; }
-  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs().then(async () => { if (faceOn && anyBusNow()) { await otherFaces(); if (faceOn && st.tripOn) faceDescs(true); } }); faceLoop();
+  fNote = ''; fBuf = []; fFar = false; faceUi(); faceDescs().then(async () => { if (faceOn && (anyBusNow() || homeward() || OF.day !== muscatDay())) { await otherFaces(); if (faceOn && st.tripOn) faceDescs(true); } }); faceLoop();
 }
 // One picture from the phone's own camera. It is ONE look, so nothing is recorded by itself: his card opens with the button to record him.
 let fHold = false; // the live reading waits while the picture is taken and read
@@ -807,7 +820,7 @@ async function faceLoop() {
         if (m.kind === 'sure' && faceAutoOn() && !faceIn(m.list[0].s) && !faceNote(m.list[0].s)) { fMiss = 0; fBuf = []; faceBoard(m.list[0].s.id, true); } // sure enough: recorded at once (with a 5-second undo)
         else if (m.kind === 'sure') { fHit = m; fMiss = 0; fBuf = []; feedback(faceNote(m.list[0].s) ? 'bad' : 'ok'); }
         else if (m.kind === 'other' && anyBusNow() && faceAutoOn()) { fMiss = 0; fBuf = []; ofHits = []; faceBoard(oid, true); }
-        else if (m.kind === 'other') { fHit = m; fMiss = 0; fBuf = []; ofHits = []; feedback(anyBusNow() ? 'ok' : 'bad'); if (!OP[oid]) api({ action: 'photoGet', ids: [oid] }).then(g => { if (g && g.success && g.photos[oid]) { OP[oid] = g.photos[oid]; faceUi(); } }).catch(() => {}); }
+        else if (m.kind === 'other') { fHit = m; fMiss = 0; fBuf = []; ofHits = []; feedback(anyBusNow() ? 'ok' : 'bad'); if (!anyBusNow()) otherNow(oid); if (!OP[oid]) api({ action: 'photoGet', ids: [oid] }).then(g => { if (g && g.success && g.photos[oid]) { OP[oid] = g.photos[oid]; faceUi(); } }).catch(() => {}); }
         else if (m.kind === 'maybe') { fHit = m; fMiss = 0; fBuf = []; }
         else if (m.kind === 'none') fMiss = 6;
         else if (fMiss > 0 && fMiss < 6) fMiss = 0;
@@ -830,7 +843,7 @@ function faceUi() {
       <button class="btn full" style="margin-top:12px;min-height:58px;font-size:19px;background:#1F7A45;color:#fff" onclick="faceBoard('${esc(x.id)}')">${rec}</button><button class="btn alt full" style="margin-top:8px;min-height:44px" onclick="faceReject()">${k.fNotHim}</button></div>`;
   } else if (fHit.kind === 'other') { const x = fHit.list[0].s, hit = fHit;
     res.innerHTML = `<div id="fother" style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #B3261E"><div style="display:flex;gap:12px;align-items:center">${OP[x.id] ? `<img src="${esc(OP[x.id])}" alt="" style="width:104px;height:130px;object-fit:cover;border-radius:12px;flex:none">` : ''}<div style="min-width:0"><span class="pill ok">${k.fKnown}</span><div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:6px">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div>${phoneTag(x.id)}</div></div>
-      <div class="banner bad" style="margin-top:10px;font-weight:800;font-size:17px">${esc(x.bus ? k.fOtherBus(x.bus) : k.withG)}</div><div class="muted" style="font-size:13px;margin-top:6px">${k.fNoRec}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt" style="flex:1;min-height:44px" onclick="otherCard('${esc(x.id)}')">${k.fOpen}</button><button class="btn alt" style="flex:1;min-height:44px" onclick="faceReject()">${k.fClose}</button></div></div>`;
+      <div class="banner bad" style="margin-top:10px;font-weight:800;font-size:17px">${esc(otherText(x))}</div><div class="muted" style="font-size:13px;margin-top:6px">${k.fNoRec}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt" style="flex:1;min-height:44px" onclick="otherCard('${esc(x.id)}')">${k.fOpen}</button><button class="btn alt" style="flex:1;min-height:44px" onclick="faceReject()">${k.fClose}</button></div></div>`;
     if (!hit.timer) hit.timer = setTimeout(() => { if (fHit === hit) faceReject(); }, 8000);
   } else if (fHit.kind === 'sure' && faceIn(rosterFind(fHit.list[0].s.id) || fHit.list[0].s)) { const x = rosterFind(fHit.list[0].s.id) || fHit.list[0].s, hit = fHit;
     res.innerHTML = `<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:14px;border:3px solid #EBBA4E"><div style="display:flex;gap:12px;align-items:center">${pic(x.id, 104)}<div style="min-width:0"><div style="font-size:22px;font-weight:800;line-height:1.3">${esc(x.name)}</div><div class="muted" style="font-size:13px">${esc(x.id)}${x.team ? ' · ' + esc(x.team) : ''}</div>${phoneTag(x.id)}<div style="margin-top:6px;font-weight:700">${esc(x.out ? k.outSince(x.name, x.out) : k.fOnBus(x.at))}</div></div></div>
@@ -928,31 +941,54 @@ function tripLeave() {
 async function tripGo(ovr) {
   const l = L(); if (!navigator.onLine) { st.banner = { cls: 'warn', msg: l.tripOffline }; render(); return; }
   st.tripAsking = false;
+  if (homeward() && !st.goBusy && ['departed', 'onway'].indexOf((st.trip || {}).status) === -1) { // the server must first know that this journey STARTS at the camp, or it reads «at the camp» as «arrived»
+    st.goBusy = true; st.banner = { cls: 'warn', msg: TT('جارٍ التسجيل…', 'Saving…') }; render();
+    if (!lastPos && navigator.geolocation) await new Promise(done => { setTimeout(done, 6000); navigator.geolocation.getCurrentPosition(p => { lastPos = p.coords; done(); }, () => done(), { enableHighAccuracy: true, timeout: 5500 }); });
+    if (lastPos && MKWay.dist({ lat: lastPos.latitude, lng: lastPos.longitude }, MKWay.home) > 25000) await postStatus('boarding', true);
+    st.goBusy = false;
+  } else if (st.goBusy) return;
   const r = await postStatus('departed', true, ovr);
   st.banner = r && r.success ? null : { cls: 'bad', msg: r && r.code === 'STUDENT_OUT' ? r.error : l.tripFail };
   if (r && r.code === 'STUDENT_OUT') await refreshRoster(true);
   render();
 }
+const wayKey = () => 'way-' + ((st.roster && st.roster.bus) || me.bus) + '-' + ((st.trip && st.trip.departedAt) || '');
+// «Arrived» on the way home = this journey, near the families. An old arrival (Friday's, or the bus back at the camp for the next group) is a new start.
+const atFamilies = () => { const t = st.trip || {}, d = new Date(t.departedAt || 0).getTime(); return homeward() && t.status === 'arrived' && Date.now() - d < 6 * 3600000 && !(lastPos && MKWay.dist({ lat: lastPos.latitude, lng: lastPos.longitude }, MKWay.home) > 25000); };
+let nearN = 0;
+function wayLine() { // on the way home: the camp -> the families, moving with the bus
+  const t = st.trip || {}; if (!homeward() || !lastPos) return homeward() ? `<div style="margin-top:8px;font-weight:700">${TT('شغّل الموقع ليظهر خط الطريق.', 'Switch location on to see the road line.')}</div>` : '';
+  const pos = { lat: lastPos.latitude, lng: lastPos.longitude }; let from = store.get(wayKey(), null); if (!from && t.departedAt) { from = pos; store.set(wayKey(), from); }
+  const w = MKWay.calc(from, pos, lastPos.speed, new Date(t.departedAt).getTime()); return MKWay.bar(w, st.lang === 'en', '') + `<div style="font-size:13px;font-weight:700;margin-top:6px">${TT('أبقِ هذه الصفحة مفتوحة حتى يصل الباص.', 'Keep this page open until the bus arrives.')}</div>`;
+}
+// He may forget to press at the end: two good positions in a row at the place of the families say it for him.
+function nearHome(c) {
+  const t = st.trip || {}; if (!homeward() || !(t.status === 'departed' || t.status === 'onway')) { nearN = 0; return; }
+  nearN = !(c.accuracy > 100) && MKWay.dist({ lat: c.latitude, lng: c.longitude }, MKWay.home) < 500 ? nearN + 1 : 0;
+  if (nearN === 2) postStatus('arrived', true).then(r => { if (r && r.success) render(); else nearN = 0; });
+}
+async function homeArrived() { if (!confirm(TT('هل وصل الباص إلى مكان الأهالي؟', 'Has the bus reached the families?'))) return; const r = await postStatus('arrived', true); if (!(r && r.success)) st.banner = { cls: 'bad', msg: L().tripFail }; else setTrip(r.trip); render(); }
 async function tripUndo() { if (!confirm(L().tripUndoAsk)) return; const r = await postStatus('boarding', true); if (!(r && r.success)) st.banner = { cls: 'bad', msg: L().tripFail }; else setTrip(r.trip); render(); }
 // The trip card is deliberately small and needs a second tap: a supervisor must not send the bus off by touching the first thing he sees.
 // «The bus has arrived» (camp area, or marked by the admin): said aloud with the bell, once.
 function setTrip(t) {
   const before = st.trip && st.trip.status; st.trip = t;
-  if (before && before !== 'arrived' && t.status === 'arrived') { st.banner = { cls: 'ok', msg: L().dir === 'rtl' ? '✅ وصل الباص إلى المخيم' : '✅ The bus has arrived at the camp' }; feedback('ok'); }
+  if (before && before !== 'arrived' && t.status === 'arrived' && (!homeward() || atFamilies())) { st.banner = { cls: 'ok', msg: homeward() ? TT('✅ وصل الباص', '✅ The bus has arrived') : L().dir === 'rtl' ? '✅ وصل الباص إلى المخيم' : '✅ The bus has arrived at the camp' }; feedback('ok'); }
 }
 // While on the road the phone asks every minute, so an arrival marked by the admin shows without location sharing.
 setInterval(() => { if (MODE === 'bus' && !canPick && navigator.onLine && st.trip && (st.trip.status === 'departed' || st.trip.status === 'onway')) postStatus('', false).then(render); }, 60000);
 function tripCard() {
   const l = L(), t = st.trip || {}, left = counts().t - counts().b, tm = hhmm(t.departedAt);
   const dot = c => `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};margin-inline-end:7px;vertical-align:middle"></span>`;
-  if (t.status === 'arrived' && !st.tripAsking) return `<section class="card" style="padding:12px 14px;border:3px solid #1F7A45"><div class="banner ok" style="margin:0;font-weight:800;font-size:17px">${l.tripArrived}</div><div style="margin-top:6px;font-weight:700">${l.dir === 'rtl' ? 'تأكد أن الباص فارغ: ' + counts().b + ' طالباً عليهم النزول' : 'Check the bus is empty: ' + counts().b + ' students must get off'}</div><button class="btn alt full" style="margin-top:10px;min-height:42px" onclick="tripAskOpen()">${l.tripGo}</button></section>`;
-  if (t.status === 'departed' || t.status === 'onway') return `<section class="card" style="padding:12px 14px;background:#A8D285;border-color:#7FA85E;color:#372A25"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${dot('#372A25')}${l.tripMoving(tm)}</b><button class="tlink" onclick="tripUndo()">${l.tripUndo}</button></div>${t.missing ? `<div style="font-size:13px;margin-top:4px;opacity:.85">${esc(l.tripMissed(t.missing))}</div>` : ''}${t.auto ? `<div class="banner warn" style="margin-top:8px">${l.tripAuto}</div><button class="btn" style="margin-top:8px;min-height:44px" onclick="tripGo()">${l.tripConfirm}</button>` : ''}</section>`;
+  if (t.status === 'arrived' && !st.tripAsking && atFamilies()) return `<section class="card" style="padding:12px 14px;border:3px solid #1F7A45"><div class="banner ok" style="margin:0;font-weight:800;font-size:17px">${TT('✅ وصل الباص', '✅ The bus has arrived')}</div><div style="margin-top:6px;font-weight:700">${TT('سلّم كل طالب لأهله، ثم تأكد أن الباص فارغ: ' + counts().b + ' طالبًا', 'Hand every student to his family, then check the bus is empty: ' + counts().b + ' students')}</div><button class="btn alt full" style="margin-top:10px;min-height:42px" onclick="tripAskOpen()">${l.tripGo}</button></section>`;
+  if (t.status === 'arrived' && !st.tripAsking && !homeward()) return `<section class="card" style="padding:12px 14px;border:3px solid #1F7A45"><div class="banner ok" style="margin:0;font-weight:800;font-size:17px">${l.tripArrived}</div><div style="margin-top:6px;font-weight:700">${l.dir === 'rtl' ? 'تأكد أن الباص فارغ: ' + counts().b + ' طالباً عليهم النزول' : 'Check the bus is empty: ' + counts().b + ' students must get off'}</div><button class="btn alt full" style="margin-top:10px;min-height:42px" onclick="tripAskOpen()">${l.tripGo}</button></section>`;
+  if (t.status === 'departed' || t.status === 'onway') return `<section class="card" style="padding:12px 14px;background:#A8D285;border-color:#7FA85E;color:#372A25"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${dot('#372A25')}${l.tripMoving(tm)}</b><button class="tlink" onclick="tripUndo()">${l.tripUndo}</button></div>${t.missing ? `<div style="font-size:13px;margin-top:4px;opacity:.85">${esc(l.tripMissed(t.missing))}</div>` : ''}${wayLine()}${homeward() ? `<div style="margin-top:10px;font-weight:700">${TT('عند وصول الباص إلى مكان الأهالي، اضغط:', 'When the bus reaches the families, press:')}</div><button class="btn full" id="homeArr" style="margin-top:8px;min-height:56px;font-size:18px;background:#1F7A45;color:#fff" onclick="homeArrived()">✅ ${TT('وصل الباص', 'The bus has arrived')}</button>` : ''}${t.auto ? `<div class="banner warn" style="margin-top:8px">${l.tripAuto}</div><button class="btn" style="margin-top:8px;min-height:44px" onclick="tripGo()">${l.tripConfirm}</button>` : ''}</section>`;
   const outs = outsOf();
   if (outs.length) { const k = LK(); return `<section class="card" style="padding:12px 14px;border:2px solid var(--bad)"><div class="banner bad" style="margin:0">${esc(k.cantGo(outs.map(s => s.name).join('، ')))}</div><button class="btn alt full" style="margin-top:10px;min-height:44px" disabled>${l.tripGo}</button>${canOverride() ? `<div style="display:flex;gap:8px;margin-top:10px;align-items:center"><select id="ovDep" style="flex:1">${k.ovDepReasons.map(r => `<option>${esc(r)}</option>`).join('')}</select><button class="btn alt" style="min-height:44px;width:auto;padding:0 14px" onclick="tripGo(document.getElementById('ovDep').value)">${k.ovDepGo}</button></div>` : ''}</section>`; }
   const behind = notOnBus();
   if (st.tripAsking && behind.length) { const ar = l.dir === 'rtl'; return `<section class="card" style="padding:12px 14px;border:3px solid var(--bad)"><div class="banner bad" style="margin:0;font-weight:800">${ar ? 'تجاوزوا النقطة 1 ولم يركبوا (' + behind.length + ')' : 'Received but not on the bus (' + behind.length + ')'}</div>${behind.map(s => `<div class="row"><span><b>${esc(s.name)}</b></span><span class="pill" style="background:${s.counter.excused ? WAIT_TONE.ex[0] : WAIT_TONE.late[0]};color:#fff">${s.counter.excused ? esc(excText(s.counter.excused.reason)) + ' · ' : ''}${ar ? 'منذ ' + waitMins(s) + ' د' : waitMins(s) + ' min'}</span></div>`).join('')}<div style="margin-top:8px;font-weight:700">${ar ? 'للتحرك بدونهم اختر السبب:' : 'To leave without them, pick the reason:'}</div><select id="leftWhy"><option value="">—</option>${(ar ? ['لحق بباص آخر', 'ذهب مع ولي الأمر', 'بأمر من القائد', 'سبب آخر'] : ['Took another bus', 'Went with guardian', 'Leader’s order', 'Other']).map(r => `<option>${r}</option>`).join('')}</select><div style="display:flex;gap:8px;margin-top:10px"><button class="btn alt" style="flex:1;min-height:46px" onclick="tripLeave()">${ar ? 'تحرك بدونهم' : 'Leave without them'}</button><button class="btn" style="flex:1;min-height:46px" onclick="tripAskClose()">${ar ? 'انتظر' : 'Wait'}</button></div></section>`; }
   if (st.tripAsking) return `<section class="card" style="padding:12px 14px;border:2px solid var(--gold)"><div class="banner warn" style="margin:0">${l.tripAsk(left)}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1;min-height:46px" onclick="tripGo()">${l.tripYes}</button><button class="btn alt" style="flex:1;min-height:46px" onclick="tripAskClose()">${l.cancel}</button></div></section>`;
-  return `<section class="card" style="padding:8px 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="muted" style="font-size:13.5px">${l.tripLabel}</span><button class="btn alt" style="min-height:38px;font-size:13.5px;padding:0 14px;width:auto" onclick="tripAskOpen()">${l.tripGo}</button></div></section>`;
+  return `<section class="card" style="border:3px solid #EBBA4E"><div style="font-weight:800;font-size:17px;text-align:center;line-height:1.5">${TT('فور تحرّك الباص، الرجاء الضغط على زر التحرّك', 'As soon as the bus moves, please press the button')}</div><button class="btn full" id="goBtn" style="margin-top:10px;min-height:62px;font-size:20px;background:#EBBA4E;color:#2B1D14" onclick="tripAskOpen()">🚌 ${l.tripGo}</button></section>`;
 }
 
 function stopLoc() {
@@ -964,7 +1000,7 @@ function startLoc() {
   if (!navigator.geolocation || watchId !== null) return;
   st.locDenied = false;
   watchId = navigator.geolocation.watchPosition(
-    p => { st.loc = true; st.locDenied = false; lastPos = p.coords; const now = Date.now(); if (now - lastPost >= LOC_INTERVAL_MS) { lastPost = now; postStatus('', true).then(render); } else render(); },
+    p => { st.loc = true; st.locDenied = false; lastPos = p.coords; const now = Date.now(); if (now - lastPost >= LOC_INTERVAL_MS) { lastPost = now; postStatus('', true).then(() => { nearHome(p.coords); render(); }); } else render(); },
     err => { if (err && err.code === 1) { st.locDenied = true; stopLoc(); render(); } },
     { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   st.loc = true; holdScreen(); render();
@@ -1043,6 +1079,7 @@ function render() {
   if (st.tripOn) { $('app').innerHTML = `${failBox()}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}${tripTop()}${card}${tripFind()}${tripCars()}<section class="card"><button class="btn alt full" onclick="reportCase()">${l.report}</button></section>`; return; }
   $('app').innerHTML = `${failBox()}${busGone}${st.ping && !st.loc ? `<div class="banner warn" role="alert" style="font-size:16px;font-weight:800;text-align:center">${esc(l.pingTitle)}${st.ping.by ? `<div style="font-weight:500;font-size:13px">${esc(l.pingFrom(st.ping.by))}</div>` : ''}<button class="btn full" style="margin-top:10px" onclick="retryLoc()">${esc(l.pingBtn)}</button></div>` : ''}${st.banner ? `<div class="banner ${st.banner.cls}" role="alert">${esc(st.banner.msg)}</div>` : ''}
   ${tripLink()}${pickCard()}
+  ${canPick || MODE === 'counter' || (chosenStage() || {}).tripOnly ? '' : `<div id="goTop">${tripCard()}</div>`}
   ${MODE === 'counter' ? '' : stageCard()}
   ${otherDayCard()}${extraCard()}
   ${countCard(c, left, l)}
@@ -1054,7 +1091,6 @@ function render() {
   <div id="trackBox"${canPick || MODE === 'counter' ? ' hidden' : ''}><section class="card"><h2 class="h2" style="margin-bottom:8px">${l.tracking}</h2>
   <button class="tick ${st.loc ? 'on' : ''}" onclick="toggleLoc()"><span class="sq">✓</span><span style="flex:1">${l.shareLoc}</span><span class="pill ${st.loc ? 'ok' : (st.locDenied ? 'bad' : '')}">${st.loc ? l.locOn : l.locOff}</span></button>
   ${st.locDenied ? `<div class="banner bad">${/iPhone|iPad|iPod/.test(navigator.userAgent) ? l.locIos : /Android/.test(navigator.userAgent) ? l.locAndroid : l.locDenied}</div><button class="btn alt full" style="margin-top:8px" onclick="retryLoc()">${l.retry}</button>` : ''}${st.lastSent ? `<div class="muted" style="font-size:12.5px;margin-top:6px">${l.lastSent(st.lastSent)}</div>` : ''}<div class="muted" style="font-size:12.5px;margin-top:6px">${l.trackNote}</div></section></div>
-  ${canPick || MODE === 'counter' ? '' : tripCard()}
   ${modeSwitch()}
   <div class="muted" style="font-size:12.5px;text-align:center;padding:4px 0 16px">${l.paper}</div>
   ${myReportsCard()}
@@ -1229,6 +1265,9 @@ function countCard(c, left, l) {
     const t = mates().filter(s => s.counter || s.state !== 'withdrawn').length, d = mates().filter(s => s.counter).length; // the withdrawn are not waited for (same number as the list)
     return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="kl">${k.arrived}</div><div class="kv">${d} <span class="muted" style="font-size:16px;font-weight:500">/ ${t}</span></div></div><span class="pill ${t - d > 0 ? 'warn' : 'ok'}">${k.notArrived(t - d)}</span></div><div class="bar"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></div></section>`;
   }
+  const tx = MODE === 'bus' ? chosenStage() : null; // a trip stage: the numbers of the trip, never «in the camp» of this bus
+  if (tx && tx.tripOnly) { const t = tripCount(), r = Math.max(0, t.total - t.done), go = tx.dir === 'out';
+    return `<section class="card" id="tripCountCard"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="kl">${go ? TT('خرجوا إلى الرحلة', 'Went out on the trip') : TT('رجعوا من الرحلة', 'Back from the trip')}</div><div class="kv">${t.done} <span class="muted" style="font-size:16px;font-weight:500">/ ${t.total}</span></div></div><span class="pill ${r > 0 ? 'warn' : 'ok'}">${go ? TT('لم يخرجوا ' + r, r + ' not out') : TT('ما زالوا في الرحلة ' + r, r + ' still on the trip')}</span></div><div class="bar"><i style="width:${t.total ? Math.round(t.done / t.total * 100) : 0}%"></i></div></section>`; }
   const o = outsOf().length;
   return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="kl">${l.boarded}</div><div class="kv">${c.b} <span class="muted" style="font-size:16px;font-weight:500">/ ${c.t}</span></div></div><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${o ? `<span class="pill bad">${esc(k.outNow(o))}</span>` : ''}<span class="pill ${left > 0 ? 'warn' : 'ok'}">${l.remaining(left)}</span></span></div><div class="bar"><i style="width:${c.t ? Math.round(c.b / c.t * 100) : 0}%"></i></div></section>`;
 }

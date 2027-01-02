@@ -105,7 +105,7 @@ async function loadRo() { try { const r = await api('roster', { mode: 'counter' 
 const homeBus = s => s.back ? (isG(s.back) ? 'g' : s.back) : s.bus ? String(s.bus) : s.guardian ? 'g' : '';
 function homeStats() {
   if (!RO) return `<section class="card"><h2 class="h2">🏠 ${TT('الرجوع يوم السبت', 'Going home on Saturday')}</h2><div class="muted">…</div></section>`;
-  const small = s => Number(s.cls) <= 6, at = RO.filter(s => s.state !== 'none'), g = at.filter(s => homeBus(s) === 'g'), left = g.filter(s => s.state === 'withdrawn' || s.state === 'departed').length;
+  const small = s => parseInt(s.cls, 10) <= 6, at = RO.filter(s => s.state !== 'none'), g = at.filter(s => homeBus(s) === 'g'), left = g.filter(s => s.state === 'withdrawn' || s.state === 'departed').length;
   const on = at.filter(s => s.state !== 'withdrawn' && homeBus(s) !== 'g'), buses = [...new Set(on.map(homeBus))].sort((a, b) => Number(a) - Number(b)), n = (b, y) => on.filter(s => homeBus(s) === b && small(s) === y).length;
   const big = (v, t, c) => `<div style="flex:1;text-align:center"><div style="font-size:30px;font-weight:800;line-height:1.2;${c ? 'color:' + c : ''}">${v}</div><div class="muted" style="font-size:13px">${t}</div></div>`;
   const cell = v => `<td style="text-align:center;padding:8px 4px;border-top:1px solid var(--line)"><b style="font-size:18px">${v}</b>${v ? `<div style="font-size:12px;${v > SEATS ? 'color:#B3261E;font-weight:800' : 'opacity:.75'}">${v > SEATS ? TT('زيادة ' + (v - SEATS), (v - SEATS) + ' too many') : TT('متبقٍّ ' + (SEATS - v), (SEATS - v) + ' free')}</div>` : ''}</td>`;

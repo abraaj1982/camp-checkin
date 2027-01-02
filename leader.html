@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="fast.js"></script>
+<script src="way.js"></script>
 <script src="ui.js" defer></script>
 <script src="calls.js" defer></script>
 <script src="pdf.js" defer></script>
@@ -277,7 +278,15 @@ function weatherHtml() {
 }
 const ageClass = a => a < 90 ? 'f' : a < 600 ? 's' : 'o';
 function distM(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+// The way home: the buses leave the camp and go to the families; the texts and the time are to THAT place.
+const goingHome = () => !!(st.sum && nowOf(st.sum).dir === 'out');
+const wayOf = b => b.lat === null || b.lat === undefined ? null : MKWay.calc(st.camp, { lat: b.lat, lng: b.lng }, b.speed, b.departedAt ? new Date(b.departedAt).getTime() : 0);
+function waysHtml() { // under the map: one line for every bus on the road
+  if (!goingHome()) return ''; const en = st.lang === 'en', l = L_(), on = allBuses().filter(b => moving(b)); if (!on.length) return '';
+  return `<div id="ways">${on.map(b => { const w = wayOf(b), t = `🚌 ${esc(l.bus(b.bus))}${hmM(b.departedAt) ? ' · ' + (en ? 'left ' : 'تحرّك ') + hmM(b.departedAt) : ''}`; return `<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:10px">${w ? MKWay.bar(w, en, t, b.ageSec >= 300 ? esc(l.lastSeen(b.ageSec)) : '') : `<b>${t}</b><div class="muted">${esc(l.noLoc)}</div>`}</div>`; }).join('')}</div>`;
+}
 function etaText(b) {
+  if (goingHome()) return ''; // the line under the map says it
   const l = L_(); if (b.status === 'arrived') return `<span class="eta">${l.arrivedOk}</span>`;
   if (!st.camp || b.lat === null || b.lat === undefined) return '';
   const road = distM(b.lat, b.lng, st.camp.lat, st.camp.lng) * 1.25;      // straight line × 1.25 ≈ road distance
@@ -321,10 +330,10 @@ function arrivalBell() {
 }
 function arrivedBanner() {
   const a = st.live.filter(b => b.status === 'arrived').map(b => String(b.bus)).sort((x, y) => Number(x) - Number(y));
-  return a.length ? `<div class="banner ok" role="status" style="font-weight:800;font-size:16px;margin-top:0">✅ ${st.lang === 'en' ? 'Arrived at camp: bus ' : 'وصل المخيم: باص '}${a.map(esc).join(st.lang === 'en' ? ', ' : '، ')}</div>` : '';
+  return a.length ? `<div class="banner ok" role="status" style="font-weight:800;font-size:16px;margin-top:0">✅ ${goingHome() ? (st.lang === 'en' ? 'Arrived at the families: bus ' : 'وصل إلى الأهالي: باص ') : st.lang === 'en' ? 'Arrived at camp: bus ' : 'وصل المخيم: باص '}${a.map(esc).join(st.lang === 'en' ? ', ' : '، ')}</div>` : '';
 }
 async function markArrived(bus) {
-  if (!confirm(st.lang === 'en' ? 'Record that bus ' + bus + ' has arrived at the camp?' : 'تسجيل أن باص ' + bus + ' وصل إلى المخيم؟')) return;
+  if (!confirm(goingHome() ? (st.lang === 'en' ? 'Record that bus ' + bus + ' has reached the families?' : 'تسجيل أن باص ' + bus + ' وصل إلى الأهالي؟') : st.lang === 'en' ? 'Record that bus ' + bus + ' has arrived at the camp?' : 'تسجيل أن باص ' + bus + ' وصل إلى المخيم؟')) return;
   try { const r = await api('markArrived', { bus: bus }); st.msg = r && r.success ? '' : (st.lang === 'en' ? 'Not recorded' : 'لم يُسجَّل، حاول مرة أخرى'); } catch (e) { st.msg = st.lang === 'en' ? 'Not recorded' : 'لم يُسجَّل، حاول مرة أخرى'; }
   await poll(); render();
 }
@@ -346,14 +355,14 @@ function placeOf(b) {
 }
 const moving = b => b.status === 'departed' || b.status === 'onway'; // only a bus that has left is drawn on the map
 const hmM = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' }); };
-function etaMin(b) { if (!st.camp || b.lat === null || b.lat === undefined) return 0; const road = distM(b.lat, b.lng, st.camp.lat, st.camp.lng) * 1.25; return Math.max(1, Math.round(road / (b.speed && b.speed > 3 ? b.speed : 13.9) / 60)); }
+function etaMin(b) { if (goingHome()) { const w = wayOf(b); return w ? w.min : 0; } if (!st.camp || b.lat === null || b.lat === undefined) return 0; const road = distM(b.lat, b.lng, st.camp.lat, st.camp.lng) * 1.25; return Math.max(1, Math.round(road / (b.speed && b.speed > 3 ? b.speed : 13.9) / 60)); }
 // One line per bus: boarding -> left -> expected -> arrived. Only facts already received; the arrival time is the last position sent (inside the camp).
 function journeyHtml(b) {
   const en = st.lang === 'en', arr = b.status === 'arrived', go = moving(b), full = b.total > 0 && !b.missing, steps = [];
   steps.push([b.started || go || arr, (full ? '✓ ' : '') + (en ? 'Boarded ' : 'صعد ') + b.boarded + (en ? ' of ' : ' من ') + b.total, !go && !arr]);
   steps.push([go || arr, (go || arr) && hmM(b.departedAt) ? (en ? 'Left ' : 'تحرّك ') + hmM(b.departedAt) : go || arr ? (en ? 'Left' : 'تحرّك') : (en ? 'Not left yet' : 'لم يتحرّك بعد'), false]);
   if (go && b.ageSec < 600 && etaMin(b)) steps.push([true, (en ? 'Expected about ' : 'يصل نحو ') + hmM(Date.now() - b.ageSec * 1000 + etaMin(b) * 60000), true]);
-  steps.push([arr, arr ? (en ? 'Arrived ✓' : 'وصل المخيم ✓') : (en ? 'Camp' : 'المخيم'), false]);
+  const hm = goingHome(); steps.push([arr, arr ? (en ? 'Arrived ✓' : hm ? 'وصل ✓' : 'وصل المخيم ✓') : hm ? (en ? MKWay.home.en : MKWay.home.ar) : (en ? 'Camp' : 'المخيم'), false]);
   return `<div class="jr" style="display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:8px;font-size:13px">${steps.map(x => `<span style="padding:3px 9px;border-radius:99px;background:${x[2] ? 'var(--warnbg)' : x[0] ? 'var(--okbg,var(--soft))' : 'transparent'};border:1px solid ${x[0] ? 'transparent' : 'var(--line)'};color:${x[0] ? 'var(--ink)' : 'var(--muted)'};font-weight:${x[0] ? 700 : 400}">${x[1]}</span>`).join(`<span class="muted">${en ? '→' : '←'}</span>`)}</div>`;
 }
 // The two arrival groups together: tomorrow's group does not hide yesterday's.
@@ -651,7 +660,7 @@ function render() {
   ${donutHtml(s, g.dir !== 'out' && !noShow && g.done ? l.atCampRoad : '')}${tripCard(outNow(ex).trip)}
   ${grp('190,108,62', 'المتابعة', 'Follow-up', [alertsCard, `<div class="kpis">${stageTile}${kpi(l.wdWait, st.extra ? waiting : '…', l.wdWaitNote, waiting ? 'warn' : '')}${kpi(l.arrivedBuses, arrived + ' / ' + buses.length, '', arrived === buses.length && buses.length ? 'ok' : '')}</div>`, groupsHtml(ex), `<section class="card"><h2 class="h2" style="margin-bottom:8px">${x.cases}</h2>${casesHtml}</section>`])}
   ${grp('74,122,160', 'الطلبة', 'Students', [specialCard(), goneCard, guardCard, byTeam ? `<section class="card" id="teamCard" style="padding-top:4px">${fold('team', `${l.byTeam}`, byTeam)}</section>` : ''])}
-  ${grp('218,156,40', 'الوصول والباصات', 'Arrival and buses', [st.extra ? stagesHtml(ex) : '', `<div class="cols"><section class="card c2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 class="h2">${l.map}</h2><span style="display:flex;gap:6px;align-items:center">${st.canSetCamp ? `<button class="mini" id="campBtn">${st.picking ? l.setCampHint : l.setCamp}</button>` : ''}${buses.some(b => moving(b) && b.lat !== null && b.lat !== undefined) ? `<span class="pill ok">● ${l.live}</span>` : `<span class="pill" id="noLive">${arrived && arrived === buses.length ? l.allArr : l.waitBus}</span>`}</span></div><div id="map"></div><div class="muted" style="font-size:12.5px;margin-top:8px">${st.camp ? l.note : l.campNone}</div></section>
+  ${grp('218,156,40', 'الوصول والباصات', 'Arrival and buses', [st.extra ? stagesHtml(ex) : '', `<div class="cols"><section class="card c2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 class="h2">${l.map}</h2><span style="display:flex;gap:6px;align-items:center">${st.canSetCamp ? `<button class="mini" id="campBtn">${st.picking ? l.setCampHint : l.setCamp}</button>` : ''}${buses.some(b => moving(b) && b.lat !== null && b.lat !== undefined) ? `<span class="pill ok">● ${l.live}</span>` : `<span class="pill" id="noLive">${arrived && arrived === buses.length ? l.allArr : l.waitBus}</span>`}</span></div><div id="map"></div>${waysHtml()}<div class="muted" style="font-size:12.5px;margin-top:8px">${st.camp ? l.note : l.campNone}</div></section>
   <aside class="c1" style="display:flex;flex-direction:column;gap:10px">${cards}</aside></div>`, `<section class="card"><h2 class="h2" style="margin-bottom:6px">${l.byBus}</h2>${buses.map(b => `<div class="brow"><span>${l.bus(esc(b.bus))}</span><div class="bar" style="margin:0"><i style="width:${b.total ? Math.round(b.boarded / b.total * 100) : 0}%"></i></div><span class="muted" style="text-align:end"><b style="color:var(--ink)">${b.boarded}</b> / ${b.total}${b.guardian ? ` · 🚗${b.guardian}` : ''}</span></div>`).join('')}</section>`, feed])}
   ${grp('184,74,66', 'الصحة والخروج', 'Health and leaving', [comm, st.extra ? clinicHtml(ex) : '', wds])}
   ${grp('116,140,62', 'البرنامج والطقس', 'Programme and weather', [ev, programHtml(), weatherHtml()])}`;
