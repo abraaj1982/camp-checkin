@@ -1154,21 +1154,21 @@ function exitLists() { // one place for the three groups, so nobody is in two of
   return { on: sort(all.filter(aboard)), gone: sort(all.filter(s => s.state === 'withdrawn')), left: sort(all.filter(s => !aboard(s) && s.state !== 'withdrawn')) };
 }
 // Every bus of this movement on one card: who is on it and who is not yet (an account that may see several buses).
-let AB = {}, abAt = 0, abBusy = false, abTime = '', abOpen = '';
+let AB = {}, abBusy = false, abTime = '', abBad = false, abOpen = '';
 const abBuses = () => picks && homeward() && st.roster ? (st.buses || []).map(b => String(b.bus)) : [];
 const abList = b => { const x = chosenStage(), l = b === String(st.roster.bus) ? st.roster.students : AB[b]; return l && l.filter(s => s.state !== 'withdrawn' && (!s.stagesOk || s.stagesOk.indexOf(x.id) !== -1)); };
-async function abLoad() { // one bus after the other, at most every 2 minutes, only while the screen is looked at
-  if (abBusy || document.hidden || !navigator.onLine || !abBuses().length || Date.now() - abAt < 110000) return; abBusy = true; abAt = Date.now();
-  try { for (const b of abBuses()) { if (b === String(st.roster && st.roster.bus)) continue; const r = await api({ action: 'roster', bus: b }); if (r.success && r.students) AB[b] = r.students; } abTime = new Date().toTimeString().slice(0, 5); } catch (e) {} finally { abBusy = false; }
-  autoRender(softRender);
+async function abLoad() { // one bus after the other, ONLY when the button is pressed: the other buses are never asked for by themselves (less work for the server)
+  if (abBusy || !abBuses().length) return; abBusy = true; abBad = false; render();
+  try { await refreshRoster(true); for (const b of abBuses()) { if (b === String(st.roster && st.roster.bus)) continue; const r = await api({ action: 'roster', bus: b }); if (r.success && r.students) AB[b] = r.students; else abBad = true; } } catch (e) { abBad = true; }
+  abBusy = false; if (!abBad) abTime = new Date().toTimeString().slice(0, 5); autoRender(softRender);
 }
-function abRefresh() { abAt = 0; abTime = ''; refreshRoster(true).then(() => { render(); abLoad(); }); render(); }
+const abRefresh = abLoad;
 function abToggle(b) { abOpen = abOpen === b ? '' : b; render(); }
 function allBusCard() {
-  const bs = abBuses(); if (bs.length < 2) return ''; setTimeout(abLoad, 0);
+  const bs = abBuses(); if (bs.length < 2) return '';
   const row = (s, on) => `<div class="row"><span>${esc(s.name)}<span class="muted" style="font-size:12.5px"> · ${esc(s.id)}${s.cls ? ' · ' + esc(L().cls) + ' ' + esc(s.cls) : ''}</span></span><span class="pill ${on ? 'ok' : 'warn'}">${on ? '✓ ' + esc(s.at || '') : esc(leftWhy(s))}</span></div>`;
-  return `<section class="card" id="allBus"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">🚌 ${TT('كل الباصات', 'All buses')}</b><button class="chip" onclick="abRefresh()">${abTime ? TT('تحديث · ', 'Refresh · ') + abTime : TT('جارٍ التحديث…', 'Refreshing…')}</button></div>${bs.map(b => {
-    const l = abList(b); if (!l) return `<div class="row"><b>${esc(L().bus(b))}</b><span class="muted">${L().loading}</span></div>`;
+  return `<section class="card" id="allBus"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">🚌 ${TT('كل الباصات', 'All buses')}</b><button class="chip" onclick="abRefresh()">${abBusy ? TT('جارٍ التحديث…', 'Refreshing…') : abTime ? TT('تحديث · ', 'Refresh · ') + abTime : TT('عرض الباصات', 'Show the buses')}</button></div>${abBad ? `<div style="color:var(--bad);font-weight:700;margin-top:6px">${TT('لم يكتمل التحديث. اضغط مرة أخرى.', 'Not fully refreshed. Press again.')}</div>` : ''}${bs.map(b => {
+    const l = abList(b); if (!l) return `<div class="row"><b>${esc(L().bus(b))}</b><span class="muted">${abBusy ? L().loading : TT('اضغط «عرض الباصات»', 'Press «Show the buses»')}</span></div>`;
     if (!l.length) return ''; // no student of this movement
     const on = l.filter(aboard), no = l.filter(s => !aboard(s)), open = abOpen === b, az = (x, y) => x.name.localeCompare(y.name, 'ar');
     return `<button data-ab="${esc(b)}" onclick="abToggle('${esc(b)}')" style="display:flex;width:100%;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:12px;min-height:56px;border:2px solid ${no.length ? 'var(--gold)' : '#1F7A45'};border-radius:14px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer"><b style="flex:1;text-align:start;font-size:17px">${open ? '▾' : '◂'} ${esc(L().bus(b))}</b><span class="pill ok">${TT('صعدوا ', 'On ')}${on.length}</span><span class="pill ${no.length ? 'warn' : 'ok'}">${TT('لم يصعدوا ', 'Not yet ')}${no.length}</span></button>${open ? `<div data-keep="ab${esc(b)}" style="max-height:420px;overflow:auto;padding:4px 6px">${no.length ? `<div style="font-weight:800;margin:8px 0 2px;color:var(--bad)">${TT('لم يصعدوا', 'Not on the bus')} (${no.length})</div>${no.sort(az).map(s => row(s, false)).join('')}` : ''}<div style="font-weight:800;margin:10px 0 2px;color:#1F7A45">${TT('صعدوا', 'On the bus')} (${on.length})</div>${on.sort(az).map(s => row(s, true)).join('')}</div>` : ''}`; }).join('')}</section>`;
