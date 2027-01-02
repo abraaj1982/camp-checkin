@@ -518,9 +518,10 @@ async function bdLoad() {
   bd.busy = false; render();
 }
 // The screen's own request (every 15 s, small) already brings the last 12 events: a new boarding is shown from it at once, without asking for the whole list.
+const BD_TO_STATE = { exit: 'departed', undo: 'boarded', board: 'boarded', readmit: 'boarded', withdraw: 'withdrawn' };
 function bdFeed() {
   if (!bdOn() || !bd.list || !st.extra) return; const last = {}; let ch = false;
-  (st.extra.feed || []).forEach(f => { const t = new Date(f.time).getTime(); if (!last[f.name] && t >= BD_FROM && t > bd.at - 60000 && ['exit', 'undo', 'withdraw'].indexOf(f.action) !== -1) last[f.name] = { to: f.action === 'exit' ? 'departed' : f.action === 'undo' ? 'boarded' : 'withdrawn', t: t }; });
+  (st.extra.feed || []).forEach(f => { const t = new Date(f.time).getTime(); if (!last[f.name] && t >= BD_FROM && BD_TO_STATE[f.action]) last[f.name] = { to: BD_TO_STATE[f.action], t: t }; }); // newest first: the last event of each student decides
   Object.keys(last).forEach(n => { const m = bd.list.filter(s => s.name === n), x = last[n]; if (m.length !== 1 || m[0].state === x.to) return; const s = m[0];
     if (s.state === 'boarded') bd.here--; else if (x.to === 'boarded') bd.here++; s.state = x.to; ch = true;
     if (x.to === 'departed') { s.at = new Date(x.t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' }); bd.seen[s.id] = Date.now(); } else delete bd.seen[s.id]; });
